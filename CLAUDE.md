@@ -36,7 +36,7 @@ Los valores viven en `config/economia.json` y `config/reglas.json`. No los escri
 ## Plan de pasos
 
 1. Estructura del repo (hecho)
-2. Cámara y detección del celular con YOLO
+2. Cámara y detección del celular con YOLO (hecho)
 3. Motor de strikes con pruebas (sin cámara, con eventos falsos)
 4. Ventana activa, procesos e inactividad
 5. SQLite y modo registro (línea base)

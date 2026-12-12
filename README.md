@@ -38,10 +38,22 @@ Requiere Python 3.11 o más reciente.
 python -m pytest tests
 ```
 
+## Probar la cámara (paso 2)
+
+Con el entorno virtual activado:
+
+```
+pip install opencv-python ultralytics
+cd backend
+python -m enfocate.detector.prueba_camara
+```
+
+Se abre una ventana con tu cámara. Al mostrar un celular aparece un recuadro verde; si sigue visible 5 segundos, se pone rojo (ahí contaría un strike). Presiona `q` para salir.
+
 ## Plan
 
-1. Estructura del repo (este paso)
-2. Cámara y detección del celular con YOLO
+1. Estructura del repo (hecho)
+2. Cámara y detección del celular con YOLO (hecho)
 3. Motor de strikes con pruebas
 4. Ventana activa, procesos e inactividad
 5. SQLite y modo registro (línea base de los días 1 a 3)
