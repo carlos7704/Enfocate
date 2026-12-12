@@ -14,10 +14,13 @@ import Bloqueos from './vistas/Bloqueos.jsx'
 import Screamer from './vistas/Screamer.jsx'
 import Simulador from './vistas/Simulador.jsx'
 import Encabezado from './vistas/Encabezado.jsx'
+import MenuPrincipal from './vistas/MenuPrincipal.jsx'
+import Fondo from './vistas/Fondo.jsx'
 
 export default function App() {
   const [perfil, setPerfil] = useState(null)
-  const [vista, setVista] = useState('inicio')
+  const [vista, setVista] = useState('menu')
+  const [warp, setWarp] = useState(false)
   const [avisos, setAvisos] = useState([])
   const [screamer, setScreamer] = useState(null)
   const [resumen, setResumen] = useState(null)
@@ -33,6 +36,23 @@ export default function App() {
     setAvisos((a) => [...a, { id, texto, tipo }])
     setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), 4000)
   }, [])
+
+  // Efecto de "salto": las estrellas se estiran y el fondo cambia de escena.
+  const hacerWarp = useCallback(() => {
+    setWarp(true)
+    setTimeout(() => setWarp(false), 900)
+  }, [])
+
+  const elegirDelMenu = useCallback(
+    (id) => {
+      if (id === 'inicio') {
+        sfx('inicio')
+        hacerWarp()
+      }
+      setVista(id)
+    },
+    [hacerWarp],
+  )
 
   const alEvento = useCallback(
     (evento) => {
@@ -71,6 +91,7 @@ export default function App() {
           break
         case 'sesion_iniciada':
           setResumen(null)
+          hacerWarp()
           sfx('inicio')
           letrero('¡A ESTUDIAR!', 'info')
           recargarPerfil()
@@ -78,7 +99,7 @@ export default function App() {
         default:
       }
     },
-    [avisar, recargarPerfil],
+    [avisar, recargarPerfil, hacerWarp],
   )
 
   const { estado, conectado } = useServidor(alEvento)
@@ -134,6 +155,8 @@ export default function App() {
     contenido = <Cierre estado={estado} accion={accion} />
   } else if (resumen) {
     contenido = <Resumen resumen={resumen} alCerrar={() => setResumen(null)} />
+  } else if (vista === 'menu') {
+    contenido = <MenuPrincipal perfil={perfil} elegir={elegirDelMenu} />
   } else if (vista === 'tienda') {
     contenido = <Tienda perfil={perfil} accion={accion} avisar={avisar} />
   } else if (vista === 'historial') {
@@ -146,8 +169,19 @@ export default function App() {
     contenido = <Inicio perfil={perfil} accion={accion} />
   }
 
+  const escena = enSesion
+    ? estado.fase === 'pausada'
+      ? 'pausa'
+      : estado.distracciones.length
+        ? 'distraido'
+        : 'sesion'
+    : vista === 'menu' && !resumen && fase !== 'por_cerrar'
+      ? 'menu'
+      : 'juego'
+
   return (
-    <div className="app">
+    <div className={`app escena-${escena}`}>
+      <Fondo escena={escena} warp={warp} />
       <Encabezado
         perfil={perfil}
         vista={vista}

@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from 'react'
+import { Pixel } from '../pixel.jsx'
+import { sfx } from '../sonido.js'
+
+const OPCIONES = [
+  ['inicio', 'Iniciar'],
+  ['tienda', 'Tienda'],
+  ['historial', 'Historial'],
+  ['metricas', 'Métricas'],
+  ['bloqueos', 'Prohibidos'],
+]
+
+// Pantalla de título, como la de un videojuego. Se maneja con el mouse o con
+// las flechas del teclado y Enter.
+export default function MenuPrincipal({ perfil, elegir }) {
+  const [marcada, setMarcada] = useState(0)
+  const marcadaRef = useRef(0)
+  marcadaRef.current = marcada
+
+  useEffect(() => {
+    function tecla(e) {
+      if (e.target.matches?.('input')) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        setMarcada((m) => (m + (e.key === 'ArrowDown' ? 1 : OPCIONES.length - 1)) % OPCIONES.length)
+        sfx('hover')
+      } else if (e.key === 'Enter') {
+        e.preventDefault()
+        elegir(OPCIONES[marcadaRef.current][0])
+      }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [elegir])
+
+  return (
+    <div className="menu-principal">
+      <h1 className="titulo-juego">
+        <Pixel>ENFÓCATE</Pixel>
+      </h1>
+      <p className="subtitulo-juego">Estudia. No te distraigas. No sabes cuándo viene el susto.</p>
+      <nav className="menu-opciones">
+        {OPCIONES.map(([id, nombre], i) => (
+          <button
+            key={id}
+            data-sfx={id === 'inicio' ? 'ninguno' : 'tab'}
+            className={`opcion-menu ${i === 0 ? 'opcion-iniciar' : ''} ${marcada === i ? 'marcada' : ''}`}
+            onMouseEnter={() => setMarcada(i)}
+            onClick={() => elegir(id)}
+          >
+            <span className="flecha">{marcada === i ? '►' : ''}</span>
+            {nombre}
+          </button>
+        ))}
+      </nav>
+      {perfil && (
+        <p className="menu-perfil">
+          Nivel {perfil.nivel} · 🪙 {perfil.saldo} · 🔥 racha de {perfil.racha} día(s)
+        </p>
+      )}
+      <p className="menu-ayuda">↑ ↓ para moverte · Enter para elegir</p>
+    </div>
+  )
+}

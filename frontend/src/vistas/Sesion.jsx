@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ARTICULOS, MOTIVOS, reloj } from '../api.js'
 import { estallido, letrero, textoFlotante } from '../efectos.js'
 import { sfx } from '../sonido.js'
+import { Pixel } from '../pixel.jsx'
 
 const DE_SESION = ['radar', 'escudo', 'potenciador', 'pausa_extra']
 
@@ -78,11 +79,13 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <span style={{ width: `${progreso}%` }} />
         </div>
         <div className="estado-texto">
-          {pausada
-            ? `❚❚ PAUSA · ${reloj(estado.pausa_restante_s)}`
-            : distraido
-              ? '⚠ DISTRACCIÓN'
-              : '● ENFOCADO'}
+          <Pixel>
+            {pausada
+              ? `❚❚ PAUSA · ${reloj(estado.pausa_restante_s)}`
+              : distraido
+                ? '⚠ DISTRACCIÓN'
+                : '● ENFOCADO'}
+          </Pixel>
         </div>
         {distraido && !pausada && (
           <div className="distracciones">{estado.distracciones.map((m) => MOTIVOS[m] || m).join(' · ')}</div>

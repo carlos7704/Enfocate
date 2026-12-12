@@ -78,6 +78,8 @@ def ciclo(controlador: Controlador, fuente, parar: threading.Event, depurar: boo
         if depurar and controlador.motor and controlador.fase == "activa" and ahora - ultimo_debug >= 5:
             ultimo_debug = ahora
             print(linea_depuracion(controlador.motor, ahora), "| distracciones:", sorted(fuente.activas()) or "ninguna")
+            if hasattr(fuente, "descripcion_pc"):
+                print("      ventana activa:", fuente.descripcion_pc())
         time.sleep(0.2)
     fuente.detener()
 

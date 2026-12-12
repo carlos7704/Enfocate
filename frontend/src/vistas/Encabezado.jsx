@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { estaSilenciado, fijarSilencio, sfx } from '../sonido.js'
 import { textoFlotante } from '../efectos.js'
+import { Pixel } from '../pixel.jsx'
 
 const SECCIONES = [
   ['inicio', 'Inicio'],
@@ -42,8 +43,16 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
 
   return (
     <header className="encabezado">
-      <div className="marca">ENFÓCATE</div>
-      {!enSesion && (
+      <button
+        className="marca"
+        data-sfx="tab"
+        disabled={enSesion}
+        title={enSesion ? undefined : 'Volver al menú principal'}
+        onClick={() => setVista('menu')}
+      >
+        <Pixel>ENFÓCATE</Pixel>
+      </button>
+      {!enSesion && vista !== 'menu' && (
         <nav>
           {SECCIONES.map(([id, nombre]) => (
             <button key={id} data-sfx="tab" className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
@@ -81,7 +90,9 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
           </button>
         </div>
       )}
-      {!conectado && <span className="desconectado">SIN CONEXIÓN</span>}
+      {!conectado && <span className="desconectado">
+          <Pixel>SIN CONEXIÓN</Pixel>
+        </span>}
     </header>
   )
 }

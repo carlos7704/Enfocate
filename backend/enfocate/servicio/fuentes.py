@@ -72,6 +72,17 @@ class FuenteSimuladaConPC(FuenteSimulada):
         pc = set(self._vigilante.motivos) if self._vigilante else set()
         return super().activas() | pc
 
+    def descripcion_pc(self) -> str:
+        """Qué ventana ve el vigilante ahora (solo para la terminal en modo depuración)."""
+        v = self._vigilante
+        if not v:
+            return "sin vigilar"
+        if v.error:
+            return f"error leyendo la ventana: {v.error}"
+        if v.ventana is None:
+            return "no pude leer la ventana activa"
+        return f"'{v.ventana.titulo[:60]}' ({v.ventana.proceso or '?'})"
+
 
 class FuenteReal:
     """Cámara (en un hilo propio, sin ventana) y PC (en otro hilo)."""
@@ -106,6 +117,17 @@ class FuenteReal:
     def activas(self) -> set[str]:
         pc = set(self._vigilante.motivos) if self._vigilante else set()
         return pc | self._activas_camara
+
+    def descripcion_pc(self) -> str:
+        """Qué ventana ve el vigilante ahora (solo para la terminal en modo depuración)."""
+        v = self._vigilante
+        if not v:
+            return "sin vigilar"
+        if v.error:
+            return f"error leyendo la ventana: {v.error}"
+        if v.ventana is None:
+            return "no pude leer la ventana activa"
+        return f"'{v.ventana.titulo[:60]}' ({v.ventana.proceso or '?'})"
 
     def _ciclo_camara(self) -> None:
         from enfocate.detector.celular import DetectorCelular, SeguidorCaja, SuavizadorVisible

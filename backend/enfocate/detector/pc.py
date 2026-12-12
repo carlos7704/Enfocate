@@ -88,12 +88,19 @@ class VigilantePC(threading.Thread):
         self._parar = threading.Event()
         self.ventana: Ventana | None = None
         self.motivos: dict[str, str] = {}
+        self.error: str | None = None
 
     def run(self) -> None:
         while not self._parar.is_set():
-            ventana = ventana_activa()
-            self.motivos = self._clasificador.motivos(ventana, procesos_abiertos())
-            self.ventana = ventana
+            # Un error raro (por ejemplo, una ventana que se cerró justo al leerla)
+            # no debe apagar la vigilancia para el resto de la sesión.
+            try:
+                ventana = ventana_activa()
+                self.motivos = self._clasificador.motivos(ventana, procesos_abiertos())
+                self.ventana = ventana
+                self.error = None
+            except Exception as error:
+                self.error = str(error)
             self._parar.wait(self._cada_s)
 
     def detener(self) -> None:

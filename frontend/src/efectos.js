@@ -1,6 +1,7 @@
 // Efectos visuales de juego: partículas, textos flotantes, sacudidas y destellos.
 // Se dibujan encima de todo con elementos temporales que se borran solos.
 import { sfx } from './sonido.js'
+import { llenarPixel } from './pixel.jsx'
 
 const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -47,7 +48,7 @@ export function textoFlotante(origen, texto, tipo = 'bueno') {
   const { x, y } = origen instanceof Element ? centro(origen) : origen || centro()
   const t = document.createElement('span')
   t.className = `texto-flotante ${tipo}`
-  t.textContent = texto
+  llenarPixel(t, texto)
   t.style.left = `${x}px`
   t.style.top = `${y}px`
   capa().appendChild(t)
@@ -58,7 +59,7 @@ export function textoFlotante(origen, texto, tipo = 'bueno') {
 export function letrero(texto, tipo = 'bueno') {
   const l = document.createElement('div')
   l.className = `letrero ${tipo}`
-  l.textContent = texto
+  llenarPixel(l, texto)
   capa().appendChild(l)
   setTimeout(() => l.remove(), 1800)
 }
