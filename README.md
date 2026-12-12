@@ -1,0 +1,51 @@
+# Enfócate
+
+Aplicación de escritorio para estudiar con ayuda de una IA: detecta con la cámara y la actividad de la computadora si te distraes, acumula strikes secretos y, al llegar a un límite que no conoces, lanza un screamer. Estudiar también da monedas, XP, niveles y rachas para canjear en una tienda.
+
+Funciona en Windows, macOS y Linux.
+
+## Cómo está armado
+
+- **Python (`backend/`)** es el cerebro y la única fuente de verdad: detectores, motor de sesión y strikes, economía y base de datos SQLite.
+- **React (`frontend/`)** es la cara: temporizador, misión, tienda, historial y reproducción del screamer.
+- Se comunican por un WebSocket en tu propia computadora. El contador y el límite secretos nunca salen de Python.
+- La ventana de escritorio se abrirá con pywebview, para que el screamer pueda aparecer encima de todo.
+
+## Carpetas
+
+```
+backend/enfocate/
+  detector/   cámara (OpenCV, YOLO, MediaPipe) y PC (ventana activa, procesos, inactividad)
+  motor/      estados de la sesión, strikes, enfriamiento y screamer
+  economia/   monedas, XP, niveles, racha y tienda
+  db/         SQLite
+  api/        FastAPI y WebSocket
+config/
+  economia.json   combo, bonos, racha, niveles y tienda
+  reglas.json     tiempos para contar una distracción, enfriamiento y screamer
+frontend/     React con Vite (pendiente)
+media/        screamers (fuera de git)
+tests/        pruebas con pytest
+```
+
+Todos los valores del juego viven en `config/` para ajustarlos durante el experimento sin tocar código.
+
+## Correr las pruebas
+
+Requiere Python 3.11 o más reciente.
+
+```
+python -m pytest tests
+```
+
+## Plan
+
+1. Estructura del repo (este paso)
+2. Cámara y detección del celular con YOLO
+3. Motor de strikes con pruebas
+4. Ventana activa, procesos e inactividad
+5. SQLite y modo registro (línea base de los días 1 a 3)
+6. FastAPI con WebSocket e interfaz React mínima
+7. Screamer a pantalla completa con tope de volumen
+8. Economía y tienda
+9. Extras: mirada, modo cuaderno, Arduino

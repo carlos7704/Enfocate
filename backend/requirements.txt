@@ -1,0 +1,11 @@
+# Dependencias previstas. Se fijarán versiones al instalarlas por primera vez.
+fastapi
+uvicorn[standard]
+opencv-python
+ultralytics
+mediapipe
+pywinctl
+psutil
+pynput
+pywebview
+pytest

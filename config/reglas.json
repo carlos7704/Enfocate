@@ -1,0 +1,18 @@
+{
+  "_nota": "Valores iniciales del borrador; se ajustan probando.",
+  "segundos_para_contar": {
+    "celular_en_mano": 5,
+    "pagina_o_juego_prohibido": 10,
+    "mirada_fuera": 20,
+    "nadie_frente_a_camara": 60
+  },
+  "enfriamiento_tras_strike_s": 30,
+  "camara_tapada_es_strike": true,
+  "modos": ["pantalla", "cuaderno"],
+  "limite_secreto": { "tipo": "uniforme", "min": 1, "max": 5 },
+  "limite_secreto_alternativo": { "tipo": "probabilidad_creciente", "probabilidades": [0.10, 0.25, 0.45, 0.70, 1.0] },
+  "screamer": { "evitar_repetir_ultimo": true, "volumen_maximo": 0.8 },
+  "lista_negra_procesos": [],
+  "sitios_prohibidos": [],
+  "sitios_permitidos": []
+}
