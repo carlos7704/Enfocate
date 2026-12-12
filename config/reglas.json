@@ -6,12 +6,42 @@
     "mirada_fuera": 20,
     "nadie_frente_a_camara": 60
   },
+  "camara": {
+    "_nota": "Menos imgsz y menos revisiones por segundo = mas rapido; mas = mas preciso.",
+    "modelo": "yolo11n.pt",
+    "imgsz": 480,
+    "confianza_minima": 0.35,
+    "revisiones_por_segundo": 5,
+    "suavizado": {
+      "ventana": 5,
+      "minimo_detecciones": 3
+    }
+  },
   "enfriamiento_tras_strike_s": 30,
   "camara_tapada_es_strike": true,
-  "modos": ["pantalla", "cuaderno"],
-  "limite_secreto": { "tipo": "uniforme", "min": 1, "max": 5 },
-  "limite_secreto_alternativo": { "tipo": "probabilidad_creciente", "probabilidades": [0.10, 0.25, 0.45, 0.70, 1.0] },
-  "screamer": { "evitar_repetir_ultimo": true, "volumen_maximo": 0.8 },
+  "modos": [
+    "pantalla",
+    "cuaderno"
+  ],
+  "limite_secreto": {
+    "tipo": "uniforme",
+    "min": 1,
+    "max": 5
+  },
+  "limite_secreto_alternativo": {
+    "tipo": "probabilidad_creciente",
+    "probabilidades": [
+      0.1,
+      0.25,
+      0.45,
+      0.7,
+      1.0
+    ]
+  },
+  "screamer": {
+    "evitar_repetir_ultimo": true,
+    "volumen_maximo": 0.8
+  },
   "lista_negra_procesos": [],
   "sitios_prohibidos": [],
   "sitios_permitidos": []

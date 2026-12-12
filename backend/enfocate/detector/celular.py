@@ -5,6 +5,7 @@ YOLO es una red neuronal que encuentra objetos en una imagen. El modelo
 clase "cell phone" (celular), así que no hay que entrenar nada.
 """
 
+from collections import deque
 from dataclasses import dataclass
 
 NOMBRE_CLASE_CELULAR = "cell phone"
@@ -24,13 +25,20 @@ class Caja:
 class DetectorCelular:
     """Recibe imágenes de la cámara y devuelve dónde hay celulares."""
 
-    def __init__(self, modelo: str = "yolo11n.pt", confianza_minima: float = 0.4):
+    def __init__(
+        self,
+        modelo: str = "yolo11n.pt",
+        confianza_minima: float = 0.35,
+        imgsz: int = 480,
+    ):
         # Se importa aquí para que las pruebas no necesiten instalar YOLO.
         from ultralytics import YOLO
 
         # La primera vez descarga el modelo (unos 5 MB) en la carpeta actual.
         self.modelo = YOLO(modelo)
         self.confianza_minima = confianza_minima
+        # Tamaño al que YOLO reduce la imagen: más chico = más rápido, menos preciso.
+        self.imgsz = imgsz
         # Buscamos el número de la clase por su nombre, en vez de escribirlo fijo.
         self.id_celular = next(
             i for i, nombre in self.modelo.names.items() if nombre == NOMBRE_CLASE_CELULAR
@@ -41,6 +49,7 @@ class DetectorCelular:
             imagen,
             classes=[self.id_celular],
             conf=self.confianza_minima,
+            imgsz=self.imgsz,
             verbose=False,
         )[0]
         cajas = []
@@ -48,6 +57,24 @@ class DetectorCelular:
             x1, y1, x2, y2 = (int(v) for v in caja.xyxy[0].tolist())
             cajas.append(Caja(x1, y1, x2, y2, float(caja.conf[0])))
         return cajas
+
+
+class SuavizadorVisible:
+    """Evita el parpadeo: el objeto cuenta como visible si se detectó en
+    al menos `minimo` de las últimas `ventana` revisiones.
+
+    Así, un fallo suelto de YOLO no reinicia el contador, y una falsa
+    detección aislada tampoco lo activa.
+    """
+
+    def __init__(self, ventana: int = 5, minimo: int = 3):
+        self._historial: deque[bool] = deque(maxlen=ventana)
+        self._minimo = minimo
+
+    def actualizar(self, detectado: bool) -> bool:
+        """Registra una revisión y devuelve si el objeto cuenta como visible."""
+        self._historial.append(detectado)
+        return sum(self._historial) >= self._minimo
 
 
 class ContadorVisible:

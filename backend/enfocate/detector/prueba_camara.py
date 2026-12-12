@@ -5,6 +5,8 @@ Cómo correrlo (desde la carpeta backend, con el entorno virtual activado):
     python -m enfocate.detector.prueba_camara
 
 Presiona la tecla q con la ventana seleccionada para salir.
+
+Los ajustes de velocidad y precisión están en config/reglas.json, sección "camara".
 """
 
 import sys
@@ -13,7 +15,7 @@ import time
 import cv2
 
 from enfocate.config import cargar
-from enfocate.detector.celular import ContadorVisible, DetectorCelular
+from enfocate.detector.celular import ContadorVisible, DetectorCelular, SuavizadorVisible
 
 VERDE = (0, 200, 0)
 ROJO = (0, 0, 255)
@@ -28,11 +30,22 @@ def abrir_camara(indice: int = 0) -> cv2.VideoCapture:
 
 
 def main() -> None:
-    segundos_para_contar = cargar("reglas")["segundos_para_contar"]["celular_en_mano"]
+    reglas = cargar("reglas")
+    segundos_para_contar = reglas["segundos_para_contar"]["celular_en_mano"]
+    ajustes = reglas["camara"]
 
     print("Cargando el modelo de IA (la primera vez tarda porque lo descarga)...")
-    detector = DetectorCelular()
+    detector = DetectorCelular(
+        modelo=ajustes["modelo"],
+        confianza_minima=ajustes["confianza_minima"],
+        imgsz=ajustes["imgsz"],
+    )
+    suavizador = SuavizadorVisible(
+        ventana=ajustes["suavizado"]["ventana"],
+        minimo=ajustes["suavizado"]["minimo_detecciones"],
+    )
     contador = ContadorVisible()
+    pausa_entre_revisiones = 1.0 / ajustes["revisiones_por_segundo"]
 
     camara = abrir_camara()
     if not camara.isOpened():
@@ -40,14 +53,33 @@ def main() -> None:
         return
 
     print("Listo. Muestra tu celular a la cámara. Presiona q para salir.")
+    cajas = []
+    visible = False
+    ms_ia = 0.0
+    ultima_revision = 0.0
+    fps = 0.0
+    anterior = time.monotonic()
+
     while True:
         ok, imagen = camara.read()
         if not ok:
             print("La cámara dejó de enviar imágenes.")
             break
 
-        cajas = detector.detectar(imagen)
-        segundos = contador.actualizar(visible=bool(cajas), ahora=time.monotonic())
+        ahora = time.monotonic()
+        fps = 0.9 * fps + 0.1 * (1.0 / max(ahora - anterior, 1e-6))
+        anterior = ahora
+
+        # La cámara da ~30 imágenes por segundo, pero la IA solo revisa unas
+        # pocas por segundo. Entre revisiones se reusan los últimos recuadros.
+        if ahora - ultima_revision >= pausa_entre_revisiones:
+            inicio = time.monotonic()
+            cajas = detector.detectar(imagen)
+            ms_ia = (time.monotonic() - inicio) * 1000
+            ultima_revision = ahora
+            visible = suavizador.actualizar(bool(cajas))
+
+        segundos = contador.actualizar(visible=visible, ahora=ahora)
         distraccion = segundos >= segundos_para_contar
 
         for caja in cajas:
@@ -61,11 +93,15 @@ def main() -> None:
         # OpenCV no dibuja acentos, por eso los textos en pantalla van sin ellos.
         if distraccion:
             texto, color = "DISTRACCION: contaria un strike", ROJO
-        elif cajas:
+        elif visible:
             texto, color = f"Celular visible: {segundos:.1f} s de {segundos_para_contar} s", VERDE
         else:
             texto, color = "Sin celular", BLANCO
         cv2.putText(imagen, texto, (16, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
+        cv2.putText(
+            imagen, f"{fps:.0f} FPS | IA: {ms_ia:.0f} ms por revision",
+            (16, imagen.shape[0] - 16), cv2.FONT_HERSHEY_SIMPLEX, 0.55, BLANCO, 1,
+        )
 
         cv2.imshow("Enfocate - prueba de camara (q para salir)", imagen)
         if cv2.waitKey(1) & 0xFF == ord("q"):

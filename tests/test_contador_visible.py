@@ -25,3 +25,25 @@ def test_sin_celular_siempre_cero():
     contador = ContadorVisible()
     assert contador.actualizar(False, ahora=1.0) == 0.0
     assert contador.actualizar(False, ahora=100.0) == 0.0
+
+
+from enfocate.detector.celular import SuavizadorVisible  # noqa: E402
+
+
+def test_suavizador_ignora_un_fallo_suelto():
+    s = SuavizadorVisible(ventana=5, minimo=3)
+    resultados = [s.actualizar(x) for x in [True, True, True, False, True]]
+    assert resultados == [False, False, True, True, True]
+
+
+def test_suavizador_ignora_una_falsa_deteccion_aislada():
+    s = SuavizadorVisible(ventana=5, minimo=3)
+    assert [s.actualizar(x) for x in [False, False, True, False, False]] == [False] * 5
+
+
+def test_suavizador_se_apaga_cuando_desaparece():
+    s = SuavizadorVisible(ventana=5, minimo=3)
+    for _ in range(5):
+        s.actualizar(True)
+    resultados = [s.actualizar(False) for _ in range(3)]
+    assert resultados == [True, True, False]
