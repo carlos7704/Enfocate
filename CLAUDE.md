@@ -37,7 +37,7 @@ Los valores viven en `config/economia.json` y `config/reglas.json`. No los escri
 
 1. Estructura del repo (hecho)
 2. Cámara y detección del celular con YOLO (hecho)
-3. Motor de strikes con pruebas (sin cámara, con eventos falsos)
+3. Motor de strikes con pruebas (sin cámara, con eventos falsos) (hecho)
 4. Ventana activa, procesos e inactividad
 5. SQLite y modo registro (línea base)
 6. FastAPI con WebSocket e interfaz React mínima

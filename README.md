@@ -50,11 +50,21 @@ python -m enfocate.detector.prueba_camara
 
 Se abre una ventana con tu cámara. Al mostrar un celular aparece un recuadro verde; si sigue visible 5 segundos, se pone rojo (ahí contaría un strike). Presiona `q` para salir.
 
+## Simular el motor de strikes (paso 3)
+
+Sin cámara: simula 10 minutos de estudio con distracciones inventadas.
+
+```
+cd backend
+python -m enfocate.motor.simulacion
+python -m enfocate.motor.simulacion --semilla 7
+```
+
 ## Plan
 
 1. Estructura del repo (hecho)
 2. Cámara y detección del celular con YOLO (hecho)
-3. Motor de strikes con pruebas
+3. Motor de strikes con pruebas (hecho)
 4. Ventana activa, procesos e inactividad
 5. SQLite y modo registro (línea base de los días 1 a 3)
 6. FastAPI con WebSocket e interfaz React mínima

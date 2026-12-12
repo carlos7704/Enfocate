@@ -4,7 +4,8 @@
     "celular_en_mano": 5,
     "pagina_o_juego_prohibido": 10,
     "mirada_fuera": 20,
-    "nadie_frente_a_camara": 60
+    "nadie_frente_a_camara": 60,
+    "camara_tapada": 5
   },
   "camara": {
     "_nota": "Menos imgsz y menos revisiones por segundo = mas rapido; mas = mas preciso.",
