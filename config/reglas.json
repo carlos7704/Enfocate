@@ -45,7 +45,27 @@
     "evitar_repetir_ultimo": true,
     "volumen_maximo": 0.8
   },
-  "lista_negra_procesos": [],
-  "sitios_prohibidos": [],
-  "sitios_permitidos": []
+  "lista_negra_procesos": [
+    "steam",
+    "epicgameslauncher",
+    "leagueclient",
+    "valorant",
+    "minecraft"
+  ],
+  "sitios_prohibidos": [
+    "instagram",
+    "tiktok",
+    "facebook",
+    "netflix",
+    "twitch"
+  ],
+  "sitios_permitidos": [
+    "tutorial",
+    "curso",
+    "clase"
+  ],
+  "depuracion": {
+    "_nota": "Solo para desarrollo. Pon false durante el experimento: asi el contador y el limite siguen secretos.",
+    "mostrar_datos_secretos": true
+  }
 }

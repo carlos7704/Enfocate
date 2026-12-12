@@ -60,12 +60,22 @@ python -m enfocate.motor.simulacion
 python -m enfocate.motor.simulacion --semilla 7
 ```
 
+## Probar la detección de PC (paso 4)
+
+```
+pip install pywinctl psutil pynput
+cd backend
+python -m enfocate.detector.prueba_pc
+```
+
+Muestra cada segundo la ventana activa y, con `depuracion.mostrar_datos_secretos` en `true` (config/reglas.json), los datos secretos del motor. Cámbialo a `false` durante el experimento.
+
 ## Plan
 
 1. Estructura del repo (hecho)
 2. Cámara y detección del celular con YOLO (hecho)
 3. Motor de strikes con pruebas (hecho)
-4. Ventana activa, procesos e inactividad
+4. Ventana activa, procesos e inactividad (hecho, falta probar en Windows)
 5. SQLite y modo registro (línea base de los días 1 a 3)
 6. FastAPI con WebSocket e interfaz React mínima
 7. Screamer a pantalla completa con tope de volumen

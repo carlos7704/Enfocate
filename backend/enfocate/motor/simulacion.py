@@ -13,6 +13,7 @@ import argparse
 import random
 
 from enfocate.config import cargar
+from enfocate.motor.depuracion import linea_depuracion
 from enfocate.motor.screamers import elegir_screamer
 from enfocate.motor.strikes import MotorStrikes
 
@@ -37,23 +38,32 @@ def formato(segundos: float) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--semilla", type=int, default=None)
+    parser.add_argument(
+        "--ocultar", action="store_true", help="no mostrar los datos secretos aunque la config los muestre"
+    )
     args = parser.parse_args()
 
     rng = random.Random(args.semilla)
     reglas = cargar("reglas")
     motor = MotorStrikes(reglas, rng=rng)
     ultimo = None
+    depurar = reglas["depuracion"]["mostrar_datos_secretos"] and not args.ocultar
+    if depurar:
+        print(linea_depuracion(motor, 0.0), "(estado inicial)\n")
 
     print(f"Simulando {DURACION // 60} minutos (semilla: {args.semilla}).\n")
     for segundo in range(DURACION):
         activas = {m for ini, fin, m in ESCENARIO if ini <= segundo < fin}
-        for evento in motor.actualizar(float(segundo), activas):
+        eventos = motor.actualizar(float(segundo), activas)
+        for evento in eventos:
             if evento.tipo == "screamer":
                 ultimo = elegir_screamer(SCREAMERS, ultimo, rng)
                 print(f"[{formato(segundo)}] SCREAMER -> {ultimo}")
             else:
                 print(f"[{formato(segundo)}] {evento.tipo} ({evento.motivo})")
-    print("\nFin. El contador y el límite secretos nunca se muestran.")
+        if depurar and eventos:
+            print(linea_depuracion(motor, float(segundo)))
+    print("\nFin." + ("" if depurar else " Los datos secretos estaban ocultos."))
 
 
 if __name__ == "__main__":

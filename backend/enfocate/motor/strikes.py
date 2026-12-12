@@ -69,6 +69,24 @@ class MotorStrikes:
         """Compra de la tienda: cuántos strikes lleva el contador secreto."""
         return self._contador
 
+    def estado_depuracion(self, ahora: float) -> dict:
+        """SOLO PARA DESARROLLO: revela los datos secretos para comprobar que todo funciona.
+
+        Quien la llame debe respetar "depuracion.mostrar_datos_secretos" de
+        config/reglas.json. Nunca debe llegar a la interfaz React.
+        """
+        estado = {
+            "strikes": self._contador,
+            "limite": None if self._creciente else self._limite,
+            "enfriamiento_restante_s": max(0.0, self._fin_enfriamiento - ahora),
+            "acumulando_s": {m: round(ahora - d, 1) for m, d in self._desde.items()},
+            "escudo": self._escudo,
+        }
+        if self._creciente:
+            posicion = min(self._contador, len(self._probabilidades) - 1)
+            estado["probabilidad_del_siguiente_strike"] = self._probabilidades[posicion]
+        return estado
+
     # --- Corazón del motor ----------------------------------------------------
 
     def actualizar(self, ahora: float, activas: set[str]) -> list[Evento]:
