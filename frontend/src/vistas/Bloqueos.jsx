@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { enviar, obtener } from '../api.js'
+import { sfx } from '../sonido.js'
 
 // Las tres listas que decide la computadora. Se editan solo fuera de una sesión.
 const LISTAS = [
@@ -8,18 +9,21 @@ const LISTAS = [
     titulo: '🚫 Páginas prohibidas',
     ayuda: 'Si una palabra aparece en el título de la pestaña del navegador, cuenta como distracción.',
     ejemplo: 'youtube',
+    clase: 'lista-prohibida',
   },
   {
     id: 'sitios_permitidos',
     titulo: '✅ Excepciones permitidas',
     ayuda: 'Si el título también tiene una de estas palabras, no cuenta (por ejemplo, un tutorial en YouTube).',
     ejemplo: 'tutorial',
+    clase: 'lista-permitida',
   },
   {
     id: 'lista_negra_procesos',
     titulo: '🎮 Programas y juegos prohibidos',
     ayuda: 'Basta con que estén abiertos. Usa el nombre del programa sin ".exe" (como sale en el Administrador de tareas).',
     ejemplo: 'discord',
+    clase: 'lista-prohibida',
   },
 ]
 
@@ -32,13 +36,13 @@ function Lista({ lista, valores, cambiar }) {
     setTexto('')
   }
   return (
-    <div className="tarjeta lista-bloqueo">
+    <div className={`tarjeta lista-bloqueo ${lista.clase}`}>
       <h3>{lista.titulo}</h3>
       <p className="nota">{lista.ayuda}</p>
-      <div className="etiquetas">
+      <div className="chips">
         {valores.length === 0 && <span className="nota">Vacía</span>}
         {valores.map((v) => (
-          <span key={v} className="etiqueta">
+          <span key={v} className="chip">
             {v}
             <button title="Quitar" onClick={() => cambiar(valores.filter((x) => x !== v))}>
               ×
@@ -80,6 +84,7 @@ export default function Bloqueos({ avisar }) {
       const l = await enviar(ruta, cuerpo)
       setListas(l)
       setGuardadas(l)
+      sfx('ok')
       avisar('Listas guardadas. Se usan desde la próxima sesión.', 'bueno')
     } catch (error) {
       avisar(error.message, 'malo')

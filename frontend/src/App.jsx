@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
+import { sfx } from './sonido.js'
+import { destello, estallido, letrero, sacudir } from './efectos.js'
 import Inicio from './vistas/Inicio.jsx'
 import Sesion from './vistas/Sesion.jsx'
 import Cierre from './vistas/Cierre.jsx'
@@ -38,9 +40,16 @@ export default function App() {
         case 'strike':
           avisar(`Strike: ${MOTIVOS[evento.motivo] || evento.motivo}`, 'malo')
           setUltimoStrike(Date.now())
+          sfx('strike')
+          sacudir()
+          destello('malo')
+          letrero('¡STRIKE!', 'malo')
           break
         case 'escudo_absorbio':
           avisar('🛡️ Tu escudo absorbió un strike', 'bueno')
+          sfx('escudo')
+          destello('escudo')
+          letrero('¡BLOQUEADO!', 'info')
           recargarPerfil()
           break
         case 'screamer':
@@ -51,10 +60,19 @@ export default function App() {
           break
         case 'sesion_cerrada':
           setResumen(evento.resumen)
+          if (evento.resumen?.monedas > 0) {
+            sfx('victoria')
+            destello('bueno')
+            setTimeout(() => estallido(null, { cantidad: 24 }), 200)
+          } else {
+            sfx('derrota')
+          }
           recargarPerfil()
           break
         case 'sesion_iniciada':
           setResumen(null)
+          sfx('inicio')
+          letrero('¡A ESTUDIAR!', 'info')
           recargarPerfil()
           break
         default:
@@ -66,6 +84,20 @@ export default function App() {
   const { estado, conectado } = useServidor(alEvento)
 
   useEffect(recargarPerfil, [recargarPerfil])
+
+  // ¿Subiste de nivel? Celebración grande.
+  const nivelAnterior = useRef(null)
+  useEffect(() => {
+    if (!perfil) return
+    if (nivelAnterior.current !== null && perfil.nivel > nivelAnterior.current) {
+      setTimeout(() => {
+        sfx('nivel')
+        letrero(`¡NIVEL ${perfil.nivel}!`, 'bueno')
+        estallido(null, { simbolo: '⭐', cantidad: 20 })
+      }, 1200)
+    }
+    nivelAnterior.current = perfil.nivel
+  }, [perfil])
   useEffect(() => {
     document.body.className = tema === 'neon' && perfil?.skin ? 'tema-neon' : ''
     localStorage.setItem('tema', tema)
@@ -80,6 +112,8 @@ export default function App() {
         return r
       } catch (error) {
         avisar(error.message, 'malo')
+        sfx('error')
+        sacudir('suave')
         return null
       }
     },

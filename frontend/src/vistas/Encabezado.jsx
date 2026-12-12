@@ -1,20 +1,52 @@
+import { useEffect, useRef, useState } from 'react'
+import { estaSilenciado, fijarSilencio, sfx } from '../sonido.js'
+import { textoFlotante } from '../efectos.js'
+
+const SECCIONES = [
+  ['inicio', 'Inicio'],
+  ['tienda', 'Tienda'],
+  ['historial', 'Historial'],
+  ['metricas', 'Métricas'],
+  ['bloqueos', 'Prohibidos'],
+]
+
 export default function Encabezado({ perfil, vista, setVista, enSesion, conectado, tema, setTema }) {
+  const [silencio, setSilencio] = useState(estaSilenciado())
+  const [sube, setSube] = useState(false)
+  const monedasRef = useRef(null)
+  const saldoAnterior = useRef(null)
+
+  // Cuando cambian tus monedas, el contador rebota y muestra la diferencia.
+  useEffect(() => {
+    if (!perfil) return
+    const antes = saldoAnterior.current
+    if (antes !== null && perfil.saldo !== antes) {
+      const diferencia = perfil.saldo - antes
+      textoFlotante(monedasRef.current, `${diferencia > 0 ? '+' : ''}${diferencia}`, diferencia > 0 ? 'bueno' : 'malo')
+      setSube(true)
+      setTimeout(() => setSube(false), 500)
+    }
+    saldoAnterior.current = perfil.saldo
+  }, [perfil])
+
   const progreso = perfil
     ? (100 * (perfil.xp - perfil.xp_nivel_actual)) / (perfil.xp_siguiente_nivel - perfil.xp_nivel_actual)
     : 0
+
+  function alternarSonido() {
+    const nuevo = !silencio
+    fijarSilencio(nuevo)
+    setSilencio(nuevo)
+    if (!nuevo) sfx('ok')
+  }
+
   return (
     <header className="encabezado">
-      <div className="marca">Enfócate</div>
+      <div className="marca">ENFÓCATE</div>
       {!enSesion && (
         <nav>
-          {[
-            ['inicio', 'Inicio'],
-            ['tienda', 'Tienda'],
-            ['historial', 'Historial'],
-            ['metricas', 'Métricas'],
-            ['bloqueos', 'Prohibidos'],
-          ].map(([id, nombre]) => (
-            <button key={id} className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
+          {SECCIONES.map(([id, nombre]) => (
+            <button key={id} data-sfx="tab" className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
               {nombre}
             </button>
           ))}
@@ -22,22 +54,34 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
       )}
       {perfil && (
         <div className="stats">
-          <span title="Monedas">🪙 {perfil.saldo}</span>
-          <span title={`${perfil.xp} XP`}>
-            Nivel {perfil.nivel}
+          <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title="Monedas">
+            🪙 {perfil.saldo}
+          </span>
+          <span className="stat" title={`${perfil.xp} XP`}>
+            NV {perfil.nivel}
             <span className="barra-xp">
               <span style={{ width: `${progreso}%` }} />
             </span>
           </span>
-          <span title={`Bono de racha: +${Math.round(perfil.bono_racha * 100)}%`}>🔥 {perfil.racha}</span>
+          <span className="stat racha" title={`Racha de días. Bono: +${Math.round(perfil.bono_racha * 100)}%`}>
+            🔥 {perfil.racha}
+          </span>
           {perfil.skin && (
             <button className="chico" onClick={() => setTema(tema === 'neon' ? 'normal' : 'neon')}>
               🎨 {tema === 'neon' ? 'Normal' : 'Neón'}
             </button>
           )}
+          <button
+            className="chico"
+            data-sfx="ninguno"
+            onClick={alternarSonido}
+            title={silencio ? 'Activar sonidos' : 'Silenciar sonidos (el screamer sigue sonando)'}
+          >
+            {silencio ? '🔇' : '🔊'}
+          </button>
         </div>
       )}
-      {!conectado && <span className="desconectado">Sin conexión</span>}
+      {!conectado && <span className="desconectado">SIN CONEXIÓN</span>}
     </header>
   )
 }

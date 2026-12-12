@@ -1,0 +1,112 @@
+// Efectos visuales de juego: partículas, textos flotantes, sacudidas y destellos.
+// Se dibujan encima de todo con elementos temporales que se borran solos.
+import { sfx } from './sonido.js'
+
+const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+function capa() {
+  let c = document.getElementById('capa-efectos')
+  if (!c) {
+    c = document.createElement('div')
+    c.id = 'capa-efectos'
+    document.body.appendChild(c)
+  }
+  return c
+}
+
+function centro(elemento) {
+  if (!elemento) return { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+  const r = elemento.getBoundingClientRect()
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+}
+
+// Lluvia de partículas (por defecto monedas) que salen desde un elemento o un punto.
+export function estallido(origen, { simbolo = '🪙', cantidad = 14 } = {}) {
+  if (sinMovimiento()) return
+  const { x, y } = origen instanceof Element ? centro(origen) : origen || centro()
+  const c = capa()
+  for (let i = 0; i < cantidad; i++) {
+    const p = document.createElement('span')
+    p.className = 'particula'
+    p.textContent = simbolo
+    const angulo = Math.random() * Math.PI * 2
+    const distancia = 60 + Math.random() * 110
+    p.style.left = `${x}px`
+    p.style.top = `${y}px`
+    p.style.setProperty('--dx', `${Math.cos(angulo) * distancia}px`)
+    p.style.setProperty('--dy', `${Math.sin(angulo) * distancia - 40}px`)
+    p.style.setProperty('--giro', `${Math.random() * 720 - 360}deg`)
+    p.style.animationDelay = `${Math.random() * 80}ms`
+    c.appendChild(p)
+    setTimeout(() => p.remove(), 1100)
+  }
+}
+
+// Texto que sube y desaparece, como "+5" o "COMBO x1.5".
+export function textoFlotante(origen, texto, tipo = 'bueno') {
+  const { x, y } = origen instanceof Element ? centro(origen) : origen || centro()
+  const t = document.createElement('span')
+  t.className = `texto-flotante ${tipo}`
+  t.textContent = texto
+  t.style.left = `${x}px`
+  t.style.top = `${y}px`
+  capa().appendChild(t)
+  setTimeout(() => t.remove(), 1300)
+}
+
+// Un letrero grande en medio de la pantalla ("¡NIVEL 3!", "MISIÓN INICIADA").
+export function letrero(texto, tipo = 'bueno') {
+  const l = document.createElement('div')
+  l.className = `letrero ${tipo}`
+  l.textContent = texto
+  capa().appendChild(l)
+  setTimeout(() => l.remove(), 1800)
+}
+
+export function sacudir(intensidad = 'fuerte') {
+  if (sinMovimiento()) return
+  const app = document.querySelector('main')
+  if (!app) return
+  app.classList.remove('sacudida', 'sacudida-suave')
+  void app.offsetWidth // reinicia la animación
+  app.classList.add(intensidad === 'suave' ? 'sacudida-suave' : 'sacudida')
+}
+
+export function destello(tipo = 'malo') {
+  const d = document.createElement('div')
+  d.className = `destello ${tipo}`
+  capa().appendChild(d)
+  setTimeout(() => d.remove(), 600)
+}
+
+// Sonido y reacción para todos los botones y campos, sin tocar cada pantalla:
+// - pasar el mouse: "tic" suave
+// - clic: sonido del botón (data-sfx="..." para uno especial)
+// - clic en un botón deshabilitado: sonido de error y el botón tiembla
+export function activarRespuestasGlobales() {
+  let ultimoHover = null
+  document.addEventListener('pointerover', (e) => {
+    const boton = e.target.closest?.('button, .seleccionable')
+    if (boton && boton !== ultimoHover && !boton.disabled) sfx('hover')
+    ultimoHover = boton
+  })
+  document.addEventListener('pointerdown', (e) => {
+    const boton = e.target.closest?.('button, .seleccionable')
+    if (!boton) return
+    if (boton.disabled) {
+      sfx('error')
+      boton.classList.remove('negado')
+      void boton.offsetWidth
+      boton.classList.add('negado')
+      return
+    }
+    const nombre = boton.dataset.sfx || 'click'
+    if (nombre !== 'ninguno') sfx(nombre)
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches?.('input') && e.key.length === 1) sfx('escribir')
+  })
+  document.addEventListener('focusin', (e) => {
+    if (e.target.matches?.('input')) sfx('hover')
+  })
+}

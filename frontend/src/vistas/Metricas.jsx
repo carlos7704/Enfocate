@@ -14,7 +14,8 @@ export default function Metricas() {
       {!dias.length ? (
         <p className="nota">Sin datos todavía.</p>
       ) : (
-        <table className="tabla">
+        <div className="tabla-marco">
+      <table className="tabla">
           <thead>
             <tr>
               <th>Día</th>
@@ -44,6 +45,7 @@ export default function Metricas() {
             ))}
           </tbody>
         </table>
+      </div>
       )}
     </div>
   )

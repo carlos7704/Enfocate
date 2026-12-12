@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ARTICULOS, MOTIVOS, reloj } from '../api.js'
+import { estallido, letrero, textoFlotante } from '../efectos.js'
+import { sfx } from '../sonido.js'
 
 const DE_SESION = ['radar', 'escudo', 'potenciador', 'pausa_extra']
 
@@ -16,9 +18,49 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   const progreso = (100 * (total - estado.segundos_restantes)) / total
   const distraido = estado.distracciones.length > 0
   const strikeReciente = ahora - ultimoStrike < 30000
+  const lineaBase = estado.modo === 'linea_base'
 
-  async function comprar(id) {
+  // Respuestas en vivo: te avisan si vas bien o si algo te está distrayendo.
+  const monedasRef = useRef(null)
+  const comboRef = useRef(null)
+  const anterior = useRef(null)
+  const [rebota, setRebota] = useState('')
+  useEffect(() => {
+    const previo = anterior.current
+    anterior.current = { distraido, monedas: estado.monedas_sesion, combo: estado.multiplicador }
+    if (!previo || lineaBase) return
+    if (distraido && !previo.distraido) sfx('alerta')
+    if (!distraido && previo.distraido) {
+      sfx('ok')
+      textoFlotante(comboRef.current, '¡DE VUELTA!', 'info')
+    }
+    if (estado.monedas_sesion > previo.monedas) {
+      sfx('moneda')
+      textoFlotante(monedasRef.current, `+${estado.monedas_sesion - previo.monedas}`, 'bueno')
+      setRebota('monedas')
+    }
+    if (estado.multiplicador > previo.combo) {
+      sfx('combo')
+      letrero(`COMBO x${estado.multiplicador}`, 'info')
+      estallido(comboRef.current, { simbolo: '⚡', cantidad: 8 })
+      setRebota('combo')
+    } else if (estado.multiplicador < previo.combo) {
+      textoFlotante(comboRef.current, 'COMBO ↓', 'malo')
+      setRebota('combo')
+    }
+  }, [distraido, estado.monedas_sesion, estado.multiplicador, lineaBase])
+  useEffect(() => {
+    if (!rebota) return
+    const t = setTimeout(() => setRebota(''), 500)
+    return () => clearTimeout(t)
+  }, [rebota])
+
+  async function comprar(id, boton) {
     const r = await accion('/api/tienda/comprar', { articulo: id })
+    if (r) {
+      sfx('compra')
+      estallido(boton, { simbolo: ARTICULOS[id]?.icono || '✨', cantidad: 8 })
+    }
     if (r) avisar(r.strikes !== undefined ? `📡 Llevas ${r.strikes} strike(s) en el contador secreto` : r.mensaje, 'bueno')
   }
 
@@ -36,7 +78,11 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <span style={{ width: `${progreso}%` }} />
         </div>
         <div className="estado-texto">
-          {pausada ? `En pausa · se reanuda sola en ${reloj(estado.pausa_restante_s)}` : distraido ? 'Distracción detectada' : 'Enfocado'}
+          {pausada
+            ? `❚❚ PAUSA · ${reloj(estado.pausa_restante_s)}`
+            : distraido
+              ? '⚠ DISTRACCIÓN'
+              : '● ENFOCADO'}
         </div>
         {distraido && !pausada && (
           <div className="distracciones">{estado.distracciones.map((m) => MOTIVOS[m] || m).join(' · ')}</div>
@@ -46,7 +92,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       <div className="indicadores">
         {estado.modo !== 'linea_base' && (
           <>
-            <div className="tarjeta indicador">
+            <div ref={comboRef} className={`tarjeta indicador combo ${rebota === 'combo' ? 'sube' : ''}`}>
               <div className="valor">x{estado.multiplicador}</div>
               <div className="etiqueta">
                 Combo
@@ -54,14 +100,16 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
                   ` · ${Math.ceil(estado.minutos_para_siguiente_combo)} min para subir`}
               </div>
             </div>
-            <div className="tarjeta indicador">
+            <div ref={monedasRef} className={`tarjeta indicador monedas ${rebota === 'monedas' ? 'sube' : ''}`}>
               <div className="valor">🪙 {estado.monedas_sesion}</div>
               <div className="etiqueta">Monedas de esta sesión</div>
             </div>
           </>
         )}
         <div className="tarjeta indicador">
-          <div className="valor">{estado.porcentaje_enfocado}%</div>
+          <div className="valor" style={{ color: estado.porcentaje_enfocado >= 80 ? 'var(--bueno)' : estado.porcentaje_enfocado >= 50 ? 'var(--aviso)' : 'var(--malo)' }}>
+            {estado.porcentaje_enfocado}%
+          </div>
           <div className="etiqueta">Tiempo enfocado</div>
         </div>
         {estado.escudo_activo && (
@@ -80,11 +128,11 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
 
       <div className="acciones">
         {pausada ? (
-          <button className="primario" onClick={() => accion('/api/sesion/reanudar')}>
+          <button className="primario" data-sfx="reanudar" onClick={() => accion('/api/sesion/reanudar')}>
             Reanudar
           </button>
         ) : (
-          <button onClick={() => accion('/api/sesion/pausar')} disabled={estado.pausas_restantes <= 0}>
+          <button data-sfx="pausa" onClick={() => accion('/api/sesion/pausar')} disabled={estado.pausas_restantes <= 0}>
             Pausa ({estado.pausas_restantes} restantes)
           </button>
         )}
@@ -108,10 +156,15 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
             {perfil.tienda
               .filter((a) => DE_SESION.includes(a.id))
               .map((a) => (
-                <button key={a.id} disabled={!a.disponible} title={a.motivo || a.efecto} onClick={() => comprar(a.id)}>
-                  <span>
-                    {ARTICULOS[a.id]?.icono} {ARTICULOS[a.id]?.nombre}
-                  </span>
+                <button
+                  key={a.id}
+                  data-sfx="ninguno"
+                  disabled={!a.disponible}
+                  title={a.motivo || a.efecto}
+                  onClick={(e) => comprar(a.id, e.currentTarget)}
+                >
+                  <span className="icono-art">{ARTICULOS[a.id]?.icono}</span>
+                  <span>{ARTICULOS[a.id]?.nombre}</span>
                   <small>{a.disponible ? `${a.precio} 🪙` : a.motivo}</small>
                 </button>
               ))}

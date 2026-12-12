@@ -1,6 +1,8 @@
-// Audio del navegador. Se "desbloquea" con el clic de Iniciar para que el
-// screamer pueda sonar después sin que tengas que hacer clic.
+// Audio del navegador. Todo se genera con el sintetizador del navegador (no hay
+// archivos de sonido), al estilo de las consolas viejas.
+// Se "desbloquea" con el primer clic para que el screamer pueda sonar después.
 let contexto = null
+let silencio = localStorage.getItem('silencio') === '1'
 
 export function desbloquearAudio() {
   try {
@@ -11,7 +13,80 @@ export function desbloquearAudio() {
   }
 }
 
-// Sonido de reserva cuando no hay videos de screamer.
+export function estaSilenciado() {
+  return silencio
+}
+
+export function fijarSilencio(valor) {
+  silencio = valor
+  localStorage.setItem('silencio', valor ? '1' : '0')
+}
+
+// Una nota: forma de onda, frecuencia inicial y final, duración y volumen.
+function nota({ tipo = 'square', de, a = de, dur = 0.08, vol = 0.08, retraso = 0 }) {
+  if (!contexto) return
+  const t = contexto.currentTime + retraso
+  const osc = contexto.createOscillator()
+  const ganancia = contexto.createGain()
+  osc.type = tipo
+  osc.frequency.setValueAtTime(de, t)
+  if (a !== de) osc.frequency.exponentialRampToValueAtTime(a, t + dur)
+  ganancia.gain.setValueAtTime(vol, t)
+  ganancia.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  osc.connect(ganancia).connect(contexto.destination)
+  osc.start(t)
+  osc.stop(t + dur + 0.02)
+}
+
+function arpegio(frecuencias, { paso = 0.07, ...resto } = {}) {
+  frecuencias.forEach((f, i) => nota({ de: f, retraso: i * paso, ...resto }))
+}
+
+// Catálogo de efectos. Cada uno es corto para no cansar.
+const EFECTOS = {
+  hover: () => nota({ de: 1200, dur: 0.025, vol: 0.02 }),
+  click: () => nota({ de: 520, a: 760, dur: 0.06, vol: 0.06 }),
+  tab: () => arpegio([660, 990], { dur: 0.05, vol: 0.05, paso: 0.04 }),
+  escribir: () => nota({ tipo: 'triangle', de: 1500, dur: 0.02, vol: 0.025 }),
+  ok: () => arpegio([660, 880], { dur: 0.07, vol: 0.06, paso: 0.06 }),
+  error: () => arpegio([220, 165], { tipo: 'sawtooth', dur: 0.1, vol: 0.06, paso: 0.09 }),
+  moneda: () => arpegio([988, 1319], { dur: 0.08, vol: 0.06, paso: 0.07 }),
+  compra: () => arpegio([523, 659, 784, 1047], { dur: 0.07, vol: 0.06, paso: 0.05 }),
+  inicio: () => arpegio([392, 523, 659, 784, 1047], { dur: 0.09, vol: 0.07, paso: 0.07 }),
+  pausa: () => arpegio([784, 523], { tipo: 'triangle', dur: 0.12, vol: 0.08, paso: 0.1 }),
+  reanudar: () => arpegio([523, 784], { tipo: 'triangle', dur: 0.12, vol: 0.08, paso: 0.1 }),
+  alerta: () => arpegio([880, 880], { tipo: 'square', dur: 0.06, vol: 0.05, paso: 0.12 }),
+  strike: () => {
+    nota({ tipo: 'sawtooth', de: 300, a: 60, dur: 0.45, vol: 0.12 })
+    nota({ tipo: 'square', de: 150, a: 40, dur: 0.45, vol: 0.06 })
+  },
+  escudo: () => {
+    nota({ tipo: 'triangle', de: 400, a: 1600, dur: 0.3, vol: 0.1 })
+    arpegio([1319, 1568], { dur: 0.1, vol: 0.05, paso: 0.08, retraso: 0.25 })
+  },
+  combo: () => arpegio([659, 784, 988, 1319], { dur: 0.06, vol: 0.06, paso: 0.045 }),
+  nivel: () => {
+    arpegio([523, 659, 784, 1047, 784, 1047, 1319], { dur: 0.1, vol: 0.07, paso: 0.09 })
+    nota({ tipo: 'triangle', de: 262, dur: 0.7, vol: 0.06, retraso: 0.1 })
+  },
+  victoria: () => {
+    arpegio([523, 523, 523, 659, 784, 659, 784, 1047], { dur: 0.11, vol: 0.07, paso: 0.1 })
+    nota({ tipo: 'triangle', de: 131, dur: 0.9, vol: 0.07, retraso: 0.4 })
+  },
+  derrota: () => arpegio([392, 370, 349, 330], { tipo: 'triangle', dur: 0.2, vol: 0.08, paso: 0.18 }),
+}
+
+export function sfx(nombre) {
+  if (silencio) return
+  if (!contexto) desbloquearAudio()
+  try {
+    EFECTOS[nombre]?.()
+  } catch {
+    /* sin audio */
+  }
+}
+
+// Sonido de reserva cuando no hay videos de screamer. Suena aunque esté en silencio.
 export function grito(volumen = 0.8) {
   if (!contexto) desbloquearAudio()
   if (!contexto) return

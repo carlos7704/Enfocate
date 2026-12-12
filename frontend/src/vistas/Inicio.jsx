@@ -16,7 +16,7 @@ export default function Inicio({ perfil, accion }) {
   return (
     <div className="inicio">
       <form className="tarjeta nueva-sesion" onSubmit={iniciar}>
-        <h1>Nueva sesión</h1>
+        <h1>▶ Nueva misión</h1>
         <label>
           Misión (pequeña y concreta)
           <input
@@ -38,8 +38,8 @@ export default function Inicio({ perfil, accion }) {
             ))}
           </div>
         </label>
-        <button className="primario grande" type="submit">
-          Empezar a estudiar
+        <button className="primario grande boton-empezar" type="submit" data-sfx="ninguno">
+          ▶ Empezar a estudiar
         </button>
         <p className="nota">
           Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.
@@ -47,8 +47,11 @@ export default function Inicio({ perfil, accion }) {
       </form>
 
       {perfil && (
-        <div className="tarjeta">
-          <h2>Jefe semanal</h2>
+        <div className="tarjeta jefe">
+          <div className="jefe-cabeza">
+            <span className="jefe-icono">{perfil.jefe_cobrado ? '🏆' : '👾'}</span>
+            <h2 style={{ margin: 0 }}>Jefe semanal</h2>
+          </div>
           {metaActual > 0 ? (
             <>
               <p>
@@ -75,9 +78,14 @@ export default function Inicio({ perfil, accion }) {
               Fijar meta
             </button>
           </form>
-          <p className="nota">
-            🧊 Congeladores: {perfil.congeladores} · 📡 Radares gratis: {perfil.radares_gratis}
-          </p>
+          <div className="inventario">
+            <span title="Salvan tu racha un día que no estudies">
+              🧊 Congeladores<b>{perfil.congeladores}</b>
+            </span>
+            <span title="Radares que te dio el cofre">
+              📡 Radares<b>{perfil.radares_gratis}</b>
+            </span>
+          </div>
         </div>
       )}
     </div>

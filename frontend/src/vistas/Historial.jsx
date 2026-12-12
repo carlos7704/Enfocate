@@ -11,6 +11,7 @@ export default function Historial() {
   return (
     <div>
       <h1>Historial</h1>
+      <div className="tabla-marco">
       <table className="tabla">
         <thead>
           <tr>
@@ -41,6 +42,7 @@ export default function Historial() {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   )
 }
