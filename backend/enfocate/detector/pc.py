@@ -5,6 +5,7 @@ usa. Si algo no está disponible en tu sistema, devuelve None o un valor vacío
 en vez de romper el programa.
 """
 
+import threading
 import time
 
 from enfocate.detector.clasificador_pc import Ventana, normalizar
@@ -75,3 +76,25 @@ class MonitorInactividad:
     def detener(self) -> None:
         for escucha in self._escuchas:
             escucha.stop()
+
+
+class VigilantePC(threading.Thread):
+    """Mira la computadora cada segundo en segundo plano, para no frenar la cámara."""
+
+    def __init__(self, clasificador, cada_s: float = 1.0):
+        super().__init__(daemon=True)
+        self._clasificador = clasificador
+        self._cada_s = cada_s
+        self._parar = threading.Event()
+        self.ventana: Ventana | None = None
+        self.motivos: dict[str, str] = {}
+
+    def run(self) -> None:
+        while not self._parar.is_set():
+            ventana = ventana_activa()
+            self.motivos = self._clasificador.motivos(ventana, procesos_abiertos())
+            self.ventana = ventana
+            self._parar.wait(self._cada_s)
+
+    def detener(self) -> None:
+        self._parar.set()

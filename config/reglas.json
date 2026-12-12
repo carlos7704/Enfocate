@@ -18,7 +18,9 @@
     "suavizado": {
       "ventana": 5,
       "minimo_detecciones": 3
-    }
+    },
+    "brillo_maximo_camara_tapada": 15,
+    "segundos_sin_persona_para_ausente": 2
   },
   "enfriamiento_tras_strike_s": 30,
   "camara_tapada_es_strike": true,

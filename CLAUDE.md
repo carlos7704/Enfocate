@@ -45,6 +45,11 @@ Los valores viven en `config/economia.json` y `config/reglas.json`. No los escri
 8. Economía y tienda
 9. Extras: mirada, modo cuaderno, Arduino
 
+## Estado del código
+
+- Hay una versión de prueba completa en consola: `python -m enfocate.app_consola` (cámara + PC + motor + screamer con el reproductor del sistema). La interfaz React, SQLite, la economía y el screamer a pantalla completa siguen pendientes.
+- `depuracion.mostrar_datos_secretos` en `config/reglas.json` muestra el contador y el límite secretos en la terminal. Debe ir en `false` durante el experimento y nunca llegar a React.
+
 ## Comandos
 
 En Windows (PowerShell), desde la carpeta del repo:

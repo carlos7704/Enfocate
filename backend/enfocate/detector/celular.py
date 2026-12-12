@@ -9,6 +9,7 @@ from collections import deque
 from dataclasses import dataclass
 
 NOMBRE_CLASE_CELULAR = "cell phone"
+NOMBRE_CLASE_PERSONA = "person"
 
 
 @dataclass
@@ -20,6 +21,7 @@ class Caja:
     x2: int
     y2: int
     confianza: float  # de 0 a 1: qué tan seguro está el modelo
+    clase: str = NOMBRE_CLASE_CELULAR
 
 
 class DetectorCelular:
@@ -43,11 +45,25 @@ class DetectorCelular:
         self.id_celular = next(
             i for i, nombre in self.modelo.names.items() if nombre == NOMBRE_CLASE_CELULAR
         )
+        self.id_persona = next(
+            i for i, nombre in self.modelo.names.items() if nombre == NOMBRE_CLASE_PERSONA
+        )
 
     def detectar(self, imagen) -> list[Caja]:
+        """Solo celulares."""
+        return self._inferir(imagen, [self.id_celular])
+
+    def detectar_con_persona(self, imagen) -> tuple[list[Caja], bool]:
+        """Celulares y, en la misma pasada de la IA, si hay alguien frente a la cámara."""
+        cajas = self._inferir(imagen, [self.id_celular, self.id_persona], con_clase=True)
+        celulares = [c for c in cajas if c.clase == NOMBRE_CLASE_CELULAR]
+        hay_persona = any(c.clase == NOMBRE_CLASE_PERSONA and c.confianza >= 0.5 for c in cajas)
+        return celulares, hay_persona
+
+    def _inferir(self, imagen, clases: list[int], con_clase: bool = False) -> list[Caja]:
         resultado = self.modelo(
             imagen,
-            classes=[self.id_celular],
+            classes=clases,
             conf=self.confianza_minima,
             imgsz=self.imgsz,
             verbose=False,
@@ -55,7 +71,8 @@ class DetectorCelular:
         cajas = []
         for caja in resultado.boxes:
             x1, y1, x2, y2 = (int(v) for v in caja.xyxy[0].tolist())
-            cajas.append(Caja(x1, y1, x2, y2, float(caja.conf[0])))
+            clase = self.modelo.names[int(caja.cls[0])] if con_clase else NOMBRE_CLASE_CELULAR
+            cajas.append(Caja(x1, y1, x2, y2, float(caja.conf[0]), clase))
         return cajas
 
 

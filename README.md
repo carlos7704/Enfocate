@@ -70,6 +70,16 @@ python -m enfocate.detector.prueba_pc
 
 Muestra cada segundo la ventana activa y, con `depuracion.mostrar_datos_secretos` en `true` (config/reglas.json), los datos secretos del motor. Cámbialo a `false` durante el experimento.
 
+## Versión de prueba completa (sin interfaz todavía)
+
+```
+pip install opencv-python ultralytics pywinctl psutil pynput
+cd backend
+python -m enfocate.app_consola
+```
+
+Pide una misión y los minutos, abre la cámara y junta todo: celular, cámara tapada, nadie frente a la cámara, programas y sitios prohibidos, strikes secretos y screamer. Teclas en la ventana: `p` pausa, `q` termina, `s` escudo, `r` radar (atajos de prueba). Al terminar muestra un resumen. Pon tus videos en `media/screamers/`.
+
 ## Plan
 
 1. Estructura del repo (hecho)
