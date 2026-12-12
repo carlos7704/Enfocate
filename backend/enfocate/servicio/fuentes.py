@@ -28,9 +28,13 @@ class FuenteSimulada:
         with self._lock:
             (self._activas.add if activo else self._activas.discard)(motivo)
 
-    def activas(self) -> set[str]:
+    def simuladas(self) -> set[str]:
+        """Solo las distracciones prendidas con los botones."""
         with self._lock:
             return set(self._activas)
+
+    def activas(self) -> set[str]:
+        return self.simuladas()
 
     def iniciar(self) -> None:
         pass
@@ -38,6 +42,35 @@ class FuenteSimulada:
     def detener(self) -> None:
         with self._lock:
             self._activas.clear()
+
+
+class FuenteSimuladaConPC(FuenteSimulada):
+    """Modo --simulado: la cámara se finge con botones, pero la computadora se vigila de verdad.
+
+    Así puedes probar páginas y juegos prohibidos (por ejemplo, abrir YouTube) sin cámara.
+    """
+
+    def __init__(self, reglas: dict, listas=None):
+        super().__init__()
+        self._reglas = reglas
+        self._listas = listas or (lambda: {})
+        self._vigilante: VigilantePC | None = None
+
+    def iniciar(self) -> None:
+        if self._vigilante and self._vigilante.is_alive():
+            return
+        self._vigilante = VigilantePC(ClasificadorPC({**self._reglas, **self._listas()}))
+        self._vigilante.start()
+
+    def detener(self) -> None:
+        super().detener()
+        if self._vigilante:
+            self._vigilante.detener()
+            self._vigilante = None
+
+    def activas(self) -> set[str]:
+        pc = set(self._vigilante.motivos) if self._vigilante else set()
+        return super().activas() | pc
 
 
 class FuenteReal:

@@ -3,7 +3,7 @@
 Cómo correrla (desde la carpeta backend, con el entorno virtual activado):
 
     python -m enfocate.app              # con cámara y PC reales
-    python -m enfocate.app --simulado   # sin cámara: botones para simular distracciones
+    python -m enfocate.app --simulado   # sin cámara: botones en vez de cámara (la PC sí se vigila)
     python -m enfocate.app --navegador  # abre en tu navegador en vez de una ventana propia
 
 Qué hace:
@@ -26,7 +26,7 @@ from enfocate.config import MEDIA_DIR, cargar
 from enfocate.db.base import RUTA_POR_DEFECTO, BaseDatos
 from enfocate.motor.depuracion import linea_depuracion
 from enfocate.servicio.controlador import Controlador
-from enfocate.servicio.fuentes import FuenteReal, FuenteSimulada
+from enfocate.servicio.fuentes import FuenteReal, FuenteSimuladaConPC
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -84,7 +84,7 @@ def ciclo(controlador: Controlador, fuente, parar: threading.Event, depurar: boo
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Enfocate")
-    parser.add_argument("--simulado", action="store_true", help="sin camara: simula distracciones con botones")
+    parser.add_argument("--simulado", action="store_true", help="sin camara: la camara se simula con botones; la PC se vigila de verdad")
     parser.add_argument("--navegador", action="store_true", help="abrir en el navegador en vez de una ventana")
     parser.add_argument("--sin-ventana", action="store_true", help="solo el servidor (para pruebas)")
     parser.add_argument("--semilla", type=int, default=None, help="hace repetible el limite secreto")
@@ -105,7 +105,7 @@ def main() -> None:
         print(f"Aviso: {abandonadas} sesion(es) quedaron abiertas la ultima vez y se perdieron sus monedas.")
 
     controlador = Controlador(reglas, economia, db, MEDIA_DIR, rng=random.Random(args.semilla))
-    simulador = FuenteSimulada() if args.simulado else None
+    simulador = FuenteSimuladaConPC(reglas, listas=controlador.listas_pc) if args.simulado else None
     fuente = simulador or FuenteReal(reglas, listas=controlador.listas_pc)
     ventana = Ventana()
     controlador.al_screamer = ventana.screamer

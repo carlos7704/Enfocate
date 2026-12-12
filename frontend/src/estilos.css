@@ -426,3 +426,69 @@ main.sacudida-suave { animation: sacudida-suave .3s; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- Métricas ---------- */
+.metricas { display: flex; flex-direction: column; gap: 18px; }
+.titulo-con-accion { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.titulo-con-accion h1 { margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.kpi { padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.kpi-etiqueta { color: var(--suave); font-size: .82rem; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.kpi-valor { font-family: var(--pixel); font-size: 1.25rem; line-height: 1.4; color: var(--texto); }
+.kpi-detalle { color: var(--suave); font-size: .85rem; }
+.rejilla-graficas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grafica-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.grafica-panel.ancha { grid-column: 1 / -1; }
+.grafica-panel h3 { margin: 0; }
+.grafica-panel .nota { margin: 0; }
+.grafica { position: relative; width: 100%; }
+.grafica svg { display: block; overflow: visible; }
+.grafica-rejilla { stroke: #ffffff12; stroke-width: 1; }
+.grafica-base { stroke: #ffffff30; stroke-width: 1; }
+.grafica-referencia { stroke: var(--suave); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.grafica-guia { stroke: #ffffff40; stroke-width: 1; }
+.grafica-eje { fill: var(--suave); font-size: 11px; font-family: 'Chakra Petch', sans-serif; }
+.grafica-globo {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  background: var(--fondo);
+  border: 2px solid var(--borde);
+  padding: 8px 10px;
+  font-size: .82rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 4px 0 #0008;
+}
+.grafica-globo b { display: block; margin-bottom: 4px; }
+.grafica-globo i, .leyenda i, .muestra { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.leyenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: .85rem; color: var(--suave); }
+.tabla-comparacion td.num, .tabla-comparacion th { text-align: right; }
+.tabla-comparacion th:first-child { text-align: left; }
+.tabla-comparacion .cambio.mejor { color: var(--bueno); }
+.tabla-comparacion .cambio.peor { color: var(--malo); }
+@media (max-width: 860px) { .rejilla-graficas { grid-template-columns: 1fr; } }
+
+/* ---------- Pantalla completa y monitores grandes ---------- */
+html { font-size: clamp(16px, 0.5vw + 8px, 22px); }
+main { max-width: min(1500px, 94vw); }
+@media (min-width: 1280px) {
+  .sesion {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    grid-template-areas: 'reloj ind' 'reloj tienda' 'acc tienda';
+    grid-template-rows: auto 1fr auto;
+    gap: 18px;
+  }
+  .reloj-tarjeta { grid-area: reloj; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: min(62vh, 680px); }
+  .reloj-tarjeta .barra { width: 100%; }
+  .reloj { font-size: clamp(4rem, 7vw, 8rem); }
+  .indicadores { grid-area: ind; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .sesion .acciones { grid-area: acc; }
+  .tienda-sesion { grid-area: tienda; align-self: start; }
+  .articulos-sesion { grid-template-columns: 1fr 1fr; }
+  .inicio { grid-template-columns: 1.6fr 1fr; }
+}
+@media (min-width: 1700px) {
+  .rejilla { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}

@@ -160,7 +160,7 @@ def crear_app(
         if simulador is None:
             raise HTTPException(status_code=404, detail="El simulador solo existe en modo --simulado.")
         simulador.fijar(datos.motivo, datos.activo)
-        return {"activas": sorted(simulador.activas())}
+        return {"activas": sorted(simulador.simuladas())}
 
     @app.websocket("/ws")
     async def ws(socket: WebSocket):

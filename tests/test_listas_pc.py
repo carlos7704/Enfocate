@@ -72,3 +72,31 @@ def test_fuente_real_recibe_las_listas():
     llamadas = []
     fuente = FuenteReal({"camara": {}}, listas=lambda: llamadas.append(1) or {})
     assert fuente._listas() == {} and llamadas == [1]
+
+
+def test_simulado_tambien_vigila_la_pc(monkeypatch):
+    from enfocate.servicio import fuentes
+
+    class VigilanteFalso:
+        def __init__(self, clasificador):
+            self.motivos = clasificador.motivos(Ventana("Gatos - YouTube", "chrome.exe"), set())
+
+        def start(self):
+            pass
+
+        def is_alive(self):
+            return True
+
+        def detener(self):
+            pass
+
+    monkeypatch.setattr(fuentes, "VigilantePC", VigilanteFalso)
+    c, _ = crear()
+    c.guardar_listas_pc({"sitios_prohibidos": ["youtube"]})
+    fuente = fuentes.FuenteSimuladaConPC(c.reglas, listas=c.listas_pc)
+    fuente.iniciar()
+    fuente.fijar("camara_tapada", True)
+    assert fuente.activas() == {"camara_tapada", "pagina_o_juego_prohibido"}
+    assert fuente.simuladas() == {"camara_tapada"}
+    fuente.detener()
+    assert fuente.activas() == set()
