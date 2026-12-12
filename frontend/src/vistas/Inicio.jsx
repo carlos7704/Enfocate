@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { desbloquearAudio } from '../sonido.js'
+
+export default function Inicio({ perfil, accion }) {
+  const [mision, setMision] = useState('')
+  const [minutos, setMinutos] = useState(25)
+  const [meta, setMeta] = useState('')
+
+  function iniciar(e) {
+    e.preventDefault()
+    desbloquearAudio()
+    accion('/api/sesion/iniciar', { mision, minutos: Number(minutos) })
+  }
+
+  const metaActual = perfil?.meta_semanal_horas || 0
+  return (
+    <div className="inicio">
+      <form className="tarjeta nueva-sesion" onSubmit={iniciar}>
+        <h1>Nueva sesión</h1>
+        <label>
+          Misión (pequeña y concreta)
+          <input
+            value={mision}
+            onChange={(e) => setMision(e.target.value)}
+            placeholder="Ej: resolver 3 ejercicios de BDD"
+            maxLength={200}
+            autoFocus
+          />
+        </label>
+        <label>
+          Minutos
+          <div className="minutos">
+            <input type="number" min="1" max="600" value={minutos} onChange={(e) => setMinutos(e.target.value)} />
+            {[25, 50, 90].map((m) => (
+              <button type="button" key={m} className={Number(minutos) === m ? 'activo' : ''} onClick={() => setMinutos(m)}>
+                {m}
+              </button>
+            ))}
+          </div>
+        </label>
+        <button className="primario grande" type="submit">
+          Empezar a estudiar
+        </button>
+        <p className="nota">
+          Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.
+        </p>
+      </form>
+
+      {perfil && (
+        <div className="tarjeta">
+          <h2>Jefe semanal</h2>
+          {metaActual > 0 ? (
+            <>
+              <p>
+                {perfil.horas_semana} de {metaActual} horas esta semana
+                {perfil.jefe_cobrado ? ' · ¡Derrotado! 🏆' : ''}
+              </p>
+              <div className="barra">
+                <span style={{ width: `${Math.min(100, (100 * perfil.horas_semana) / metaActual)}%` }} />
+              </div>
+            </>
+          ) : (
+            <p className="nota">Define una meta de horas para esta semana y gana un premio grande si la cumples.</p>
+          )}
+          <form
+            className="fila"
+            onSubmit={(e) => {
+              e.preventDefault()
+              accion('/api/jefe-semanal', { horas: Number(meta) })
+              setMeta('')
+            }}
+          >
+            <input type="number" min="0" max="100" step="0.5" placeholder="Horas" value={meta} onChange={(e) => setMeta(e.target.value)} />
+            <button type="submit" disabled={meta === ''}>
+              Fijar meta
+            </button>
+          </form>
+          <p className="nota">
+            🧊 Congeladores: {perfil.congeladores} · 📡 Radares gratis: {perfil.radares_gratis}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}

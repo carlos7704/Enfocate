@@ -35,20 +35,14 @@ Los valores viven en `config/economia.json` y `config/reglas.json`. No los escri
 
 ## Plan de pasos
 
-1. Estructura del repo (hecho)
-2. Cámara y detección del celular con YOLO (hecho)
-3. Motor de strikes con pruebas (sin cámara, con eventos falsos) (hecho)
-4. Ventana activa, procesos e inactividad (hecho, falta probar en Windows)
-5. SQLite y modo registro (línea base)
-6. FastAPI con WebSocket e interfaz React mínima
-7. Screamer a pantalla completa con tope de volumen
-8. Economía y tienda
-9. Extras: mirada, modo cuaderno, Arduino
+Pasos 1 a 8 hechos (estructura, cámara, motor de strikes, PC, SQLite, servidor + React, screamer, economía y tienda). Pendiente el paso 9: mirada con MediaPipe, modo cuaderno y Arduino.
 
 ## Estado del código
 
-- Hay una versión de prueba completa en consola: `python -m enfocate.app_consola` (cámara + PC + motor + screamer con el reproductor del sistema). La interfaz React, SQLite, la economía y el screamer a pantalla completa siguen pendientes.
+- App completa: `python -m enfocate.app` (desde `backend`). `--simulado` usa botones en vez de cámara. La interfaz se compila con `npm run build` en `frontend`.
+- `servicio/controlador.py` es el único dueño del estado del juego; `api/servidor.py` lo expone a React; `app.py` lo arranca todo.
 - `depuracion.mostrar_datos_secretos` en `config/reglas.json` muestra el contador y el límite secretos en la terminal. Debe ir en `false` durante el experimento y nunca llegar a React.
+- Commits con autor `carlos7704 <210426814+carlos7704@users.noreply.github.com>` para que cuenten como contribuciones de Carlos.
 
 ## Comandos
 
@@ -57,6 +51,8 @@ En Windows (PowerShell), desde la carpeta del repo:
 ```
 .venv\Scripts\activate
 python -m pytest tests
+cd frontend; npm run build; cd ..
+cd backend; python -m enfocate.app --simulado
 ```
 
 En macOS o Linux: `source .venv/bin/activate`.

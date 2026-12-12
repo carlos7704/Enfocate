@@ -1,0 +1,170 @@
+"""Servidor FastAPI: la puerta entre Python (el cerebro) y React (la interfaz).
+
+- Rutas /api/... para acciones (iniciar, pausar, comprar...).
+- /ws: WebSocket que envía el estado varias veces por segundo y los eventos
+  (strike, screamer...). Nunca envía el contador ni el límite secretos.
+- /media/...: los videos de screamers.
+- /: la interfaz React ya compilada (frontend/dist).
+"""
+
+import asyncio
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from enfocate.servicio.controlador import Controlador, ErrorJuego
+
+SIN_INTERFAZ = """<!doctype html><meta charset="utf-8"><title>Enfocate</title>
+<body style="font-family:sans-serif;background:#111;color:#eee;padding:40px">
+<h1>Falta compilar la interfaz</h1>
+<p>En una terminal, dentro de la carpeta <code>frontend</code>, corre:</p>
+<pre>npm install
+npm run build</pre><p>Luego vuelve a abrir Enfocate.</p></body>"""
+
+
+class Inicio(BaseModel):
+    mision: str = Field("", max_length=200)
+    minutos: float
+
+
+class Cierre(BaseModel):
+    mision_cumplida: bool
+
+
+class Terminar(BaseModel):
+    forzar: bool = False
+
+
+class Compra(BaseModel):
+    articulo: str
+
+
+class Meta(BaseModel):
+    horas: float
+
+
+class Simulacion(BaseModel):
+    motivo: str
+    activo: bool
+
+
+def crear_app(
+    controlador: Controlador,
+    carpeta_media: Path | None = None,
+    carpeta_frontend: Path | None = None,
+    simulador=None,
+    al_terminar_screamer=None,
+    fuente=None,
+) -> FastAPI:
+    app = FastAPI(title="Enfocate")
+    c = controlador
+
+    def estado_con_avisos() -> dict:
+        estado = c.estado_publico()
+        estado["error_camara"] = getattr(fuente, "error_camara", None)
+        return estado
+
+    def accion(funcion, *args, **kwargs):
+        try:
+            return funcion(*args, **kwargs)
+        except ErrorJuego as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+    @app.get("/api/estado")
+    def estado():
+        return estado_con_avisos()
+
+    @app.get("/api/perfil")
+    def perfil():
+        return c.perfil()
+
+    @app.get("/api/historial")
+    def historial():
+        return c.db.historial()
+
+    @app.get("/api/metricas")
+    def metricas():
+        return c.metricas()
+
+    @app.post("/api/sesion/iniciar")
+    def iniciar(datos: Inicio):
+        accion(c.iniciar, datos.mision, datos.minutos)
+        return c.estado_publico()
+
+    @app.post("/api/sesion/pausar")
+    def pausar():
+        accion(c.pausar)
+        return c.estado_publico()
+
+    @app.post("/api/sesion/reanudar")
+    def reanudar():
+        accion(c.reanudar)
+        return c.estado_publico()
+
+    @app.post("/api/sesion/terminar")
+    def terminar(datos: Terminar):
+        resumen = accion(c.terminar, datos.forzar)
+        return {"estado": c.estado_publico(), "resumen": resumen}
+
+    @app.post("/api/sesion/cerrar")
+    def cerrar(datos: Cierre):
+        return accion(c.cerrar, datos.mision_cumplida)
+
+    @app.post("/api/sesion/falso-positivo")
+    def falso_positivo():
+        accion(c.marcar_falso_positivo)
+        return {"ok": True}
+
+    @app.post("/api/tienda/comprar")
+    def comprar(datos: Compra):
+        return accion(c.comprar, datos.articulo)
+
+    @app.post("/api/jefe-semanal")
+    def jefe(datos: Meta):
+        accion(c.fijar_meta_semanal, datos.horas)
+        return c.perfil()
+
+    @app.post("/api/screamer/terminado")
+    def screamer_terminado():
+        if al_terminar_screamer:
+            al_terminar_screamer()
+        return {"ok": True}
+
+    @app.get("/api/simulador")
+    def simulador_info():
+        return {"activo": simulador is not None, "motivos": simulador.motivos() if simulador else []}
+
+    @app.post("/api/simulador")
+    def simular(datos: Simulacion):
+        if simulador is None:
+            raise HTTPException(status_code=404, detail="El simulador solo existe en modo --simulado.")
+        simulador.fijar(datos.motivo, datos.activo)
+        return {"activas": sorted(simulador.activas())}
+
+    @app.websocket("/ws")
+    async def ws(socket: WebSocket):
+        await socket.accept()
+        ultimo = c.ultimo_id_evento()  # solo eventos nuevos desde que te conectas
+        try:
+            while True:
+                for evento in c.eventos_desde(ultimo):
+                    await socket.send_json({"tipo": "evento", "evento": evento})
+                    ultimo = evento["id"]
+                await socket.send_json({"tipo": "estado", "estado": estado_con_avisos()})
+                await asyncio.sleep(0.25)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+
+    if carpeta_media and carpeta_media.is_dir():
+        app.mount("/media", StaticFiles(directory=carpeta_media), name="media")
+    if carpeta_frontend and (carpeta_frontend / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=carpeta_frontend, html=True), name="frontend")
+    else:
+        @app.get("/", response_class=HTMLResponse)
+        def sin_interfaz():
+            return SIN_INTERFAZ
+
+    return app

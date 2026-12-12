@@ -1,11 +1,12 @@
-# Dependencias previstas. Se fijarán versiones al instalarlas por primera vez.
+# Instala todo con: pip install -r backend/requirements.txt
 fastapi
 uvicorn[standard]
 opencv-python
 ultralytics
-mediapipe
 pywinctl
 psutil
 pynput
 pywebview
+# Solo para las pruebas
 pytest
+httpx

@@ -1,0 +1,77 @@
+import random
+
+import pytest
+
+fastapi = pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from enfocate.api.servidor import crear_app  # noqa: E402
+from enfocate.config import cargar  # noqa: E402
+from enfocate.db.base import BaseDatos  # noqa: E402
+from enfocate.servicio.controlador import Controlador  # noqa: E402
+from enfocate.servicio.fuentes import FuenteSimulada  # noqa: E402
+
+
+@pytest.fixture
+def cliente(tmp_path):
+    (tmp_path / "media").mkdir()
+    (tmp_path / "media" / "susto.mp4").write_bytes(b"video")
+    reglas = cargar("reglas")
+    reglas["modo_experimento"]["modo"] = "completo"
+    c = Controlador(reglas, cargar("economia"), BaseDatos(":memory:"), tmp_path / "media", rng=random.Random(1))
+    sim = FuenteSimulada()
+    fin = []
+    app = crear_app(c, tmp_path / "media", tmp_path / "sin_frontend", sim, lambda: fin.append(1))
+    cliente = TestClient(app)
+    cliente.controlador, cliente.sim, cliente.fin = c, sim, fin
+    return cliente
+
+
+def test_flujo_basico_por_http(cliente):
+    assert cliente.get("/api/estado").json()["fase"] == "inicio"
+    r = cliente.post("/api/sesion/iniciar", json={"mision": "3 ejercicios", "minutos": 25})
+    assert r.status_code == 200 and r.json()["fase"] == "activa"
+    assert cliente.post("/api/sesion/pausar").json()["fase"] == "pausada"
+    assert cliente.post("/api/sesion/reanudar").json()["fase"] == "activa"
+    r = cliente.post("/api/sesion/terminar", json={"forzar": False})
+    assert r.status_code == 400 and "10" in r.json()["detail"]
+    r = cliente.post("/api/sesion/terminar", json={"forzar": True})
+    assert r.json()["resumen"]["resultado"] == "abandonada"
+    assert cliente.get("/api/historial").json()[0]["mision"] == "3 ejercicios"
+
+
+def test_errores_de_reglas_salen_como_400(cliente):
+    assert cliente.post("/api/sesion/pausar").status_code == 400
+    assert cliente.post("/api/tienda/comprar", json={"articulo": "radar"}).status_code == 400
+    assert cliente.post("/api/sesion/iniciar", json={"mision": "", "minutos": 0}).status_code == 400
+
+
+def test_perfil_y_meta_semanal(cliente):
+    perfil = cliente.post("/api/jefe-semanal", json={"horas": 8}).json()
+    assert perfil["meta_semanal_horas"] == 8
+    assert len(perfil["tienda"]) == 8
+
+
+def test_simulador_y_media(cliente):
+    assert cliente.get("/api/simulador").json()["activo"] is True
+    assert cliente.post("/api/simulador", json={"motivo": "celular_en_mano", "activo": True}).json()["activas"] == ["celular_en_mano"]
+    assert cliente.get("/media/susto.mp4").content == b"video"
+    assert "Falta compilar" in cliente.get("/").text
+
+
+def test_websocket_envia_estado_y_eventos_sin_secretos(cliente):
+    with cliente.websocket_connect("/ws") as ws:
+        assert ws.receive_json()["tipo"] == "estado"
+        cliente.post("/api/sesion/iniciar", json={"mision": "x", "minutos": 25})
+        tipos = set()
+        for _ in range(6):
+            mensaje = ws.receive_json()
+            tipos.add(mensaje.get("evento", {}).get("tipo") if mensaje["tipo"] == "evento" else mensaje["estado"]["fase"])
+            assert "limite" not in str(mensaje)
+        assert "sesion_iniciada" in tipos and "activa" in tipos
+
+
+def test_screamer_terminado_avisa_a_la_ventana(cliente):
+    cliente.post("/api/screamer/terminado")
+    assert cliente.fin == [1]

@@ -1,0 +1,159 @@
+"""Enfócate: la aplicación completa.
+
+Cómo correrla (desde la carpeta backend, con el entorno virtual activado):
+
+    python -m enfocate.app              # con cámara y PC reales
+    python -m enfocate.app --simulado   # sin cámara: botones para simular distracciones
+    python -m enfocate.app --navegador  # abre en tu navegador en vez de una ventana propia
+
+Qué hace:
+1. Abre la base de datos (~/.enfocate/enfocate.db; en modo simulado usa otra aparte).
+2. Arranca el servidor para la interfaz en http://127.0.0.1:8765.
+3. Corre el ciclo que lee la cámara y la PC y se lo pasa al controlador.
+4. Abre la ventana de la app (pywebview) o tu navegador.
+"""
+
+import argparse
+import os
+import random
+import threading
+import time
+import webbrowser
+from datetime import datetime
+from pathlib import Path
+
+from enfocate.config import MEDIA_DIR, cargar
+from enfocate.db.base import RUTA_POR_DEFECTO, BaseDatos
+from enfocate.motor.depuracion import linea_depuracion
+from enfocate.servicio.controlador import Controlador
+from enfocate.servicio.fuentes import FuenteReal, FuenteSimulada
+
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+class Ventana:
+    """Controla la ventana de la app para que el screamer aparezca encima de todo."""
+
+    def __init__(self):
+        self.ventana = None
+        self._en_screamer = False
+
+    def screamer(self) -> None:
+        if not self.ventana or self._en_screamer:
+            return
+        self._en_screamer = True
+        try:
+            self.ventana.restore()
+            self.ventana.on_top = True
+            self.ventana.toggle_fullscreen()
+        except Exception as error:
+            print("No pude poner la ventana al frente:", error)
+
+    def fin_screamer(self) -> None:
+        if not self.ventana or not self._en_screamer:
+            return
+        self._en_screamer = False
+        try:
+            self.ventana.toggle_fullscreen()
+            self.ventana.on_top = False
+        except Exception:
+            pass
+
+
+def ciclo(controlador: Controlador, fuente, parar: threading.Event, depurar: bool) -> None:
+    """Varias veces por segundo: lee las distracciones y se las pasa al controlador."""
+    corriendo = False
+    ultimo_debug = 0.0
+    while not parar.is_set():
+        en_sesion = controlador.fase in ("activa", "pausada")
+        if en_sesion and not corriendo:
+            fuente.iniciar()
+            corriendo = True
+        elif not en_sesion and corriendo:
+            fuente.detener()
+            corriendo = False
+        controlador.tick(fuente.activas() if controlador.fase == "activa" else set())
+
+        ahora = time.monotonic()
+        if depurar and controlador.motor and controlador.fase == "activa" and ahora - ultimo_debug >= 5:
+            ultimo_debug = ahora
+            print(linea_depuracion(controlador.motor, ahora), "| distracciones:", sorted(fuente.activas()) or "ninguna")
+        time.sleep(0.2)
+    fuente.detener()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Enfocate")
+    parser.add_argument("--simulado", action="store_true", help="sin camara: simula distracciones con botones")
+    parser.add_argument("--navegador", action="store_true", help="abrir en el navegador en vez de una ventana")
+    parser.add_argument("--sin-ventana", action="store_true", help="solo el servidor (para pruebas)")
+    parser.add_argument("--semilla", type=int, default=None, help="hace repetible el limite secreto")
+    parser.add_argument("--db", type=str, default=None, help="ruta de la base de datos")
+    args = parser.parse_args()
+
+    reglas = cargar("reglas")
+    economia = cargar("economia")
+    puerto = reglas["servidor"]["puerto"]
+    depurar = reglas["depuracion"]["mostrar_datos_secretos"]
+
+    ruta_db = Path(args.db) if args.db else (
+        RUTA_POR_DEFECTO.with_name("enfocate_simulado.db") if args.simulado else RUTA_POR_DEFECTO
+    )
+    db = BaseDatos(ruta_db)
+    abandonadas = db.marcar_abandonadas(datetime.now())
+    if abandonadas:
+        print(f"Aviso: {abandonadas} sesion(es) quedaron abiertas la ultima vez y se perdieron sus monedas.")
+
+    controlador = Controlador(reglas, economia, db, MEDIA_DIR, rng=random.Random(args.semilla))
+    simulador = FuenteSimulada() if args.simulado else None
+    fuente = simulador or FuenteReal(reglas)
+    ventana = Ventana()
+    controlador.al_screamer = ventana.screamer
+
+    import uvicorn
+
+    from enfocate.api.servidor import crear_app
+
+    app = crear_app(controlador, MEDIA_DIR, FRONTEND_DIST, simulador, ventana.fin_screamer, fuente)
+    servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning"))
+    threading.Thread(target=servidor.run, daemon=True).start()
+
+    parar = threading.Event()
+    threading.Thread(target=ciclo, args=(controlador, fuente, parar, depurar), daemon=True).start()
+
+    url = f"http://127.0.0.1:{puerto}"
+    print(f"Enfocate corriendo en {url}  (base de datos: {ruta_db})")
+    print(f"Modo: {controlador.modo}{' | SIMULADO' if args.simulado else ''}")
+    if not FRONTEND_DIST.joinpath("index.html").is_file():
+        print("Aviso: falta compilar la interfaz (cd frontend; npm install; npm run build).")
+
+    try:
+        if args.sin_ventana or args.navegador:
+            if args.navegador:
+                webbrowser.open(url)
+            print("Ctrl+C para salir.")
+            while True:
+                time.sleep(1)
+        else:
+            try:
+                import webview
+            except ImportError:
+                print("pywebview no esta instalado; abro tu navegador.")
+                webbrowser.open(url)
+                while True:
+                    time.sleep(1)
+            # Permite que el screamer suene sin que tengas que hacer clic antes (WebView2 en Windows).
+            os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
+            ventana.ventana = webview.create_window("Enfocate", url, width=1100, height=780, min_size=(800, 600))
+            webview.start()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        controlador.abandonar_por_salida()
+        parar.set()
+        servidor.should_exit = True
+        print("Enfocate cerrado.")
+
+
+if __name__ == "__main__":
+    main()

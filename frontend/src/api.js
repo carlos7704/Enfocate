@@ -1,0 +1,56 @@
+// Funciones para hablar con el servidor de Python.
+
+export async function obtener(ruta) {
+  const r = await fetch(ruta)
+  if (!r.ok) throw new Error(`Error ${r.status}`)
+  return r.json()
+}
+
+export async function enviar(ruta, cuerpo = {}) {
+  const r = await fetch(ruta, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cuerpo),
+  })
+  const datos = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(datos.detail || `Error ${r.status}`)
+  return datos
+}
+
+// Nombres legibles para mostrar en pantalla.
+export const MOTIVOS = {
+  celular_en_mano: 'Celular en la mano',
+  pagina_o_juego_prohibido: 'Página o juego prohibido',
+  nadie_frente_a_camara: 'Nadie frente a la cámara',
+  camara_tapada: 'Cámara tapada',
+  mirada_fuera: 'Mirada fuera',
+}
+
+export const ARTICULOS = {
+  radar: { nombre: 'Radar', icono: '📡' },
+  pausa_extra: { nombre: 'Pausa extra', icono: '☕' },
+  potenciador: { nombre: 'Potenciador', icono: '⚡' },
+  congelador_racha: { nombre: 'Congelador de racha', icono: '🧊' },
+  escudo: { nombre: 'Escudo', icono: '🛡️' },
+  episodio_serie: { nombre: 'Episodio de serie', icono: '📺' },
+  videojuegos_30min: { nombre: '30 min de videojuegos', icono: '🎮' },
+  skin: { nombre: 'Skin de la interfaz', icono: '🎨' },
+}
+
+export const DESGLOSE = {
+  tiempo: 'Minutos enfocados',
+  bono_mision: 'Misión cumplida',
+  bono_duracion: 'Duración completa',
+  bono_limpia: 'Sesión limpia',
+  cofre: 'Cofre',
+  bono_racha: 'Bono de racha',
+  jefe_semanal: 'Jefe semanal',
+}
+
+export function reloj(segundos) {
+  const s = Math.max(0, Math.round(segundos || 0))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${String(m).padStart(2, '0')}:${ss}`
+}

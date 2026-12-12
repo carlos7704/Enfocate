@@ -65,6 +65,9 @@ class MotorStrikes:
         self._escudo = True
         return True
 
+    def escudo_activo(self) -> bool:
+        return self._escudo
+
     def consultar_radar(self) -> int:
         """Compra de la tienda: cuántos strikes lleva el contador secreto."""
         return self._contador

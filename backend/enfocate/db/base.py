@@ -1,0 +1,196 @@
+"""Base de datos SQLite: todo lo que pasa queda guardado en tu computadora.
+
+El archivo vive en tu carpeta de usuario (~/.enfocate/enfocate.db), fuera del
+repo. Las monedas se guardan como movimientos (+68 por una sesión, -70 por un
+escudo) en lugar de un solo saldo: así sale el historial completo.
+"""
+
+import sqlite3
+import threading
+from datetime import date, datetime
+from pathlib import Path
+
+RUTA_POR_DEFECTO = Path.home() / ".enfocate" / "enfocate.db"
+
+ESQUEMA = """
+CREATE TABLE IF NOT EXISTS sesiones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    inicio TEXT NOT NULL,
+    fin TEXT,
+    mision TEXT,
+    minutos_planeados REAL,
+    modo TEXT,
+    resultado TEXT,              -- completa, antes, abandonada
+    segundos_activos REAL DEFAULT 0,
+    segundos_enfocados REAL DEFAULT 0,
+    pausas INTEGER DEFAULT 0,
+    strikes INTEGER DEFAULT 0,
+    screamers INTEGER DEFAULT 0,
+    mision_cumplida INTEGER,
+    monedas INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS eventos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sesion_id INTEGER,
+    momento TEXT NOT NULL,
+    tipo TEXT NOT NULL,          -- strike, screamer, escudo_absorbio, falso_positivo, pausa...
+    motivo TEXT,
+    detalle TEXT
+);
+CREATE TABLE IF NOT EXISTS movimientos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    momento TEXT NOT NULL,
+    sesion_id INTEGER,
+    monedas INTEGER NOT NULL,
+    xp INTEGER NOT NULL,
+    motivo TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS inventario (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    articulo TEXT NOT NULL,
+    obtenido TEXT NOT NULL,
+    sesion_id INTEGER,
+    usado INTEGER DEFAULT 0,
+    origen TEXT DEFAULT 'tienda'  -- tienda o cofre
+);
+CREATE TABLE IF NOT EXISTS ajustes (
+    clave TEXT PRIMARY KEY,
+    valor TEXT
+);
+CREATE TABLE IF NOT EXISTS congelados (
+    fecha TEXT PRIMARY KEY        -- días salvados con un congelador de racha
+);
+"""
+
+
+class BaseDatos:
+    def __init__(self, ruta: Path | str = RUTA_POR_DEFECTO):
+        if str(ruta) != ":memory:":
+            Path(ruta).parent.mkdir(parents=True, exist_ok=True)
+        # El servidor y el ciclo de detección usan la base desde hilos distintos.
+        self._con = sqlite3.connect(str(ruta), check_same_thread=False)
+        self._con.row_factory = sqlite3.Row
+        self._lock = threading.Lock()
+        with self._lock:
+            self._con.executescript(ESQUEMA)
+            self._con.commit()
+
+    def _ejecutar(self, sql: str, parametros: tuple = ()) -> sqlite3.Cursor:
+        with self._lock:
+            cursor = self._con.execute(sql, parametros)
+            self._con.commit()
+            return cursor
+
+    def _consultar(self, sql: str, parametros: tuple = ()) -> list[sqlite3.Row]:
+        with self._lock:
+            return self._con.execute(sql, parametros).fetchall()
+
+    # --- Sesiones ---------------------------------------------------------------
+
+    def crear_sesion(self, momento: datetime, mision: str, minutos: float, modo: str) -> int:
+        cursor = self._ejecutar(
+            "INSERT INTO sesiones (inicio, mision, minutos_planeados, modo) VALUES (?, ?, ?, ?)",
+            (momento.isoformat(timespec="seconds"), mision, minutos, modo),
+        )
+        return cursor.lastrowid
+
+    def cerrar_sesion(self, sesion_id: int, momento: datetime, **datos) -> None:
+        columnas = ", ".join(f"{k} = ?" for k in datos)
+        self._ejecutar(
+            f"UPDATE sesiones SET fin = ?, {columnas} WHERE id = ?",
+            (momento.isoformat(timespec="seconds"), *datos.values(), sesion_id),
+        )
+
+    def marcar_abandonadas(self, momento: datetime) -> int:
+        """Sesiones que quedaron abiertas porque se cerró el programa: pierden sus monedas."""
+        cursor = self._ejecutar(
+            "UPDATE sesiones SET fin = ?, resultado = 'abandonada', monedas = 0 WHERE fin IS NULL",
+            (momento.isoformat(timespec="seconds"),),
+        )
+        return cursor.rowcount
+
+    def historial(self, limite: int = 50) -> list[dict]:
+        filas = self._consultar("SELECT * FROM sesiones WHERE fin IS NOT NULL ORDER BY id DESC LIMIT ?", (limite,))
+        return [dict(f) for f in filas]
+
+    def segundos_enfocados_por_dia(self) -> dict[str, float]:
+        filas = self._consultar(
+            "SELECT substr(inicio, 1, 10) AS dia, SUM(segundos_enfocados) AS s FROM sesiones "
+            "WHERE fin IS NOT NULL AND resultado != 'abandonada' GROUP BY dia"
+        )
+        return {f["dia"]: f["s"] or 0.0 for f in filas}
+
+    # --- Eventos ----------------------------------------------------------------
+
+    def registrar_evento(self, sesion_id: int | None, momento: datetime, tipo: str, motivo: str = "", detalle: str = "") -> None:
+        self._ejecutar(
+            "INSERT INTO eventos (sesion_id, momento, tipo, motivo, detalle) VALUES (?, ?, ?, ?, ?)",
+            (sesion_id, momento.isoformat(timespec="seconds"), tipo, motivo, detalle),
+        )
+
+    def eventos(self, sesion_id: int | None = None) -> list[dict]:
+        if sesion_id is None:
+            return [dict(f) for f in self._consultar("SELECT * FROM eventos ORDER BY id")]
+        return [dict(f) for f in self._consultar("SELECT * FROM eventos WHERE sesion_id = ? ORDER BY id", (sesion_id,))]
+
+    # --- Monedas y XP -----------------------------------------------------------
+
+    def agregar_movimiento(self, momento: datetime, monedas: int, xp: int, motivo: str, sesion_id: int | None = None) -> None:
+        self._ejecutar(
+            "INSERT INTO movimientos (momento, sesion_id, monedas, xp, motivo) VALUES (?, ?, ?, ?, ?)",
+            (momento.isoformat(timespec="seconds"), sesion_id, monedas, xp, motivo),
+        )
+
+    def saldo(self) -> int:
+        return int(self._consultar("SELECT COALESCE(SUM(monedas), 0) AS s FROM movimientos")[0]["s"])
+
+    def xp_total(self) -> int:
+        return int(self._consultar("SELECT COALESCE(SUM(xp), 0) AS s FROM movimientos")[0]["s"])
+
+    def movimientos(self) -> list[dict]:
+        return [dict(f) for f in self._consultar("SELECT * FROM movimientos ORDER BY id")]
+
+    def existe_movimiento(self, motivo: str) -> bool:
+        return bool(self._consultar("SELECT 1 FROM movimientos WHERE motivo = ? LIMIT 1", (motivo,)))
+
+    # --- Inventario -------------------------------------------------------------
+
+    def agregar_articulo(self, articulo: str, momento: datetime, sesion_id: int | None, usado: bool = False, origen: str = "tienda") -> int:
+        cursor = self._ejecutar(
+            "INSERT INTO inventario (articulo, obtenido, sesion_id, usado, origen) VALUES (?, ?, ?, ?, ?)",
+            (articulo, momento.isoformat(timespec="seconds"), sesion_id, int(usado), origen),
+        )
+        return cursor.lastrowid
+
+    def articulos(self, articulo: str, sin_usar: bool = False) -> list[dict]:
+        sql = "SELECT * FROM inventario WHERE articulo = ?" + (" AND usado = 0" if sin_usar else "") + " ORDER BY id"
+        return [dict(f) for f in self._consultar(sql, (articulo,))]
+
+    def usar_articulo(self, inventario_id: int) -> None:
+        self._ejecutar("UPDATE inventario SET usado = 1 WHERE id = ?", (inventario_id,))
+
+    def compras(self, articulo: str, sesion_id: int | None = None, dia: date | None = None) -> int:
+        """Cuántas veces se compró en la tienda, en una sesión o en un día."""
+        sql, parametros = "SELECT COUNT(*) AS n FROM inventario WHERE articulo = ? AND origen = 'tienda'", [articulo]
+        if sesion_id is not None:
+            sql += " AND sesion_id = ?"
+            parametros.append(sesion_id)
+        if dia is not None:
+            sql += " AND substr(obtenido, 1, 10) = ?"
+            parametros.append(dia.isoformat())
+        return int(self._consultar(sql, tuple(parametros))[0]["n"])
+
+    # --- Ajustes y racha --------------------------------------------------------
+
+    def ajuste(self, clave: str, por_defecto: str | None = None) -> str | None:
+        filas = self._consultar("SELECT valor FROM ajustes WHERE clave = ?", (clave,))
+        return filas[0]["valor"] if filas else por_defecto
+
+    def guardar_ajuste(self, clave: str, valor: str) -> None:
+        self._ejecutar("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?, ?)", (clave, valor))
+
+    def dias_congelados(self) -> set[str]:
+        return {f["fecha"] for f in self._consultar("SELECT fecha FROM congelados")}
+
+    def congelar_dia(self, dia: date) -> None:
+        self._ejecutar("INSERT OR IGNORE INTO congelados (fecha) VALUES (?)", (dia.isoformat(),))

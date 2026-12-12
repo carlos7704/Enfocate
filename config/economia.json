@@ -3,10 +3,22 @@
   "monedas_por_minuto": 1,
   "xp_por_moneda": 1,
   "combo": [
-    { "desde_min": 0, "multiplicador": 1.0 },
-    { "desde_min": 15, "multiplicador": 1.25 },
-    { "desde_min": 25, "multiplicador": 1.5 },
-    { "desde_min": 40, "multiplicador": 1.75 }
+    {
+      "desde_min": 0,
+      "multiplicador": 1.0
+    },
+    {
+      "desde_min": 15,
+      "multiplicador": 1.25
+    },
+    {
+      "desde_min": 25,
+      "multiplicador": 1.5
+    },
+    {
+      "desde_min": 40,
+      "multiplicador": 1.75
+    }
   ],
   "combo_reglas": {
     "strike": "baja_un_escalon",
@@ -14,24 +26,105 @@
     "pausa": "congela"
   },
   "bonos": {
-    "mision_cumplida": { "monedas": 20, "min_enfocados": 20 },
-    "sesion_limpia": { "monedas": 15 },
-    "duracion_completa": { "monedas": 10 },
-    "cofre": { "min_enfocados": 25, "monedas_min": 10, "monedas_max": 40, "premio_alterno": "radar" }
+    "mision_cumplida": {
+      "monedas": 20,
+      "min_enfocados": 20
+    },
+    "sesion_limpia": {
+      "monedas": 15
+    },
+    "duracion_completa": {
+      "monedas": 10
+    },
+    "cofre": {
+      "min_enfocados": 25,
+      "monedas_min": 10,
+      "monedas_max": 40,
+      "premio_alterno": "radar",
+      "probabilidad_radar": 0.2
+    },
+    "_nota": "Los bonos de sesion limpia, duracion completa y cofre piden una sesion planeada de al menos duracion_minima_min, para que no se puedan farmear con sesiones de 1 minuto.",
+    "duracion_minima_min": 20
   },
-  "terminar_antes": { "min_enfocados": 10, "conserva_bonos": false },
-  "cerrar_a_media_sesion": { "pierde_monedas_de_la_sesion": true },
-  "racha": { "min_enfocados_por_dia": 25, "bono_por_dia": 0.03, "bono_maximo": 0.30 },
-  "niveles": { "formula": "50 * n * (n + 1)" },
-  "jefe_semanal": { "monedas": 150, "xp": 150 },
+  "terminar_antes": {
+    "min_enfocados": 10,
+    "conserva_bonos": false
+  },
+  "cerrar_a_media_sesion": {
+    "pierde_monedas_de_la_sesion": true
+  },
+  "racha": {
+    "min_enfocados_por_dia": 25,
+    "bono_por_dia": 0.03,
+    "bono_maximo": 0.3
+  },
+  "niveles": {
+    "formula": "50 * n * (n + 1)"
+  },
+  "jefe_semanal": {
+    "monedas": 150,
+    "xp": 150,
+    "nivel_premio_doble": 5
+  },
   "tienda": [
-    { "id": "radar", "precio": 30, "limite": "1_por_sesion", "nivel": 1, "efecto": "Muestra una vez cuantos strikes llevas" },
-    { "id": "pausa_extra", "precio": 40, "limite": "1_por_dia", "nivel": 1, "efecto": "5 min mas de descanso", "minutos": 5 },
-    { "id": "potenciador", "precio": 30, "limite": "1_por_sesion", "nivel": 2, "efecto": "Monedas x2 durante 30 min; se pierde con un strike", "multiplicador": 2, "minutos": 30 },
-    { "id": "congelador_racha", "precio": 100, "limite": "maximo_2_guardados", "nivel": 2, "efecto": "Salva la racha si fallas un dia" },
-    { "id": "escudo", "precio": 70, "limite": "1_por_sesion", "nivel": 3, "efecto": "Absorbe el siguiente strike: no cuenta ni baja el combo" },
-    { "id": "episodio_serie", "precio": 120, "limite": "fuera_de_sesion", "nivel": 1, "efecto": "Recompensa real" },
-    { "id": "videojuegos_30min", "precio": 150, "limite": "fuera_de_sesion", "nivel": 1, "efecto": "Recompensa real" },
-    { "id": "skin", "precio": 300, "limite": "permanente", "nivel": 4, "efecto": "Cambia colores o sonidos" }
+    {
+      "id": "radar",
+      "precio": 30,
+      "limite": "1_por_sesion",
+      "nivel": 1,
+      "efecto": "Muestra una vez cuántos strikes llevas"
+    },
+    {
+      "id": "pausa_extra",
+      "precio": 40,
+      "limite": "1_por_dia",
+      "nivel": 1,
+      "efecto": "5 min más de descanso",
+      "minutos": 5
+    },
+    {
+      "id": "potenciador",
+      "precio": 30,
+      "limite": "1_por_sesion",
+      "nivel": 2,
+      "efecto": "Monedas x2 durante 30 min; se pierde con un strike",
+      "multiplicador": 2,
+      "minutos": 30
+    },
+    {
+      "id": "congelador_racha",
+      "precio": 100,
+      "limite": "maximo_2_guardados",
+      "nivel": 2,
+      "efecto": "Salva la racha si fallas un día"
+    },
+    {
+      "id": "escudo",
+      "precio": 70,
+      "limite": "1_por_sesion",
+      "nivel": 3,
+      "efecto": "Absorbe el siguiente strike: no cuenta ni baja el combo"
+    },
+    {
+      "id": "episodio_serie",
+      "precio": 120,
+      "limite": "fuera_de_sesion",
+      "nivel": 1,
+      "efecto": "Recompensa real"
+    },
+    {
+      "id": "videojuegos_30min",
+      "precio": 150,
+      "limite": "fuera_de_sesion",
+      "nivel": 1,
+      "efecto": "Recompensa real"
+    },
+    {
+      "id": "skin",
+      "precio": 300,
+      "limite": "permanente",
+      "nivel": 4,
+      "efecto": "Desbloquea el tema neón de la interfaz"
+    }
   ]
 }

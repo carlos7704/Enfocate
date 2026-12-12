@@ -69,5 +69,16 @@
   "depuracion": {
     "_nota": "Solo para desarrollo. Pon false durante el experimento: asi el contador y el limite siguen secretos.",
     "mostrar_datos_secretos": true
+  },
+  "modo_experimento": {
+    "_nota": "linea_base = dias 1 a 3: registra en silencio, sin screamer ni monedas. completo = dias 4 a 10.",
+    "modo": "completo"
+  },
+  "pausa": {
+    "minutos": 5,
+    "maximo_por_sesion": 2
+  },
+  "servidor": {
+    "puerto": 8765
   }
 }

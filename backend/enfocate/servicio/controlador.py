@@ -1,0 +1,556 @@
+"""El controlador de la sesión: une el motor de strikes, la economía y la base de datos.
+
+Es el único lugar donde vive el estado del juego. El servidor (para React) y el
+ciclo de detección (cámara y PC) le hablan, y él decide qué pasa. No abre la
+cámara ni la red, así que se prueba con distracciones inventadas.
+
+Fases: inicio -> activa <-> pausada -> por_cerrar -> inicio
+- por_cerrar: se acabó el tiempo o terminaste antes; falta decir si cumpliste la misión.
+"""
+
+import random
+import threading
+import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from enfocate.db.base import BaseDatos
+from enfocate.economia.reglas import (
+    Combo,
+    bono_racha,
+    calcular_bonos,
+    calcular_racha,
+    dias_a_congelar,
+    nivel_para_xp,
+    xp_para_nivel,
+)
+from enfocate.motor.reproductor import listar_screamers
+from enfocate.motor.screamers import elegir_screamer
+from enfocate.motor.sesion import Sesion
+from enfocate.motor.strikes import MotorStrikes
+
+ARTICULOS_DE_SESION = {"1_por_sesion", "1_por_dia"}
+
+
+class ErrorJuego(Exception):
+    """Una acción que las reglas no permiten. El mensaje se muestra a Carlos."""
+
+
+class Controlador:
+    def __init__(
+        self,
+        reglas: dict,
+        economia: dict,
+        db: BaseDatos,
+        carpeta_screamers: Path | None = None,
+        rng: random.Random | None = None,
+        reloj=time.monotonic,
+        ahora_dt=datetime.now,
+    ):
+        self.reglas = reglas
+        self.economia = economia
+        self.db = db
+        self._carpeta_screamers = carpeta_screamers
+        self._rng = rng or random.Random()
+        self._reloj = reloj
+        self._ahora_dt = ahora_dt
+        self._lock = threading.RLock()
+        self._articulos = {a["id"]: a for a in economia["tienda"]}
+        self._eventos: list[dict] = []
+        self._id_evento = 0
+        self._ultimo_screamer: str | None = None
+        self.ultimo_resumen: dict | None = None
+        # Funciones opcionales que la app conecta (por ejemplo, poner la ventana al frente).
+        self.al_screamer = None
+        self._limpiar_sesion()
+
+    # ------------------------------------------------------------------ utilidades
+
+    @property
+    def modo(self) -> str:
+        return self.reglas["modo_experimento"]["modo"]
+
+    @property
+    def linea_base(self) -> bool:
+        return self.modo == "linea_base"
+
+    def _emitir(self, tipo: str, **datos) -> None:
+        self._id_evento += 1
+        self._eventos.append({"id": self._id_evento, "tipo": tipo, **datos})
+        del self._eventos[:-200]
+
+    def eventos_desde(self, id_evento: int) -> list[dict]:
+        with self._lock:
+            return [e for e in self._eventos if e["id"] > id_evento]
+
+    def ultimo_id_evento(self) -> int:
+        return self._id_evento
+
+    def _limpiar_sesion(self) -> None:
+        self.fase = "inicio"
+        self.sesion: Sesion | None = None
+        self.sesion_id: int | None = None
+        self.motor: MotorStrikes | None = None
+        self.combo: Combo | None = None
+        self._monedas_tiempo = 0.0
+        self._potenciador_hasta: float | None = None  # en segundos activos de la sesión
+        self._activas: set[str] = set()
+        self._ultimo_tick: float | None = None
+        self._pausa_inicio = 0.0
+        self._pausa_limite_s = 0.0
+        self._extra_pausa_min = 0.0
+        self._resultado: str | None = None
+        self._ultimo_strike: str | None = None
+        self._radar_usado = False
+
+    def _requiere(self, *fases: str) -> None:
+        if self.fase not in fases:
+            raise ErrorJuego(f"No se puede hacer eso ahora (la sesión está en '{self.fase}').")
+
+    # ------------------------------------------------------------------ sesión
+
+    def iniciar(self, mision: str, minutos: float) -> None:
+        with self._lock:
+            self._requiere("inicio")
+            if not 1 <= minutos <= 600:
+                raise ErrorJuego("La sesión debe durar entre 1 y 600 minutos.")
+            t = self._reloj()
+            self.sesion = Sesion(minutos, mision.strip() or "(sin misión)")
+            self.sesion_id = self.db.crear_sesion(self._ahora_dt(), self.sesion.mision, minutos, self.modo)
+            self.motor = MotorStrikes(self.reglas, rng=self._rng)
+            self.combo = Combo(self.economia["combo"])
+            self.sesion.iniciar(t)
+            self._ultimo_tick = t
+            self.fase = "activa"
+            self.ultimo_resumen = None
+            self._emitir("sesion_iniciada")
+
+    def pausar(self) -> None:
+        with self._lock:
+            self._requiere("activa")
+            maximo = self.reglas["pausa"]["maximo_por_sesion"]
+            if self.sesion.pausas >= maximo:
+                raise ErrorJuego(f"Ya usaste tus {maximo} pausas de esta sesión.")
+            t = self._reloj()
+            self.tick_interno(t, self._activas)  # suma el tiempo hasta este instante
+            self.sesion.pausar(t)
+            self.motor.pausar()
+            self._pausa_inicio = t
+            self._pausa_limite_s = (self.reglas["pausa"]["minutos"] + self._extra_pausa_min) * 60
+            self._extra_pausa_min = 0.0
+            self.fase = "pausada"
+            self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "pausa")
+            self._emitir("pausa")
+
+    def reanudar(self) -> None:
+        with self._lock:
+            self._requiere("pausada")
+            t = self._reloj()
+            self.sesion.reanudar(t)
+            self.motor.reanudar()
+            self._ultimo_tick = t
+            self.fase = "activa"
+            self._emitir("reanudada")
+
+    def terminar(self, forzar: bool = False) -> dict | None:
+        """Terminar antes de tiempo. Con 10 min enfocados conservas monedas por tiempo."""
+        with self._lock:
+            self._requiere("activa", "pausada")
+            if self.fase == "activa":
+                self.tick_interno(self._reloj(), self._activas)
+            minimo = self.economia["terminar_antes"]["min_enfocados"]
+            enfocados_min = self.sesion.resumen().segundos_enfocados / 60
+            if enfocados_min >= minimo:
+                self._pasar_a_por_cerrar("antes")
+                return None
+            if not forzar:
+                raise ErrorJuego(
+                    f"Llevas {enfocados_min:.0f} min enfocados y para terminar antes necesitas {minimo}. "
+                    "Si sales ahora pierdes las monedas de esta sesión."
+                )
+            self._resultado = "abandonada"
+            return self._cerrar(mision_cumplida=False)
+
+    def cerrar(self, mision_cumplida: bool) -> dict:
+        """Último paso: dices si cumpliste la misión y se cobran monedas y bonos."""
+        with self._lock:
+            self._requiere("por_cerrar")
+            return self._cerrar(mision_cumplida)
+
+    def abandonar_por_salida(self) -> None:
+        """Se cerró el programa. A media sesión se pierden las monedas; si ya había
+        terminado (solo faltaba responder la misión), se cobra sin el bono de misión."""
+        with self._lock:
+            if self.fase == "por_cerrar":
+                self._cerrar(mision_cumplida=False)
+            elif self.fase in ("activa", "pausada"):
+                self._resultado = "abandonada"
+                self._cerrar(mision_cumplida=False)
+
+    def _pasar_a_por_cerrar(self, resultado: str) -> None:
+        # El tiempo deja de correr mientras decides si cumpliste la misión.
+        self.sesion.finalizar(self._reloj())
+        self.motor.pausar()
+        self._resultado = resultado
+        self.fase = "por_cerrar"
+        self._emitir("por_cerrar", resultado=resultado)
+
+    # ------------------------------------------------------------------ ciclo
+
+    def tick(self, activas: set[str]) -> None:
+        """Lo llama el ciclo de detección varias veces por segundo."""
+        with self._lock:
+            t = self._reloj()
+            if self.fase == "pausada" and t - self._pausa_inicio >= self._pausa_limite_s:
+                self.reanudar()
+                self._emitir("aviso", texto="Se acabó la pausa: la sesión sigue.")
+            if self.fase == "activa":
+                self.tick_interno(t, activas)
+
+    def tick_interno(self, t: float, activas: set[str]) -> None:
+        dt = max(0.0, t - (self._ultimo_tick if self._ultimo_tick is not None else t))
+        self._ultimo_tick = t
+        self._activas = set(activas)
+        distraido = bool(activas)
+        self.sesion.tick(t, distraido)
+
+        if not distraido and dt > 0:
+            self.combo.avanzar(dt)
+            if not self.linea_base:
+                self._monedas_tiempo += dt / 60 * self.economia["monedas_por_minuto"] * self._multiplicador()
+        if self._potenciador_hasta is not None and self.sesion.segundos_activos() >= self._potenciador_hasta:
+            self._potenciador_hasta = None
+            self._emitir("aviso", texto="Se terminó el potenciador.")
+
+        for evento in self.motor.actualizar(t, activas):
+            self._manejar_evento(evento)
+
+        if self.fase == "activa" and self.sesion.terminada_por_tiempo():
+            self._pasar_a_por_cerrar("completa")
+
+    def _multiplicador(self) -> float:
+        extra = self._articulos["potenciador"]["multiplicador"] if self._potenciador_hasta is not None else 1
+        return self.combo.multiplicador() * extra
+
+    def _manejar_evento(self, evento) -> None:
+        ahora = self._ahora_dt()
+        if evento.tipo == "strike":
+            self.sesion.strikes += 1
+            self._ultimo_strike = evento.motivo
+            self.combo.strike()
+            self.db.registrar_evento(self.sesion_id, ahora, "strike", evento.motivo)
+            if self._potenciador_hasta is not None:
+                self._potenciador_hasta = None
+                if not self.linea_base:
+                    self._emitir("aviso", texto="Perdiste el potenciador por el strike.")
+            if not self.linea_base:
+                self._emitir("strike", motivo=evento.motivo)
+        elif evento.tipo == "escudo_absorbio":
+            self._ultimo_strike = evento.motivo
+            self.db.registrar_evento(self.sesion_id, ahora, "escudo_absorbio", evento.motivo)
+            self._emitir("escudo_absorbio", motivo=evento.motivo)
+        elif evento.tipo == "screamer":
+            self.sesion.screamers += 1
+            self.combo.screamer()
+            if self.linea_base:
+                self.db.registrar_evento(self.sesion_id, ahora, "screamer_silenciado", evento.motivo)
+                return
+            archivos = listar_screamers(self._carpeta_screamers) if self._carpeta_screamers else []
+            ruta = elegir_screamer(archivos, self._ultimo_screamer, self._rng)
+            self._ultimo_screamer = ruta
+            nombre = Path(ruta).name if ruta else None
+            self.db.registrar_evento(self.sesion_id, ahora, "screamer", evento.motivo, nombre or "(aviso de prueba)")
+            self._emitir(
+                "screamer",
+                video=f"/media/{nombre}" if nombre else None,
+                volumen=self.reglas["screamer"]["volumen_maximo"],
+            )
+            if self.al_screamer:
+                try:
+                    self.al_screamer()
+                except Exception:
+                    pass
+
+    # ------------------------------------------------------------------ cierre y monedas
+
+    def _cerrar(self, mision_cumplida: bool) -> dict:
+        ahora = self._ahora_dt()
+        self.sesion.finalizar(self._reloj())
+        r = self.sesion.resumen()
+        sin_premio = self._resultado == "abandonada" or self.linea_base
+        cfg_racha = self.economia["racha"]
+
+        self.db.cerrar_sesion(
+            self.sesion_id, ahora,
+            resultado=self._resultado, segundos_activos=r.segundos_activos,
+            segundos_enfocados=r.segundos_enfocados, pausas=r.pausas, strikes=r.strikes,
+            screamers=r.screamers, mision_cumplida=int(mision_cumplida), monedas=0,
+        )
+
+        ganadas: list[tuple[str, int]] = []
+        radar_cofre = False
+        if not sin_premio:
+            ganadas.append(("tiempo", int(self._monedas_tiempo)))
+            bonos = calcular_bonos(
+                self.economia["bonos"], self._resultado, mision_cumplida,
+                r.segundos_enfocados, r.minutos_planeados, r.strikes, self._rng,
+            )
+            ganadas += bonos.lista
+            radar_cofre = bonos.radar_del_cofre
+
+        # Racha (cuenta todos los días con estudio, también la línea base).
+        hoy = ahora.date()
+        dias_validos = self._dias_validos()
+        congelados_ahora = []
+        if hoy in dias_validos:
+            disponibles = self.db.articulos("congelador_racha", sin_usar=True)
+            congelados_ahora = dias_a_congelar(dias_validos, hoy, len(disponibles))
+            for dia, articulo in zip(congelados_ahora, disponibles):
+                self.db.congelar_dia(dia)
+                self.db.usar_articulo(articulo["id"])
+            dias_validos |= set(congelados_ahora)
+        racha = calcular_racha(dias_validos, hoy)
+        porcentaje_racha = 0.0 if sin_premio else bono_racha(racha, cfg_racha)
+        subtotal = sum(m for _, m in ganadas)
+        if porcentaje_racha and subtotal:
+            ganadas.append(("bono_racha", round(subtotal * porcentaje_racha)))
+
+        xp_por_moneda = self.economia["xp_por_moneda"]
+        for motivo, monedas in ganadas:
+            if monedas:
+                self.db.agregar_movimiento(ahora, monedas, monedas * xp_por_moneda, motivo, self.sesion_id)
+        if radar_cofre:
+            self.db.agregar_articulo("radar", ahora, self.sesion_id, origen="cofre")
+
+        jefe = None if sin_premio else self._revisar_jefe_semanal(ahora)
+        if jefe:
+            ganadas.append(("jefe_semanal", jefe))
+
+        total = sum(m for _, m in ganadas)
+        self.db.cerrar_sesion(self.sesion_id, ahora, monedas=total)
+        self.ultimo_resumen = {
+            "sesion_id": self.sesion_id,
+            "mision": r.mision,
+            "resultado": self._resultado,
+            "modo": self.modo,
+            "minutos_planeados": r.minutos_planeados,
+            "segundos_activos": round(r.segundos_activos),
+            "segundos_enfocados": round(r.segundos_enfocados),
+            "porcentaje_enfocado": round(r.porcentaje_enfocado),
+            "pausas": r.pausas,
+            "strikes": r.strikes,
+            "screamers": r.screamers,
+            "mision_cumplida": mision_cumplida,
+            "desglose": [{"motivo": m, "monedas": v} for m, v in ganadas if v],
+            "monedas": total,
+            "radar_del_cofre": radar_cofre,
+            "racha": racha,
+            "dias_congelados": [d.isoformat() for d in congelados_ahora],
+        }
+        self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
+        self._limpiar_sesion()
+        return self.ultimo_resumen
+
+    def _dias_validos(self) -> set[date]:
+        minimo_s = self.economia["racha"]["min_enfocados_por_dia"] * 60
+        dias = {date.fromisoformat(d) for d, s in self.db.segundos_enfocados_por_dia().items() if s >= minimo_s}
+        return dias | {date.fromisoformat(d) for d in self.db.dias_congelados()}
+
+    def _semana(self, dia: date) -> str:
+        anio, semana, _ = dia.isocalendar()
+        return f"{anio}-W{semana:02d}"
+
+    def _horas_semana(self, dia: date) -> float:
+        semana = self._semana(dia)
+        segundos = sum(s for d, s in self.db.segundos_enfocados_por_dia().items() if self._semana(date.fromisoformat(d)) == semana)
+        return segundos / 3600
+
+    def _revisar_jefe_semanal(self, ahora: datetime) -> int | None:
+        meta = float(self.db.ajuste("meta_semanal_horas", "0") or 0)
+        clave = f"jefe_semanal:{self._semana(ahora.date())}"
+        if meta <= 0 or self.db.existe_movimiento(clave) or self._horas_semana(ahora.date()) < meta:
+            return None
+        cfg = self.economia["jefe_semanal"]
+        factor = 2 if nivel_para_xp(self.db.xp_total()) >= cfg["nivel_premio_doble"] else 1
+        self.db.agregar_movimiento(ahora, cfg["monedas"] * factor, cfg["xp"] * factor, clave, self.sesion_id)
+        return cfg["monedas"] * factor
+
+    def fijar_meta_semanal(self, horas: float) -> None:
+        if not 0 <= horas <= 100:
+            raise ErrorJuego("La meta semanal debe estar entre 0 y 100 horas.")
+        self.db.guardar_ajuste("meta_semanal_horas", str(horas))
+
+    # ------------------------------------------------------------------ tienda
+
+    def _motivo_no_comprable(self, articulo: dict, nivel: int, saldo: int) -> str | None:
+        if nivel < articulo["nivel"]:
+            return f"Se desbloquea en nivel {articulo['nivel']}"
+        limite = articulo["limite"]
+        en_sesion = self.fase in ("activa", "pausada")
+        if limite in ARTICULOS_DE_SESION and not en_sesion:
+            return "Solo durante una sesión"
+        if limite == "1_por_sesion" and self.db.compras(articulo["id"], sesion_id=self.sesion_id) >= 1:
+            return "Ya lo usaste en esta sesión"
+        if limite == "1_por_dia" and self.db.compras(articulo["id"], dia=self._ahora_dt().date()) >= 1:
+            return "Ya lo usaste hoy"
+        if limite == "maximo_2_guardados" and len(self.db.articulos(articulo["id"], sin_usar=True)) >= 2:
+            return "Ya tienes 2 guardados"
+        if limite == "fuera_de_sesion" and self.fase != "inicio":
+            return "Canjéalo fuera de la sesión"
+        if limite == "permanente" and self.db.articulos(articulo["id"]):
+            return "Ya es tuyo"
+        if articulo["id"] == "escudo" and self.motor and self.motor.escudo_activo():
+            return "Ya tienes un escudo activo"
+        if articulo["id"] == "potenciador" and self._potenciador_hasta is not None:
+            return "El potenciador ya está activo"
+        gratis = articulo["id"] == "radar" and self._radar_gratis_disponible()
+        if not gratis and saldo < articulo["precio"]:
+            return f"Te faltan {articulo['precio'] - saldo} monedas"
+        return None
+
+    def _radar_gratis_disponible(self) -> bool:
+        return not self._radar_usado and bool(self.db.articulos("radar", sin_usar=True))
+
+    def comprar(self, articulo_id: str) -> dict:
+        with self._lock:
+            articulo = self._articulos.get(articulo_id)
+            if articulo is None:
+                raise ErrorJuego("Ese artículo no existe.")
+            motivo = self._motivo_no_comprable(articulo, nivel_para_xp(self.db.xp_total()), self.db.saldo())
+            if motivo:
+                raise ErrorJuego(motivo)
+
+            ahora = self._ahora_dt()
+            respuesta = {"articulo": articulo_id, "mensaje": "Comprado."}
+            if articulo_id == "radar" and self._radar_gratis_disponible():
+                self.db.usar_articulo(self.db.articulos("radar", sin_usar=True)[0]["id"])
+                self._radar_usado = True
+                respuesta.update(mensaje="Usaste el radar del cofre.", strikes=self.motor.consultar_radar())
+                self.db.registrar_evento(self.sesion_id, ahora, "radar")
+                return respuesta
+
+            usado_al_comprar = articulo_id not in ("congelador_racha", "skin")
+            self.db.agregar_movimiento(ahora, -articulo["precio"], 0, f"compra:{articulo_id}", self.sesion_id)
+            self.db.agregar_articulo(articulo_id, ahora, self.sesion_id, usado=usado_al_comprar)
+            self.db.registrar_evento(self.sesion_id, ahora, "compra", articulo_id)
+
+            if articulo_id == "radar":
+                self._radar_usado = True
+                respuesta.update(mensaje="Radar usado.", strikes=self.motor.consultar_radar())
+            elif articulo_id == "escudo":
+                self.motor.activar_escudo()
+                respuesta["mensaje"] = "Escudo activo: absorberá tu siguiente strike."
+            elif articulo_id == "potenciador":
+                self._potenciador_hasta = self.sesion.segundos_activos() + articulo["minutos"] * 60
+                respuesta["mensaje"] = f"Potenciador x{articulo['multiplicador']} por {articulo['minutos']} min. Un strike lo apaga."
+            elif articulo_id == "pausa_extra":
+                if self.fase == "pausada":
+                    self._pausa_limite_s += articulo["minutos"] * 60
+                else:
+                    self._extra_pausa_min += articulo["minutos"]
+                respuesta["mensaje"] = f"+{articulo['minutos']} min de pausa."
+            elif articulo_id == "congelador_racha":
+                respuesta["mensaje"] = "Congelador guardado: salvará tu racha si fallas un día."
+            elif articulo_id == "skin":
+                respuesta["mensaje"] = "Skin desbloqueada."
+            else:
+                respuesta["mensaje"] = f"Canjeado: {articulo['efecto']}. Disfrútalo."
+            return respuesta
+
+    def marcar_falso_positivo(self) -> None:
+        with self._lock:
+            self._requiere("activa", "pausada", "por_cerrar")
+            if not self._ultimo_strike:
+                raise ErrorJuego("Todavía no hay ningún strike que marcar.")
+            self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "falso_positivo", self._ultimo_strike)
+            self._ultimo_strike = None
+
+    # ------------------------------------------------------------------ lo que ve React
+
+    def estado_publico(self) -> dict:
+        """Estado para la interfaz. NUNCA incluye el contador ni el límite secretos."""
+        with self._lock:
+            if self.sesion is None:
+                return {"fase": self.fase, "modo": self.modo, "ultimo_resumen": self.ultimo_resumen}
+            t = self._reloj()
+            r = self.sesion.resumen()
+            restante = max(0.0, r.minutos_planeados * 60 - r.segundos_activos)
+            potenciador = (
+                max(0.0, self._potenciador_hasta - r.segundos_activos) if self._potenciador_hasta is not None else 0
+            )
+            return {
+                "fase": self.fase,
+                "modo": self.modo,
+                "mision": r.mision,
+                "minutos_planeados": r.minutos_planeados,
+                "segundos_activos": round(r.segundos_activos),
+                "segundos_restantes": round(restante),
+                "segundos_enfocados": round(r.segundos_enfocados),
+                "porcentaje_enfocado": round(r.porcentaje_enfocado),
+                "multiplicador": 1.0 if self.linea_base else round(self._multiplicador(), 2),
+                "minutos_para_siguiente_combo": None if self.linea_base else self.combo.minutos_para_siguiente(),
+                "monedas_sesion": int(self._monedas_tiempo),
+                "potenciador_restante_s": round(potenciador),
+                "escudo_activo": self.motor.escudo_activo(),
+                "distracciones": [] if self.linea_base else sorted(self._activas),
+                "pausas_restantes": self.reglas["pausa"]["maximo_por_sesion"] - r.pausas,
+                "pausa_restante_s": round(max(0.0, self._pausa_limite_s - (t - self._pausa_inicio)))
+                if self.fase == "pausada" else 0,
+                "puede_terminar_antes": r.segundos_enfocados / 60 >= self.economia["terminar_antes"]["min_enfocados"],
+                "resultado": self._resultado,
+            }
+
+    def perfil(self) -> dict:
+        with self._lock:
+            xp = self.db.xp_total()
+            saldo = self.db.saldo()
+            nivel = nivel_para_xp(xp)
+            hoy = self._ahora_dt().date()
+            meta = float(self.db.ajuste("meta_semanal_horas", "0") or 0)
+            tienda = []
+            for a in self.economia["tienda"]:
+                motivo = self._motivo_no_comprable(a, nivel, saldo)
+                tienda.append({**a, "desbloqueado": nivel >= a["nivel"], "disponible": motivo is None, "motivo": motivo})
+            return {
+                "saldo": saldo,
+                "xp": xp,
+                "nivel": nivel,
+                "xp_nivel_actual": xp_para_nivel(nivel),
+                "xp_siguiente_nivel": xp_para_nivel(nivel + 1),
+                "racha": calcular_racha(self._dias_validos(), hoy),
+                "bono_racha": bono_racha(calcular_racha(self._dias_validos(), hoy), self.economia["racha"]),
+                "congeladores": len(self.db.articulos("congelador_racha", sin_usar=True)),
+                "radares_gratis": len(self.db.articulos("radar", sin_usar=True)),
+                "skin": bool(self.db.articulos("skin")),
+                "meta_semanal_horas": meta,
+                "horas_semana": round(self._horas_semana(hoy), 2),
+                "jefe_cobrado": self.db.existe_movimiento(f"jefe_semanal:{self._semana(hoy)}"),
+                "modo": self.modo,
+                "tienda": tienda,
+            }
+
+    def metricas(self) -> list[dict]:
+        """Métricas por día para el experimento (y para el video)."""
+        with self._lock:
+            dias: dict[str, dict] = {}
+            for s in self.db.historial(limite=10_000):
+                d = dias.setdefault(s["inicio"][:10], {
+                    "dia": s["inicio"][:10], "sesiones": 0, "segundos_activos": 0.0, "segundos_enfocados": 0.0,
+                    "strikes": 0, "screamers": 0, "misiones_cumplidas": 0, "falsos_positivos": 0, "modo": s["modo"],
+                })
+                d["sesiones"] += 1
+                d["segundos_activos"] += s["segundos_activos"] or 0
+                d["segundos_enfocados"] += s["segundos_enfocados"] or 0
+                d["strikes"] += s["strikes"] or 0
+                d["screamers"] += s["screamers"] or 0
+                d["misiones_cumplidas"] += 1 if s["mision_cumplida"] else 0
+            for e in self.db.eventos():
+                if e["tipo"] == "falso_positivo" and e["momento"][:10] in dias:
+                    dias[e["momento"][:10]]["falsos_positivos"] += 1
+            resultado = []
+            for d in sorted(dias.values(), key=lambda x: x["dia"]):
+                horas = d["segundos_activos"] / 3600
+                d["porcentaje_enfocado"] = round(100 * d["segundos_enfocados"] / d["segundos_activos"]) if d["segundos_activos"] else 0
+                d["strikes_por_hora"] = round(d["strikes"] / horas, 1) if horas else 0
+                resultado.append(d)
+            return resultado
