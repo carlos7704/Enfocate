@@ -10,7 +10,9 @@
     "_nota": "Menos imgsz y menos revisiones por segundo = mas rapido; mas = mas preciso.",
     "modelo": "yolo11n.pt",
     "imgsz": 480,
-    "confianza_minima": 0.35,
+    "confianza_iniciar": 0.45,
+    "confianza_continuar": 0.25,
+    "revisiones_antes_de_soltar": 4,
     "revisiones_por_segundo": 5,
     "suavizado": {
       "ventana": 5,

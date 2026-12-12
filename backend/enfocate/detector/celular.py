@@ -59,6 +59,83 @@ class DetectorCelular:
         return cajas
 
 
+def _iou(a: Caja, b: Caja) -> float:
+    """Qué tanto se encima un recuadro con otro (0 = nada, 1 = idénticos)."""
+    ancho = min(a.x2, b.x2) - max(a.x1, b.x1)
+    alto = min(a.y2, b.y2) - max(a.y1, b.y1)
+    if ancho <= 0 or alto <= 0:
+        return 0.0
+    interseccion = ancho * alto
+    union = (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - interseccion
+    return interseccion / union
+
+
+class SeguidorCaja:
+    """Sigue UN celular entre revisiones para que el recuadro no parpadee.
+
+    - Histéresis: para empezar a seguir un celular pide confianza alta
+      (`confianza_iniciar`); una vez que lo sigue, acepta detecciones más
+      débiles (`confianza_continuar`), que son las que suelen fallar cuando
+      el celular se mueve o se ve de canto.
+    - Memoria: si YOLO lo pierde, conserva el recuadro `max_perdidas`
+      revisiones antes de soltarlo.
+    - Suavizado de movimiento: el recuadro dibujado se acerca poco a poco
+      al último detectado, en vez de saltar entre revisiones.
+    """
+
+    def __init__(
+        self,
+        confianza_iniciar: float = 0.45,
+        confianza_continuar: float = 0.25,
+        max_perdidas: int = 4,
+        factor_movimiento: float = 0.35,
+    ):
+        self.confianza_iniciar = confianza_iniciar
+        self.confianza_continuar = confianza_continuar
+        self.max_perdidas = max_perdidas
+        self.factor_movimiento = factor_movimiento
+        self._objetivo: Caja | None = None
+        self._dibujada: list[float] | None = None
+        self._perdidas = 0
+
+    def revisar(self, cajas: list[Caja]) -> bool:
+        """Recibe las detecciones de una revisión; devuelve si se confirmó el celular."""
+        elegida = self._elegir(cajas)
+        if elegida is not None:
+            self._objetivo = elegida
+            self._perdidas = 0
+            if self._dibujada is None:
+                self._dibujada = [elegida.x1, elegida.y1, elegida.x2, elegida.y2]
+            return True
+        if self._objetivo is not None:
+            self._perdidas += 1
+            if self._perdidas > self.max_perdidas:
+                self._objetivo = None
+                self._dibujada = None
+        return False
+
+    def _elegir(self, cajas: list[Caja]) -> Caja | None:
+        if self._objetivo is None:
+            fuertes = [c for c in cajas if c.confianza >= self.confianza_iniciar]
+            return max(fuertes, key=lambda c: c.confianza) if fuertes else None
+        candidatas = [c for c in cajas if c.confianza >= self.confianza_continuar]
+        if not candidatas:
+            return None
+        # Entre varias, la que más se encima con el celular que ya seguimos.
+        mejor = max(candidatas, key=lambda c: _iou(c, self._objetivo))
+        return mejor if _iou(mejor, self._objetivo) > 0 else max(candidatas, key=lambda c: c.confianza)
+
+    def caja_para_dibujar(self) -> Caja | None:
+        """Llamar en cada cuadro: mueve el recuadro un poco hacia el objetivo."""
+        if self._objetivo is None or self._dibujada is None:
+            return None
+        meta = (self._objetivo.x1, self._objetivo.y1, self._objetivo.x2, self._objetivo.y2)
+        for i in range(4):
+            self._dibujada[i] += (meta[i] - self._dibujada[i]) * self.factor_movimiento
+        x1, y1, x2, y2 = (int(v) for v in self._dibujada)
+        return Caja(x1, y1, x2, y2, self._objetivo.confianza)
+
+
 class SuavizadorVisible:
     """Evita el parpadeo: el objeto cuenta como visible si se detectó en
     al menos `minimo` de las últimas `ventana` revisiones.

@@ -15,7 +15,12 @@ import time
 import cv2
 
 from enfocate.config import cargar
-from enfocate.detector.celular import ContadorVisible, DetectorCelular, SuavizadorVisible
+from enfocate.detector.celular import (
+    ContadorVisible,
+    DetectorCelular,
+    SeguidorCaja,
+    SuavizadorVisible,
+)
 
 VERDE = (0, 200, 0)
 ROJO = (0, 0, 255)
@@ -37,12 +42,17 @@ def main() -> None:
     print("Cargando el modelo de IA (la primera vez tarda porque lo descarga)...")
     detector = DetectorCelular(
         modelo=ajustes["modelo"],
-        confianza_minima=ajustes["confianza_minima"],
+        confianza_minima=ajustes["confianza_continuar"],
         imgsz=ajustes["imgsz"],
     )
     suavizador = SuavizadorVisible(
         ventana=ajustes["suavizado"]["ventana"],
         minimo=ajustes["suavizado"]["minimo_detecciones"],
+    )
+    seguidor = SeguidorCaja(
+        confianza_iniciar=ajustes["confianza_iniciar"],
+        confianza_continuar=ajustes["confianza_continuar"],
+        max_perdidas=ajustes["revisiones_antes_de_soltar"],
     )
     contador = ContadorVisible()
     pausa_entre_revisiones = 1.0 / ajustes["revisiones_por_segundo"]
@@ -53,7 +63,6 @@ def main() -> None:
         return
 
     print("Listo. Muestra tu celular a la cámara. Presiona q para salir.")
-    cajas = []
     visible = False
     ms_ia = 0.0
     ultima_revision = 0.0
@@ -74,15 +83,17 @@ def main() -> None:
         # pocas por segundo. Entre revisiones se reusan los últimos recuadros.
         if ahora - ultima_revision >= pausa_entre_revisiones:
             inicio = time.monotonic()
-            cajas = detector.detectar(imagen)
+            detectadas = detector.detectar(imagen)
             ms_ia = (time.monotonic() - inicio) * 1000
             ultima_revision = ahora
-            visible = suavizador.actualizar(bool(cajas))
+            visible = suavizador.actualizar(seguidor.revisar(detectadas))
 
         segundos = contador.actualizar(visible=visible, ahora=ahora)
         distraccion = segundos >= segundos_para_contar
 
-        for caja in cajas:
+        # El recuadro se mueve suave y se conserva unos instantes si la IA lo pierde.
+        caja = seguidor.caja_para_dibujar()
+        if caja is not None:
             color = ROJO if distraccion else VERDE
             cv2.rectangle(imagen, (caja.x1, caja.y1), (caja.x2, caja.y2), color, 2)
             cv2.putText(
