@@ -75,3 +75,16 @@ def test_websocket_envia_estado_y_eventos_sin_secretos(cliente):
 def test_screamer_terminado_avisa_a_la_ventana(cliente):
     cliente.post("/api/screamer/terminado")
     assert cliente.fin == [1]
+
+
+def test_listas_por_api(cliente):
+    r = cliente.get("/api/listas")
+    assert r.status_code == 200 and "sitios_prohibidos" in r.json()
+    r = cliente.post("/api/listas", json={"sitios_prohibidos": ["YouTube"], "sitios_permitidos": [],
+                                          "lista_negra_procesos": ["discord"]})
+    assert r.json()["sitios_prohibidos"] == ["youtube"]
+    assert cliente.get("/api/listas").json()["lista_negra_procesos"] == ["discord"]
+    cliente.post("/api/sesion/iniciar", json={"mision": "x", "minutos": 25})
+    r = cliente.post("/api/listas", json={"sitios_prohibidos": []})
+    assert r.status_code == 400
+    assert cliente.get("/api/listas").json()["sitios_prohibidos"] == ["youtube"]

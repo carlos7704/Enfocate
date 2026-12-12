@@ -8,6 +8,7 @@ Fases: inicio -> activa <-> pausada -> por_cerrar -> inicio
 - por_cerrar: se acabó el tiempo o terminaste antes; falta decir si cumpliste la misión.
 """
 
+import json
 import random
 import threading
 import time
@@ -30,6 +31,11 @@ from enfocate.motor.sesion import Sesion
 from enfocate.motor.strikes import MotorStrikes
 
 ARTICULOS_DE_SESION = {"1_por_sesion", "1_por_dia"}
+
+# Listas de distracciones de la computadora que Carlos puede editar desde la app.
+# Los valores de config/reglas.json son los de fábrica; los cambios se guardan en la base de datos.
+LISTAS_PC = ("lista_negra_procesos", "sitios_prohibidos", "sitios_permitidos")
+MAXIMO_POR_LISTA = 200
 
 
 class ErrorJuego(Exception):
@@ -379,6 +385,40 @@ class Controlador:
         if not 0 <= horas <= 100:
             raise ErrorJuego("La meta semanal debe estar entre 0 y 100 horas.")
         self.db.guardar_ajuste("meta_semanal_horas", str(horas))
+
+    # ------------------------------------------------------------------ listas de la PC
+
+    def listas_pc(self) -> dict[str, list[str]]:
+        """Programas y sitios prohibidos/permitidos: los guardados por Carlos o los de fábrica."""
+        guardadas = json.loads(self.db.ajuste("listas_pc", "{}") or "{}")
+        return {nombre: list(guardadas.get(nombre, self.reglas[nombre])) for nombre in LISTAS_PC}
+
+    def guardar_listas_pc(self, listas: dict[str, list[str]]) -> dict[str, list[str]]:
+        with self._lock:
+            # Durante una sesión no se vale quitar sitios para hacer trampa.
+            self._requiere("inicio")
+            limpias = {}
+            for nombre in LISTAS_PC:
+                vistos: list[str] = []
+                for texto in listas.get(nombre, []):
+                    texto = str(texto).strip().lower()
+                    if not texto:
+                        continue
+                    if len(texto) > 100:
+                        raise ErrorJuego(f"'{texto[:20]}...' es demasiado largo (máximo 100 letras).")
+                    if texto not in vistos:
+                        vistos.append(texto)
+                if len(vistos) > MAXIMO_POR_LISTA:
+                    raise ErrorJuego(f"Cada lista admite como máximo {MAXIMO_POR_LISTA} elementos.")
+                limpias[nombre] = vistos
+            self.db.guardar_ajuste("listas_pc", json.dumps(limpias, ensure_ascii=False))
+            return limpias
+
+    def restablecer_listas_pc(self) -> dict[str, list[str]]:
+        with self._lock:
+            self._requiere("inicio")
+            self.db.guardar_ajuste("listas_pc", "{}")
+            return self.listas_pc()
 
     # ------------------------------------------------------------------ tienda
 

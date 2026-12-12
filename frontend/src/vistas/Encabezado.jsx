@@ -12,6 +12,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
             ['tienda', 'Tienda'],
             ['historial', 'Historial'],
             ['metricas', 'Métricas'],
+            ['bloqueos', 'Prohibidos'],
           ].map(([id, nombre]) => (
             <button key={id} className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
               {nombre}

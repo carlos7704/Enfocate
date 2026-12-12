@@ -8,6 +8,7 @@ import Resumen from './vistas/Resumen.jsx'
 import Tienda from './vistas/Tienda.jsx'
 import Historial from './vistas/Historial.jsx'
 import Metricas from './vistas/Metricas.jsx'
+import Bloqueos from './vistas/Bloqueos.jsx'
 import Screamer from './vistas/Screamer.jsx'
 import Simulador from './vistas/Simulador.jsx'
 import Encabezado from './vistas/Encabezado.jsx'
@@ -105,6 +106,8 @@ export default function App() {
     contenido = <Historial />
   } else if (vista === 'metricas') {
     contenido = <Metricas />
+  } else if (vista === 'bloqueos') {
+    contenido = <Bloqueos avisar={avisar} />
   } else {
     contenido = <Inicio perfil={perfil} accion={accion} />
   }

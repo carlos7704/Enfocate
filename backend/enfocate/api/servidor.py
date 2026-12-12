@@ -46,6 +46,12 @@ class Meta(BaseModel):
     horas: float
 
 
+class Listas(BaseModel):
+    lista_negra_procesos: list[str] = []
+    sitios_prohibidos: list[str] = []
+    sitios_permitidos: list[str] = []
+
+
 class Simulacion(BaseModel):
     motivo: str
     activo: bool
@@ -126,6 +132,18 @@ def crear_app(
     def jefe(datos: Meta):
         accion(c.fijar_meta_semanal, datos.horas)
         return c.perfil()
+
+    @app.get("/api/listas")
+    def listas():
+        return c.listas_pc()
+
+    @app.post("/api/listas")
+    def guardar_listas(datos: Listas):
+        return accion(c.guardar_listas_pc, datos.model_dump())
+
+    @app.post("/api/listas/restablecer")
+    def restablecer_listas():
+        return accion(c.restablecer_listas_pc)
 
     @app.post("/api/screamer/terminado")
     def screamer_terminado():

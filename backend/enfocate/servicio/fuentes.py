@@ -43,8 +43,10 @@ class FuenteSimulada:
 class FuenteReal:
     """Cámara (en un hilo propio, sin ventana) y PC (en otro hilo)."""
 
-    def __init__(self, reglas: dict):
+    def __init__(self, reglas: dict, listas=None):
         self._reglas = reglas
+        # Función que da las listas de programas y sitios que Carlos editó en la app.
+        self._listas = listas or (lambda: {})
         self._ajustes = reglas["camara"]
         self._vigilante: VigilantePC | None = None
         self._hilo: threading.Thread | None = None
@@ -57,7 +59,7 @@ class FuenteReal:
             return
         self._parar.clear()
         self.error_camara = None
-        self._vigilante = VigilantePC(ClasificadorPC(self._reglas))
+        self._vigilante = VigilantePC(ClasificadorPC({**self._reglas, **self._listas()}))
         self._vigilante.start()
         self._hilo = threading.Thread(target=self._ciclo_camara, daemon=True)
         self._hilo.start()
@@ -85,7 +87,7 @@ class FuenteReal:
             return
         camara = abrir_camara()
         if not camara.isOpened():
-            self.error_camara = "No pude abrir la camara."
+            self.error_camara = "No pude abrir la cámara."
             print(self.error_camara)
             return
         por_segundo = a["revisiones_por_segundo"]
@@ -97,7 +99,7 @@ class FuenteReal:
                 inicio = time.monotonic()
                 ok, imagen = camara.read()
                 if not ok:
-                    self.error_camara = "La camara dejo de enviar imagenes."
+                    self.error_camara = "La cámara dejó de enviar imágenes."
                     break
                 activas = set()
                 if camara_tapada(imagen, a["brillo_maximo_camara_tapada"]):

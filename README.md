@@ -7,7 +7,7 @@ Funciona en Windows, macOS y Linux.
 ## Cómo está armado
 
 - **Python (`backend/`)** es el cerebro y la única fuente de verdad: detectores, motor de sesión y strikes, economía y base de datos SQLite.
-- **React (`frontend/`)** es la cara: temporizador, misión, tienda, historial y reproducción del screamer.
+- **React (`frontend/`)** es la cara: temporizador, misión, tienda, historial, páginas y juegos prohibidos (editables en la pestaña "Prohibidos") y reproducción del screamer.
 - Se comunican por un WebSocket en tu propia computadora. El contador y el límite secretos nunca salen de Python.
 - La ventana de escritorio se abrirá con pywebview, para que el screamer pueda aparecer encima de todo.
 

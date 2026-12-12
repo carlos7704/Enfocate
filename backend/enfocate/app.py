@@ -106,7 +106,7 @@ def main() -> None:
 
     controlador = Controlador(reglas, economia, db, MEDIA_DIR, rng=random.Random(args.semilla))
     simulador = FuenteSimulada() if args.simulado else None
-    fuente = simulador or FuenteReal(reglas)
+    fuente = simulador or FuenteReal(reglas, listas=controlador.listas_pc)
     ventana = Ventana()
     controlador.al_screamer = ventana.screamer
 

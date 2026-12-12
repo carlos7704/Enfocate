@@ -1,0 +1,111 @@
+import { useEffect, useState } from 'react'
+import { enviar, obtener } from '../api.js'
+
+// Las tres listas que decide la computadora. Se editan solo fuera de una sesión.
+const LISTAS = [
+  {
+    id: 'sitios_prohibidos',
+    titulo: '🚫 Páginas prohibidas',
+    ayuda: 'Si una palabra aparece en el título de la pestaña del navegador, cuenta como distracción.',
+    ejemplo: 'youtube',
+  },
+  {
+    id: 'sitios_permitidos',
+    titulo: '✅ Excepciones permitidas',
+    ayuda: 'Si el título también tiene una de estas palabras, no cuenta (por ejemplo, un tutorial en YouTube).',
+    ejemplo: 'tutorial',
+  },
+  {
+    id: 'lista_negra_procesos',
+    titulo: '🎮 Programas y juegos prohibidos',
+    ayuda: 'Basta con que estén abiertos. Usa el nombre del programa sin ".exe" (como sale en el Administrador de tareas).',
+    ejemplo: 'discord',
+  },
+]
+
+function Lista({ lista, valores, cambiar }) {
+  const [texto, setTexto] = useState('')
+  const agregar = (e) => {
+    e.preventDefault()
+    const nuevo = texto.trim().toLowerCase().replace(/\.exe$/, '')
+    if (nuevo && !valores.includes(nuevo)) cambiar([...valores, nuevo])
+    setTexto('')
+  }
+  return (
+    <div className="tarjeta lista-bloqueo">
+      <h3>{lista.titulo}</h3>
+      <p className="nota">{lista.ayuda}</p>
+      <div className="etiquetas">
+        {valores.length === 0 && <span className="nota">Vacía</span>}
+        {valores.map((v) => (
+          <span key={v} className="etiqueta">
+            {v}
+            <button title="Quitar" onClick={() => cambiar(valores.filter((x) => x !== v))}>
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+      <form className="fila" onSubmit={agregar}>
+        <input
+          value={texto}
+          maxLength={100}
+          placeholder={`ej. ${lista.ejemplo}`}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <button type="submit">Agregar</button>
+      </form>
+    </div>
+  )
+}
+
+export default function Bloqueos({ avisar }) {
+  const [listas, setListas] = useState(null)
+  const [guardadas, setGuardadas] = useState(null)
+
+  useEffect(() => {
+    obtener('/api/listas')
+      .then((l) => {
+        setListas(l)
+        setGuardadas(l)
+      })
+      .catch(() => avisar('No pude cargar las listas', 'malo'))
+  }, [avisar])
+
+  if (!listas) return <p className="cargando">Cargando…</p>
+  const hayCambios = JSON.stringify(listas) !== JSON.stringify(guardadas)
+
+  const guardar = async (ruta, cuerpo) => {
+    try {
+      const l = await enviar(ruta, cuerpo)
+      setListas(l)
+      setGuardadas(l)
+      avisar('Listas guardadas. Se usan desde la próxima sesión.', 'bueno')
+    } catch (error) {
+      avisar(error.message, 'malo')
+    }
+  }
+
+  return (
+    <div className="bloqueos">
+      <h1>Páginas y juegos prohibidos</h1>
+      <p className="nota">
+        Aquí decides qué cuenta como distracción en la computadora. Solo se puede cambiar fuera de una sesión.
+      </p>
+      <div className="rejilla-listas">
+        {LISTAS.map((l) => (
+          <Lista key={l.id} lista={l} valores={listas[l.id]} cambiar={(v) => setListas({ ...listas, [l.id]: v })} />
+        ))}
+      </div>
+      <div className="acciones">
+        <button className="primario" disabled={!hayCambios} onClick={() => guardar('/api/listas', listas)}>
+          Guardar cambios
+        </button>
+        <button disabled={!hayCambios} onClick={() => setListas(guardadas)}>
+          Deshacer
+        </button>
+        <button onClick={() => guardar('/api/listas/restablecer')}>Volver a las de fábrica</button>
+      </div>
+    </div>
+  )
+}

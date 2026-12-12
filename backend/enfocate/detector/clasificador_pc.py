@@ -2,7 +2,7 @@
 
 Es lógica pura (sin leer el sistema): recibe la ventana activa y los
 procesos abiertos, y devuelve los motivos que debe contar el motor de strikes.
-Las listas viven en config/reglas.json y las edita Carlos.
+Las listas de fábrica viven en config/reglas.json; Carlos las cambia desde la app.
 """
 
 from dataclasses import dataclass
