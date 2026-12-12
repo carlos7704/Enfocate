@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / React
+node_modules/
+dist/
+
+# Datos locales (la base vive fuera del repo, por si acaso)
+*.db
+*.sqlite
+*.sqlite3
+
+# Screamers y modelos descargados
+media/screamers/*
+!media/screamers/.gitkeep
+*.pt
+
+# Entorno y sistema
+.env
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
