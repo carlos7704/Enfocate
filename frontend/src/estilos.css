@@ -870,8 +870,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 ::view-transition-group(vista) { animation-duration: 0s; }
 /* Cada foto conserva su tamaño real (si no, se estira y parece zoom). */
 ::view-transition-old(vista), ::view-transition-new(vista) { width: auto; height: auto; overflow: clip; }
-::view-transition-old(vista) { animation: vt-sale 140ms ease-in both; }
-::view-transition-new(vista) { animation: vt-entra 280ms 40ms cubic-bezier(.16, 1, .3, 1) both; }
+/* Primero se va la pantalla vieja y luego entra la nueva: nunca se enciman los
+   textos de las dos (eso se veía como parpadeo). Entre ambas solo se ve el fondo. */
+::view-transition-old(vista) { animation: vt-sale 110ms ease-in both; }
+::view-transition-new(vista) { animation: vt-entra 240ms 100ms cubic-bezier(.16, 1, .3, 1) both; }
+/* El oscurecido de los avisos se desvanece aparte (antes desaparecía de golpe). */
+.modal-fondo { view-transition-name: aviso; }
+::view-transition-old(aviso) { animation: vt-sale 220ms ease-out both; }
+::view-transition-new(aviso) { animation: vt-entra 180ms ease-out both; }
 @keyframes vt-sale { to { opacity: 0; } }
 @keyframes vt-entra { from { opacity: 0; transform: translateY(6px); } }
 
@@ -974,3 +980,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .acciones-resumen { display: flex; gap: 10px; }
 .acciones-resumen button { flex: 1; }
 .menu-opciones .opcion-chica:last-child.marcada, .menu-opciones .opcion-chica:last-child:hover:not(:disabled) { --b-fondo: color-mix(in srgb, var(--rojo) 18%, transparent); --b-texto: var(--rojo); }
+
+/* ---- Ventana "Empezar ya" ---- */
+.arranque-rapido { width: min(560px, 94vw); display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.arranque-rapido h2 { margin: 0; }
+.arranque-nueva { display: flex; flex-direction: column; gap: 10px; }
+.arranque-nueva input { width: 100%; font-size: 1.05rem; padding: 12px 14px; }
+.arranque-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.arranque-lista button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; text-transform: none; letter-spacing: 0; font-family: var(--ui); font-weight: 800; --b-fondo: var(--panel-2); box-shadow: 0 3px 0 var(--contorno); }
+.arranque-lista button.marcada { --b-borde: var(--verde); --b-fondo: color-mix(in srgb, var(--verde) 16%, var(--panel-2)); }
+.arranque-play { width: 30px; height: 30px; min-width: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--panel); color: var(--suave); }
+.arranque-lista button.marcada .arranque-play { background: var(--verde); color: #fff; }
+.arranque-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arranque-texto small { display: block; color: var(--suave); font-weight: 700; font-size: .75rem; }
+.arranque-min { color: var(--suave); white-space: nowrap; font-family: var(--pixel); font-size: 1.1rem; font-weight: 400; }
+.arranque-ayuda { margin: 0; text-align: center; }

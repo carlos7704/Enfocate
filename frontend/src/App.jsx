@@ -22,6 +22,7 @@ import Screamer from './vistas/Screamer.jsx'
 import Simulador from './vistas/Simulador.jsx'
 import Encabezado from './vistas/Encabezado.jsx'
 import MenuPrincipal from './vistas/MenuPrincipal.jsx'
+import ArranqueRapido from './vistas/ArranqueRapido.jsx'
 import Fondo from './vistas/Fondo.jsx'
 import Tutorial, { CLAVE_TUTORIAL } from './vistas/Tutorial.jsx'
 
@@ -69,11 +70,10 @@ export default function App() {
         return
       }
       if (id === 'empezar') {
-        // Un clic y a estudiar: siguiente pendiente o tu última misión.
-        sfx('inicio')
-        hacerWarp()
+        // Ventana rápida: eliges un pendiente con un clic o escribes una misión nueva.
+        sfx('abrir')
         desbloquearAudio()
-        propuestaRapida().then((p) => empezar(accionRef.current, p))
+        setArranque(true)
         return
       }
       if (id === 'inicio') {
@@ -115,7 +115,7 @@ export default function App() {
           recargarPerfil()
           break
         case 'sesion_iniciada':
-          setResumen(null)
+          // El resumen viejo se limpia cuando ya se ve la sesión (ver más abajo).
           hacerWarp()
           sfx('inicio')
           letrero('¡A ESTUDIAR!', 'info')
@@ -129,6 +129,7 @@ export default function App() {
 
   const { estado, conectado } = useServidor(alEvento)
 
+  const [arranque, setArranque] = useState(false)
   // Qué empezaría "Empezar ya" (se recalcula cada vez que vuelves al menú).
   const [propuesta, setPropuesta] = useState(null)
   const enMenu = vista === 'menu' && !resumen && estado?.fase === 'inicio'
@@ -165,6 +166,14 @@ export default function App() {
 
   const fase = estado?.fase
   const enSesion = fase === 'activa' || fase === 'pausada'
+  // Al empezar una sesión se limpian el resumen viejo y la ventana de "Empezar ya".
+  // La sesión ya tapa ambos, así que esto no se ve (antes se quitaban primero y parpadeaba).
+  useEffect(() => {
+    if (enSesion) {
+      setResumen(null)
+      setArranque(false)
+    }
+  }, [enSesion])
 
   // Entre "¿cumpliste tu misión?" y el resumen hay un instante en que la sesión ya
   // cerró pero el resumen no ha llegado. Se sigue mostrando la pantalla de cierre
@@ -206,9 +215,8 @@ export default function App() {
           const u = ultimoArranque() || {}
           const p = { mision: resumen.mision === '(sin misión)' ? '' : resumen.mision, minutos: u.minutos || 25 }
           if (u.tarea_id && !resumen.tarea_completada) p.tarea_id = u.tarea_id
-          sfx('inicio')
           desbloquearAudio()
-          empezar(accion, p).then((r) => r && setResumen(null))
+          empezar(accion, p) // el resumen se limpia al empezar la sesión (abajo)
         }}
       />
     )
@@ -315,6 +323,16 @@ export default function App() {
         <div className="crt-brillo" />
         <div className="crt-marco" />
       </div>
+      {arranque && enMenu && (
+        <ArranqueRapido
+          cerrar={() => setArranque(false)}
+          empezar={(p) => {
+            sfx('inicio')
+            hacerWarp()
+            empezar(accion, p) // la ventana se quita sola al cambiar a la sesión (sin parpadeo)
+          }}
+        />
+      )}
       {preguntarSalir && (
         <div className="modal-fondo" onClick={() => setPreguntarSalir(false)}>
           <div className="tarjeta modal" onClick={(e) => e.stopPropagation()}>

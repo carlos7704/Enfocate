@@ -28,7 +28,7 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
 
   useEffect(() => {
     function tecla(e) {
-      if (e.target.matches?.('input') || document.querySelector('.tutorial')) return
+      if (e.target.matches?.('input') || document.querySelector('.tutorial, .modal-fondo')) return
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         setMarcada((m) => (m + (e.key === 'ArrowDown' ? 1 : OPCIONES.length - 1)) % OPCIONES.length)
@@ -66,9 +66,7 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
               <span className="empezar-ya">
                 <span>{nombre}</span>
                 <small>
-                  {propuesta
-                    ? `${propuesta.mision || 'Sesión libre'} · ${Math.round(propuesta.minutos)} min`
-                    : 'Preparando tu siguiente misión…'}
+                  {propuesta?.mision ? `Siguiente: ${propuesta.mision}` : 'Elige un pendiente o escribe una misión'}
                 </small>
               </span>
             ) : (
