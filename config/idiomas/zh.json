@@ -822,5 +822,8 @@
   "🚫 Páginas prohibidas": "🚫 禁止的页面",
   "🚶 Nadie frente a la cámara": "🚶 摄像头前没人",
   "🧊 Descanso después de un strike": "🧊 strike 后的冷却时间",
-  "🪙 Monedas + ⭐ XP": "🪙 金币 + ⭐ XP"
+  "🪙 Monedas + ⭐ XP": "🪙 金币 + ⭐ XP",
+  "Ver los pasos": "查看步骤",
+  "Desplegar pasos al pasar el mouse": "鼠标悬停时展开步骤",
+  "En Estudiar, los pasos de un pendiente se abren solos al poner el mouse encima. Si lo apagas, se abren con clic en ☰.": "在“学习”页面，鼠标移到待办事项上时会自动展开它的步骤。关闭后，点击 ☰ 即可展开。"
 }

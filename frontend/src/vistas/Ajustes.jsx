@@ -7,6 +7,7 @@ import Icono from '../Icono.jsx'
 import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
 import { guardarAlarma, leerAlarma, SONIDOS_ALARMA, sonarAlarma } from '../alarma.js'
 import { cambiarIdioma, idioma, IDIOMAS, t, tServidor } from '../idioma.js'
+import { desplegarPasos, fijarDesplegarPasos } from '../arranque.js'
 
 // Cuánto tiempo seguido tiene que durar cada distracción para dar un strike.
 const UMBRALES = [
@@ -43,6 +44,26 @@ function Deslizador({ etiqueta, valor, min, max, paso = 1, sufijo = ' s', fabric
         </small>
       )}
     </label>
+  )
+}
+
+// Se guarda en esta computadora (no en Python): solo cambia cómo se ve la lista en Estudiar.
+function DesplegarPasos() {
+  const [si, setSi] = useState(desplegarPasos)
+  return (
+    <div className="campo">
+      <span>{t('Desplegar pasos al pasar el mouse')}</span>
+      <Interruptor
+        encendido={si}
+        cambiar={(v) => {
+          fijarDesplegarPasos(v)
+          setSi(v)
+        }}
+        no={t('No')}
+        si={t('Sí')}
+      />
+      <small className="nota">{t('En Estudiar, los pasos de un pendiente se abren solos al poner el mouse encima. Si lo apagas, se abren con clic en ☰.')}</small>
+    </div>
   )
 }
 
@@ -456,6 +477,7 @@ function Pomodoro({ valores, datos, poner }) {
           <Interruptor encendido={valores.hechas_al_final} cambiar={poner('hechas_al_final')} no={t('No')} si={t('Sí')} />
           <small className="nota">{t('Las tareas tachadas bajan al final de su lista.')}</small>
         </div>
+        <DesplegarPasos />
       </div>
       <div className="tarjeta">
         <h2>⏰ {t('Alarma')}</h2>

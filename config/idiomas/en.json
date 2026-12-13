@@ -822,5 +822,8 @@
   "🚫 Páginas prohibidas": "🚫 Blocked pages",
   "🚶 Nadie frente a la cámara": "🚶 No one in front of the camera",
   "🧊 Descanso después de un strike": "🧊 Rest after a strike",
-  "🪙 Monedas + ⭐ XP": "🪙 Coins + ⭐ XP"
+  "🪙 Monedas + ⭐ XP": "🪙 Coins + ⭐ XP",
+  "Ver los pasos": "Show steps",
+  "Desplegar pasos al pasar el mouse": "Show steps on hover",
+  "En Estudiar, los pasos de un pendiente se abren solos al poner el mouse encima. Si lo apagas, se abren con clic en ☰.": "In Study, a task's steps open by themselves when you hover over it. If you turn this off, click ☰ to open them."
 }

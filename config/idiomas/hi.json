@@ -822,5 +822,8 @@
   "🚫 Páginas prohibidas": "🚫 मना की गई साइटें",
   "🚶 Nadie frente a la cámara": "🚶 कैमरे के सामने कोई नहीं",
   "🧊 Descanso después de un strike": "🧊 स्ट्राइक के बाद का आराम",
-  "🪙 Monedas + ⭐ XP": "🪙 सिक्के + ⭐ XP"
+  "🪙 Monedas + ⭐ XP": "🪙 सिक्के + ⭐ XP",
+  "Ver los pasos": "चरण देखें",
+  "Desplegar pasos al pasar el mouse": "माउस ले जाने पर चरण दिखाएँ",
+  "En Estudiar, los pasos de un pendiente se abren solos al poner el mouse encima. Si lo apagas, se abren con clic en ☰.": "पढ़ाई में, किसी काम पर माउस ले जाने पर उसके चरण अपने आप खुल जाते हैं। इसे बंद करने पर ☰ पर क्लिक करके खोलें।"
 }

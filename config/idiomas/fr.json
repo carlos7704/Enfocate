@@ -822,5 +822,8 @@
   "🚫 Páginas prohibidas": "🚫 Pages interdites",
   "🚶 Nadie frente a la cámara": "🚶 Personne devant la caméra",
   "🧊 Descanso después de un strike": "🧊 Répit après un strike",
-  "🪙 Monedas + ⭐ XP": "🪙 Pièces + ⭐ XP"
+  "🪙 Monedas + ⭐ XP": "🪙 Pièces + ⭐ XP",
+  "Ver los pasos": "Voir les étapes",
+  "Desplegar pasos al pasar el mouse": "Afficher les étapes au survol",
+  "En Estudiar, los pasos de un pendiente se abren solos al poner el mouse encima. Si lo apagas, se abren con clic en ☰.": "Dans Étudier, les étapes d'une tâche s'ouvrent toutes seules quand tu passes la souris dessus. Si tu le désactives, clique sur ☰ pour les ouvrir."
 }

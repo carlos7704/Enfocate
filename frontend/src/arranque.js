@@ -30,6 +30,15 @@ export function fijarModoSesion(modo) {
   localStorage.setItem('modo_sesion', modo)
 }
 
+// En Estudiar, los pasos de un pendiente se despliegan solos al pasar el mouse (se apaga en Ajustes → Pomodoro).
+export function desplegarPasos() {
+  return localStorage.getItem('desplegar_pasos') !== 'no'
+}
+
+export function fijarDesplegarPasos(si) {
+  localStorage.setItem('desplegar_pasos', si ? 'si' : 'no')
+}
+
 export function pomodorosPreferidos() {
   return ultimoArranque()?.pomodoros || 2
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { desbloquearAudio, sfx } from '../sonido.js'
 import { celebrarTarea } from '../efectos.js'
-import { modoSesion, recordarArranque } from '../arranque.js'
+import { modoSesion, recordarArranque, desplegarPasos } from '../arranque.js'
 import Icono from '../Icono.jsx'
 // En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
 import { t as tr, tServidor } from '../idioma.js'
@@ -134,13 +134,17 @@ export function textoLimite(dias) {
 }
 
 // Etiquetas chiquitas junto al nombre: pasos, fecha límite, repetición y tomates.
-function Etiquetas({ t, pomodoro }) {
+function Etiquetas({ t, pomodoro, alPulsarPasos }) {
   const limite = textoLimite(t.dias_para_limite)
   const pasosHechos = t.pasos.filter((p) => p.hecho).length
   return (
     <span className="tarea-etiquetas">
       {t.pasos.length > 0 && (
-        <span className="chip-tarea" title={tr('Pasos hechos')}>
+        <span
+          className={`chip-tarea ${alPulsarPasos ? 'pulsable' : ''}`}
+          title={alPulsarPasos ? tr('Ver los pasos') : tr('Pasos hechos')}
+          onClick={alPulsarPasos}
+        >
           ☰ {pasosHechos}/{t.pasos.length}
         </span>
       )}
@@ -283,9 +287,10 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto, restantes = 2, 
     cambiar(`/api/tareas/${t.id}`, { minutos: MINUTOS[(i + 1) % MINUTOS.length] })
   }
 
-  return (
-    <>
-    <li className={`tarea ${t.hecha ? 'hecha' : ''} ${t.en_curso ? 'en-curso' : ''} ${celebrando ? 'celebrando' : ''}`}>
+  const conPasos = compacto && t.pasos.length > 0
+  const Fila = conPasos ? 'div' : 'li'
+  const fila = (
+    <Fila className={`tarea ${t.hecha ? 'hecha' : ''} ${t.en_curso ? 'en-curso' : ''} ${celebrando ? 'celebrando' : ''}`}>
       <button className="casilla" data-sfx="ninguno" onClick={marcar} title={t.hecha ? tr('Desmarcar') : tr('Marcar como hecha')}>
         {t.hecha || celebrando ? (
           <svg className="palomita" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -309,7 +314,7 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto, restantes = 2, 
           {lista && <small className="tarea-lista"> · {tr(lista)}</small>}
         </span>
       )}
-      {!editando && <Etiquetas t={t} pomodoro={pomodoro} />}
+      {!editando && <Etiquetas t={t} pomodoro={pomodoro} alPulsarPasos={conPasos ? () => setAbierta(!abierta) : undefined} />}
       <button className="chico tarea-minutos" data-sfx="tab" onClick={siguienteDuracion} disabled={t.hecha} title={tr('Cambiar duración')}>
         {tr('{n} min', { n: t.minutos })}
       </button>
@@ -348,7 +353,40 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto, restantes = 2, 
           <Icono nombre="play" tamano={16} />
         </button>
       )}
-    </li>
+    </Fila>
+  )
+
+  // En Estudiar, un pendiente con pasos se despliega al pasar el mouse (o con clic en ☰).
+  if (conPasos) {
+    return (
+      <li className={`tarea-caja ${desplegarPasos() ? 'auto' : ''} ${abierta ? 'abierta' : ''}`}>
+        {fila}
+        <div className="pasos-mini">
+          <div>
+            <ul>
+              {t.pasos.map((p) => (
+                <li key={p.id} className={p.hecho ? 'hecho' : ''}>
+                  <button
+                    className="casilla mini"
+                    data-sfx="ninguno"
+                    onClick={() => cambiar(`/api/pasos/${p.id}`, { hecho: !p.hecho }, p.hecho ? 'desmarcar' : 'marcar')}
+                    title={p.hecho ? tr('Desmarcar') : tr('Marcar paso')}
+                  >
+                    {p.hecho ? '✓' : ''}
+                  </button>
+                  <span>{p.texto}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </li>
+    )
+  }
+
+  return (
+    <>
+    {fila}
     {abierta && !compacto && (
       <li className="tarea-detalle-li">
         <Detalle t={t} cambiar={cambiar} />

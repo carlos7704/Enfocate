@@ -712,6 +712,20 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .tarea.sugerida { border-style: dashed; border-color: var(--borde-2); }
 .tarea.sugerida .tarea-texto { flex: 1; }
 .aviso-hoy { margin: 0; }
+.tarea-caja { list-style: none; }
+.tarea-caja > .tarea { position: relative; z-index: 1; }
+.chip-tarea.pulsable { cursor: pointer; }
+.chip-tarea.pulsable:hover { border-color: var(--azul); color: var(--azul); }
+.pasos-mini { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1); }
+.pasos-mini > div { overflow: hidden; min-height: 0; }
+.pasos-mini ul { list-style: none; margin: 0; padding: 8px 12px 10px 48px; display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); border-radius: 0 0 16px 16px; margin-top: -10px; padding-top: 16px; transform: translateY(-8px); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.pasos-mini li { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .95rem; }
+.pasos-mini li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pasos-mini li.hecho span { color: var(--suave); text-decoration: line-through; }
+.pasos-mini li.hecho .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); }
+.tarea-caja.auto:hover .pasos-mini, .tarea-caja.abierta .pasos-mini { grid-template-rows: 1fr; }
+.tarea-caja.auto:hover .pasos-mini ul, .tarea-caja.abierta .pasos-mini ul { transform: none; }
+@media (prefers-reduced-motion: reduce) { .pasos-mini, .pasos-mini ul { transition: none; } }
 .paso-actual { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; font-weight: 700; color: var(--texto, inherit); }
 .paso-actual b { font-family: var(--pixel); font-weight: 400; color: var(--oro); }
 .paso-actual.listo { color: var(--verde); }
