@@ -34,6 +34,7 @@ from enfocate.economia.reglas import (
     xp_para_nivel,
 )
 from enfocate.economia.logros import nuevos, progreso
+from enfocate.motor import screamer_propio
 from enfocate.motor.reproductor import listar_screamers
 from enfocate.motor.screamers import elegir_screamer
 from enfocate.motor.sesion import Sesion
@@ -97,6 +98,7 @@ class Controlador:
         rng: random.Random | None = None,
         reloj=time.monotonic,
         ahora_dt=datetime.now,
+        carpeta_screamer_propio: Path | None = None,
     ):
         # Las reglas de fábrica (config/reglas.json) más lo que Carlos cambió en Ajustes.
         # self.reglas se actualiza "en su lugar" para que quien la tenga guardada vea los cambios.
@@ -106,6 +108,9 @@ class Controlador:
         self.db = db
         self._aplicar_ajustes()
         self._carpeta_screamers = carpeta_screamers
+        # Donde se guardan el sonido y el video que sube el usuario (junto a la base de datos).
+        self._carpeta_propia = carpeta_screamer_propio
+        self._ultimo_estilo: str | None = None
         self._rng = rng or random.Random()
         self._reloj = reloj
         self._ahora_dt = ahora_dt
@@ -473,16 +478,9 @@ class Controlador:
             if self.linea_base:
                 self.db.registrar_evento(self.sesion_id, ahora, "screamer_silenciado", evento.motivo)
                 return
-            archivos = listar_screamers(self._carpeta_screamers) if self._carpeta_screamers else []
-            ruta = elegir_screamer(archivos, self._ultimo_screamer, self._rng)
-            self._ultimo_screamer = ruta
-            nombre = Path(ruta).name if ruta else None
-            self.db.registrar_evento(self.sesion_id, ahora, "screamer", evento.motivo, nombre or "(aviso de prueba)")
-            self._emitir(
-                "screamer",
-                video=f"/media/{nombre}" if nombre else None,
-                volumen=self.reglas["screamer"]["volumen_maximo"],
-            )
+            datos = self._datos_screamer()
+            self.db.registrar_evento(self.sesion_id, ahora, "screamer", evento.motivo, datos.pop("_detalle"))
+            self._emitir("screamer", **datos)
             if self.al_screamer:
                 try:
                     self.al_screamer()
@@ -1101,7 +1099,7 @@ class Controlador:
                 self.db.registrar_evento(self.sesion_id, ahora, "radar")
                 return respuesta
 
-            usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada")
+            usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada", "screamer_personalizado")
             self.db.agregar_movimiento(ahora, -self._precio(articulo), 0, f"compra:{articulo_id}", self.sesion_id)
             self.db.agregar_articulo(articulo_id, ahora, self.sesion_id, usado=usado_al_comprar)
             self.db.registrar_evento(self.sesion_id, ahora, "compra", articulo_id)
@@ -1129,9 +1127,170 @@ class Controlador:
                 respuesta["mensaje"] = "¡Tu tienda está abierta! Crea tu primera recompensa abajo."
             elif articulo_id == "skin":
                 respuesta["mensaje"] = "¡Colores desbloqueados! Personalízalos en Ajustes → Colores."
+            elif articulo_id == "screamer_personalizado":
+                respuesta["mensaje"] = "¡Tu screamer es tuyo! Elige cómo se ve y cómo suena abajo, en «Tu screamer»."
             else:
                 respuesta["mensaje"] = f"Canjeado: {articulo['efecto']}. Disfrútalo."
             return respuesta
+
+    # ------------------------------------------------------------------ screamer personalizado
+    # Nivel 1 (comprarlo): elegir un estilo de fábrica (cómo se ve y cómo suena).
+    # Nivel 2 (mejora): subir tu propio sonido. Nivel 3 (mejora): subir tu propio video.
+    # Nada de esto apaga el screamer: siempre aparece al llegar al límite secreto.
+
+    ARTICULO_SCREAMER = "screamer_personalizado"
+    URL_ARCHIVO = "/api/screamer-propio/archivo/"
+
+    def _nivel_screamer(self) -> int:
+        """0 = no lo has comprado; 1 = estilos; 2 = + sonido propio; 3 = + video propio."""
+        if not self.db.articulos(self.ARTICULO_SCREAMER):
+            return 0
+        return 1 + self._nivel_mejora(self.ARTICULO_SCREAMER)
+
+    def _estilos_screamer(self) -> list[dict]:
+        return self._articulos.get(self.ARTICULO_SCREAMER, {}).get("estilos", [])
+
+    def _config_screamer(self) -> dict:
+        try:
+            guardada = json.loads(self.db.ajuste("screamer_propio", "{}") or "{}")
+        except ValueError:
+            guardada = {}
+        return {"estilo": "azar", "usar_sonido": False, "usar_video": False, "video_con_audio": False, "version": 0, **guardada}
+
+    def _guardar_config_screamer(self, config: dict) -> None:
+        self.db.guardar_ajuste("screamer_propio", json.dumps(config))
+
+    def _archivo_screamer(self, tipo: str) -> Path | None:
+        if self._carpeta_propia is None:
+            return None
+        return screamer_propio.ruta_guardada(self._carpeta_propia, tipo)
+
+    def screamer_personalizado(self) -> dict:
+        """Lo que necesita el editor de «Tu screamer» en la tienda."""
+        with self._lock:
+            nivel = self._nivel_screamer()
+            config = self._config_screamer()
+            v = config["version"]
+            return {
+                "tuyo": nivel > 0,
+                "nivel": nivel,
+                "estilos": self._estilos_screamer(),
+                "estilo": config["estilo"],
+                "usar_sonido": config["usar_sonido"],
+                "usar_video": config["usar_video"],
+                "video_con_audio": config["video_con_audio"],
+                "sonido": f"{self.URL_ARCHIVO}sonido?v={v}" if self._archivo_screamer("sonido") else None,
+                "video": f"{self.URL_ARCHIVO}video?v={v}" if self._archivo_screamer("video") else None,
+                "volumen": self.reglas["screamer"]["volumen_maximo"],
+                "volumen_minimo": AJUSTES_NUMERICOS["volumen_screamer"][1],
+                "formatos": {t: sorted(f) for t, f in screamer_propio.FORMATOS.items()},
+                "tamano_maximo_mb": {t: m // screamer_propio.MB for t, m in screamer_propio.TAMANO_MAXIMO.items()},
+                "editable": self.fase == "inicio",
+            }
+
+    def _requiere_screamer(self, nivel: int) -> None:
+        if self._nivel_screamer() < 1:
+            raise ErrorJuego("Primero compra «Tu screamer» en la tienda.")
+        if self._nivel_screamer() < nivel:
+            raise ErrorJuego(f"Eso se desbloquea con la mejora {nivel} de «Tu screamer».")
+        # No se cambia el screamer a mitad de una sesión (igual que los ajustes).
+        if self.fase != "inicio":
+            raise ErrorJuego("Cambia tu screamer cuando no estés en una sesión.")
+
+    def guardar_screamer_personalizado(self, cambios: dict) -> dict:
+        with self._lock:
+            self._requiere_screamer(1)
+            if "volumen" in cambios:  # el mismo ajuste de Ajustes, con su mínimo (nunca se apaga)
+                self.guardar_ajustes({"volumen_screamer": cambios["volumen"]})
+            config = self._config_screamer()
+            if "estilo" in cambios:
+                if cambios["estilo"] not in {e["id"] for e in self._estilos_screamer()}:
+                    raise ErrorJuego("Ese estilo no existe.")
+                config["estilo"] = cambios["estilo"]
+            for clave, tipo, nivel in (("usar_sonido", "sonido", 2), ("usar_video", "video", 3)):
+                if clave not in cambios:
+                    continue
+                if not isinstance(cambios[clave], bool):
+                    raise ErrorJuego(f"'{clave}' debe ser sí o no.")
+                if cambios[clave]:
+                    self._requiere_screamer(nivel)
+                    if not self._archivo_screamer(tipo):
+                        raise ErrorJuego(f"Primero sube tu {tipo}.")
+                config[clave] = cambios[clave]
+            self._guardar_config_screamer(config)
+        return self.screamer_personalizado()
+
+    def subir_archivo_screamer(self, tipo: str, nombre: str, datos: bytes) -> dict:
+        with self._lock:
+            if tipo not in screamer_propio.FORMATOS:
+                raise ErrorJuego("Tipo de archivo desconocido.")
+            self._requiere_screamer(2 if tipo == "sonido" else 3)
+            if self._carpeta_propia is None:
+                raise ErrorJuego("No hay carpeta para guardar archivos.")
+            try:
+                extension = screamer_propio.validar(tipo, nombre, datos)
+            except screamer_propio.ArchivoNoValido as error:
+                raise ErrorJuego(str(error)) from None
+            screamer_propio.guardar(self._carpeta_propia, tipo, extension, datos)
+            config = self._config_screamer()
+            config["version"] += 1
+            config[f"usar_{tipo}"] = True  # al subirlo, se usa de una vez
+            if tipo == "video":
+                config["video_con_audio"] = screamer_propio.video_tiene_audio(datos)
+            self._guardar_config_screamer(config)
+        return self.screamer_personalizado()
+
+    def borrar_archivo_screamer(self, tipo: str) -> dict:
+        with self._lock:
+            if tipo not in screamer_propio.FORMATOS:
+                raise ErrorJuego("Tipo de archivo desconocido.")
+            self._requiere_screamer(1)
+            if self._carpeta_propia is not None:
+                screamer_propio.borrar(self._carpeta_propia, tipo)
+            config = self._config_screamer()
+            config[f"usar_{tipo}"] = False
+            if tipo == "video":
+                config["video_con_audio"] = False
+            self._guardar_config_screamer(config)
+        return self.screamer_personalizado()
+
+    def archivo_screamer(self, tipo: str) -> tuple[Path, str] | None:
+        """Ruta y tipo MIME del archivo propio, para que el servidor lo entregue."""
+        ruta = self._archivo_screamer(tipo) if tipo in screamer_propio.FORMATOS else None
+        return (ruta, screamer_propio.tipo_mime(ruta)) if ruta else None
+
+    def _datos_screamer(self) -> dict:
+        """Qué mostrar y qué sonar cuando llega el screamer. Nunca lleva strikes ni el límite."""
+        volumen = self.reglas["screamer"]["volumen_maximo"]
+        nivel = self._nivel_screamer()
+        if nivel == 0:
+            # Sin el artículo: un video al azar de media/screamers o, si no hay, el clásico.
+            archivos = listar_screamers(self._carpeta_screamers) if self._carpeta_screamers else []
+            ruta = elegir_screamer(archivos, self._ultimo_screamer, self._rng)
+            self._ultimo_screamer = ruta
+            nombre = Path(ruta).name if ruta else None
+            return {
+                "video": f"/media/{nombre}" if nombre else None, "estilo": "clasico", "sonido": None,
+                "video_con_audio": True, "volumen": volumen, "_detalle": nombre or "(aviso de prueba)",
+            }
+        config = self._config_screamer()
+        estilo = config["estilo"]
+        if estilo == "azar":
+            fijos = [e["id"] for e in self._estilos_screamer() if e["id"] != "azar"] or ["clasico"]
+            estilo = elegir_screamer(fijos, self._ultimo_estilo, self._rng)
+            self._ultimo_estilo = estilo
+        v = config["version"]
+        usar_sonido = nivel >= 2 and config["usar_sonido"] and self._archivo_screamer("sonido") is not None
+        usar_video = nivel >= 3 and config["usar_video"] and self._archivo_screamer("video") is not None
+        return {
+            "estilo": estilo,
+            "sonido": f"{self.URL_ARCHIVO}sonido?v={v}" if usar_sonido else None,
+            "video": f"{self.URL_ARCHIVO}video?v={v}" if usar_video else None,
+            # Si el video trae sonido, suena el del video y se calla el sonido del estilo.
+            "video_con_audio": bool(usar_video and config["video_con_audio"]),
+            "volumen": volumen,
+            "_detalle": "+".join([estilo] + (["sonido propio"] if usar_sonido else []) + (["video propio"] if usar_video else [])),
+        }
 
     # ------------------------------------------------------------------ tienda personalizada
 
@@ -1417,6 +1576,7 @@ class Controlador:
                 "skin": bool(self.db.articulos("skin")),
                 "colores_libres": self._nivel_mejora("skin") >= 1,
                 "tienda_personalizada": bool(self.db.articulos("tienda_personalizada")),
+                "screamer_personalizado": bool(self.db.articulos("screamer_personalizado")),
                 "jefe": self.jefe_semanal(hoy),
                 "modo": self.modo,
                 "tienda": tienda,

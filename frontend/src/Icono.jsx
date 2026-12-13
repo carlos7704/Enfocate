@@ -200,6 +200,15 @@ const ICONOS = {
       <circle cx="8.5" cy="15.5" r="1.7" fill="#b77cf2" />
     </>
   ),
+  fantasma: (
+    <>
+      <path d="M5 11a7 7 0 0 1 14 0v9.5l-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6-2.4-1.6L5 20.5z" fill="#f4f4f4" />
+      <path d="M5 11a7 7 0 0 1 7-7v15l-2.3 1.5-2.4-1.6L5 20.5z" fill="#fff" />
+      <ellipse cx="9.3" cy="11" rx="1.5" ry="2.1" fill="#e2382f" />
+      <ellipse cx="14.7" cy="11" rx="1.5" ry="2.1" fill="#e2382f" />
+      <ellipse cx="12" cy="15.5" rx="1.6" ry="1.9" fill="#2b2b2b" />
+    </>
+  ),
 }
 
 export default function Icono({ nombre, tamano = 24, className = '', titulo }) {

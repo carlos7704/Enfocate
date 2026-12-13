@@ -105,7 +105,14 @@ export default function App() {
           recargarPerfil()
           break
         case 'screamer':
-          setScreamer({ video: evento.video, volumen: evento.volumen, id: evento.id })
+          setScreamer({
+            estilo: evento.estilo,
+            video: evento.video,
+            sonido: evento.sonido,
+            video_con_audio: evento.video_con_audio,
+            volumen: evento.volumen,
+            id: evento.id,
+          })
           break
         case 'aviso':
           avisar(evento.texto)

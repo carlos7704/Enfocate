@@ -158,6 +158,34 @@
       ]
     },
     {
+      "id": "screamer_personalizado",
+      "precio": 120,
+      "limite": "permanente",
+      "nivel": 2,
+      "efecto": "Elige cómo se ve y cómo suena tu screamer, con su volumen y una vista previa",
+      "_nota": "Nunca apaga el screamer: el volumen mínimo es el de Ajustes y siempre aparece al llegar al límite.",
+      "estilos": [
+        { "id": "clasico", "nombre": "Clásico", "descripcion": "Pantalla roja que parpadea y un chillido que sube" },
+        { "id": "estatica", "nombre": "Estática", "descripcion": "Tele sin señal a todo volumen" },
+        { "id": "ojos", "nombre": "Ojos", "descripcion": "Oscuridad, dos ojos rojos y un gruñido grave" },
+        { "id": "alarma", "nombre": "Alarma", "descripcion": "Franjas rojas, ¡DESPIERTA! y una sirena" },
+        { "id": "glitch", "nombre": "Glitch", "descripcion": "La pantalla se rompe en colores con pitidos" },
+        { "id": "azar", "nombre": "Al azar", "descripcion": "Cada vez uno distinto: nunca sabes cuál viene" }
+      ],
+      "mejoras": [
+        {
+          "precio": 150,
+          "nivel": 3,
+          "efecto": "Sonido propio: sube tu audio (MP3, WAV, OGG o M4A, hasta 5 MB)"
+        },
+        {
+          "precio": 250,
+          "nivel": 5,
+          "efecto": "Video propio: sube tu video (MP4 o WEBM, hasta 50 MB); si trae sonido, suena el del video"
+        }
+      ]
+    },
+    {
       "id": "skin",
       "precio": 300,
       "limite": "permanente",

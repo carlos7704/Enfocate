@@ -373,12 +373,65 @@ main { max-width: min(1240px, 94vw); margin: 0 auto; padding: 18px 24px 60px; }
 .chip button:hover:not(:disabled) { color: var(--rojo); transform: scale(1.2); }
 
 /* ---------- Screamer ---------- */
-.screamer { position: fixed; inset: 0; background: #000; z-index: 100; display: grid; place-items: center; }
+/* .screamer = pantalla completa; .screamer-mini = la miniatura de la tienda. Mismo dibujo,
+   con tamaños en cqh/cqw (relativos a su caja). */
+.screamer, .screamer-mini { container-type: size; background: #000; display: grid; place-items: center; overflow: hidden; }
+.screamer { position: fixed; inset: 0; z-index: 100; }
+.screamer > *, .screamer-mini > * { grid-area: 1 / 1; }
 .screamer video { width: 100%; height: 100%; object-fit: cover; }
-.screamer.sin-video { animation: destello-susto .12s infinite alternate; }
-.susto { font-size: 30vh; font-weight: 900; color: #fff; }
+.estilo-clasico { animation: destello-susto .12s infinite alternate; }
+.susto { font-size: 30cqh; font-weight: 900; color: #fff; }
 @keyframes destello-susto { from { background: #b00000; } to { background: #000; } }
-.cerrar-screamer { position: absolute; top: 20px; right: 20px; }
+.cerrar-screamer { position: absolute; top: 20px; right: 20px; z-index: 2; }
+.screamer-prueba { position: absolute; top: 24px; left: 24px; z-index: 2; font-family: var(--pixel); font-size: 1.4rem; color: #fff; background: #000a; padding: 4px 12px; border-radius: 10px; }
+.screamer-texto { font-family: var(--pixel); color: #fff; text-align: center; line-height: .9; z-index: 1; }
+.estatica-lienzo { width: 100%; height: 100%; image-rendering: pixelated; }
+.estatica-texto { font-size: 14cqh; background: #000; padding: 0 3cqw; }
+.ojos { position: relative; display: flex; gap: 14cqw; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.ojos i { width: 12cqw; height: 9cqh; border-radius: 50%; background: radial-gradient(circle, #fff 0 12%, #ff2a1a 22%, #900 70%); box-shadow: 0 0 6cqh #ff1a00; animation: abrir-ojos 2.6s ease-out forwards; }
+.ojos span { position: absolute; bottom: 18cqh; font-family: var(--pixel); font-size: 9cqh; color: #b00; }
+@keyframes abrir-ojos { 0% { transform: scaleY(.04); } 55% { transform: scaleY(.04); } 62% { transform: scaleY(1); } 80% { transform: scaleY(1); } 84% { transform: scaleY(.1); } 88%, 100% { transform: scaleY(1.15); } }
+.franjas { width: 200%; height: 100%; background: repeating-linear-gradient(45deg, #d10000 0 8cqh, #000 8cqh 16cqh); animation: franjas .5s linear infinite; }
+@keyframes franjas { to { transform: translateX(-22.6cqh); } }
+.alarma-texto { font-size: 20cqh; background: #000; padding: 1cqh 4cqw; border: 1cqh solid #fff; animation: parpadeo .25s steps(1) infinite; }
+@keyframes parpadeo { 50% { color: #ff2a1a; border-color: #ff2a1a; } }
+.estilo-glitch { background: repeating-linear-gradient(0deg, #000 0 3px, #081018 3px 6px); animation: barras-glitch .3s steps(2) infinite; }
+@keyframes barras-glitch { 50% { background-position: 0 7cqh; filter: hue-rotate(90deg); } }
+.glitch-texto { position: relative; font-size: 15cqh; animation: tiembla .18s steps(2) infinite; }
+.glitch-texto::before, .glitch-texto::after { content: attr(data-texto); position: absolute; inset: 0; mix-blend-mode: screen; }
+.glitch-texto::before { color: #f0f; transform: translate(-1.2cqw, .6cqh); clip-path: inset(0 0 55% 0); }
+.glitch-texto::after { color: #0ff; transform: translate(1.2cqw, -.6cqh); clip-path: inset(45% 0 0 0); }
+@keyframes tiembla { 50% { transform: translate(.8cqw, -.5cqh) skewX(-8deg); } }
+.azar-texto { font-size: 60cqh; color: #ffc800; }
+.screamer-mini.estilo-azar { background: repeating-conic-gradient(#1a1a1a 0 25%, #2a2a2a 0 50%) 0 0 / 20% 20%; }
+@media (prefers-reduced-motion: reduce) {
+  .estilo-clasico, .alarma-texto, .franjas, .estilo-glitch, .glitch-texto { animation-duration: 1.2s; }
+}
+
+/* Tu screamer (en la tienda) */
+.mi-screamer { margin-top: 34px; padding: 18px; border: 3px solid var(--contorno); border-radius: 22px; background: color-mix(in srgb, var(--rojo) 8%, var(--panel-2)); box-shadow: 0 6px 0 var(--contorno); }
+.mi-screamer-cabeza { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.mi-screamer-cabeza h2 { margin: 0; font-family: var(--pixel); font-weight: 400; font-size: 2rem; color: var(--rojo); text-shadow: 0 3px 0 var(--contorno); }
+.mi-screamer-cabeza .nota { margin: 0; flex: 1; min-width: 220px; }
+.estilos-screamer { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+.estilo-carta { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; text-align: left; text-transform: none; letter-spacing: 0; background: var(--panel); border: 3px solid var(--contorno); border-radius: 14px; box-shadow: 0 4px 0 var(--contorno); }
+.estilo-carta.elegido { border-color: var(--oro); box-shadow: 0 4px 0 var(--contorno), 0 0 0 3px var(--oro); }
+.estilo-carta b { font-family: var(--pixel); font-weight: 400; font-size: 1.3rem; }
+.estilo-carta small { color: var(--suave); font-size: .78rem; line-height: 1.25; }
+.screamer-mini { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; border: 2px solid var(--contorno); }
+.screamer-mini, .screamer-mini * { animation-play-state: paused; }
+.estilo-carta:hover .screamer-mini, .estilo-carta:hover .screamer-mini *, .estilo-carta:focus-visible .screamer-mini * { animation-play-state: running; }
+.screamer-mini .ojos i { animation: none; }
+.ranuras-screamer { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; }
+.ranura-screamer { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--panel); border: 3px solid var(--contorno); border-radius: 14px; }
+.ranura-screamer.bloqueada { opacity: .75; }
+.ranura-screamer h3 { margin: 0; font-family: var(--pixel); font-weight: 400; font-size: 1.4rem; }
+.ranura-screamer h3 small { font-size: .9rem; color: var(--suave); }
+.ranura-screamer .nota { margin: 0; font-size: .85rem; }
+.ranura-screamer audio { width: 100%; }
+.video-mini { width: 100%; max-height: 130px; border-radius: 8px; background: #000; }
+.ranura-botones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.aviso-sesion { color: var(--oro); font-weight: 800; }
 
 /* ---------- Efectos: partículas, textos, letreros, destellos ---------- */
 #capa-efectos { position: fixed; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
@@ -1255,3 +1308,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .barra-patron.mejor .barra-patron-pista span { background: var(--oro); }
 .barra-patron b { font-family: var(--pixel); font-weight: 400; font-size: 1.1rem; text-align: right; }
 .barra-patron.mejor b { color: var(--oro); }
+.estilo-carta:not(:hover) .screamer-mini.estilo-clasico { animation: none; background: #b00000; }

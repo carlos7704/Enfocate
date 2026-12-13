@@ -51,7 +51,7 @@ def test_perfil_y_meta_semanal(cliente):
     perfil = cliente.post("/api/jefe-semanal", json={"dificultad": "normal"}).json()
     assert perfil["jefe"]["dificultad"] == "normal" and perfil["jefe"]["horas"] == 6
     assert cliente.post("/api/jefe-semanal", json={"dificultad": "facil"}).status_code == 400
-    assert len(perfil["tienda"]) == 7
+    assert len(perfil["tienda"]) == 8
 
 
 def test_simulador_y_media(cliente):
@@ -105,3 +105,26 @@ def test_ajustes_por_api(cliente):
 
 def test_prueba_camara_en_simulado_avisa(cliente):
     assert cliente.get("/api/camara/prueba").status_code == 409
+
+
+def test_tu_screamer_sube_y_entrega_archivos_locales(cliente, tmp_path):
+    c = cliente.controlador
+    c._carpeta_propia = tmp_path / "mi_screamer"
+    c.db.agregar_movimiento(__import__("datetime").datetime(2026, 12, 1), 5000, 5000, "prueba")
+    assert cliente.post("/api/tienda/comprar", json={"articulo": "screamer_personalizado"}).status_code == 200
+    cliente.post("/api/tienda/mejorar", json={"articulo": "screamer_personalizado"})
+    mp3 = b"ID3\x04\x00" + b"\x00" * 100
+    r = cliente.post("/api/screamer-propio/archivo/sonido?nombre=grito.mp3", content=mp3)
+    assert r.status_code == 200 and r.json()["usar_sonido"]
+    archivo = cliente.get("/api/screamer-propio/archivo/sonido")
+    assert archivo.content == mp3 and archivo.headers["content-type"] == "audio/mpeg"
+    # Un programa renombrado no pasa.
+    r = cliente.post("/api/screamer-propio/archivo/sonido?nombre=x.mp3", content=b"MZ programa")
+    assert r.status_code == 400
+    # Demasiado grande: se corta antes de guardarlo.
+    grande = b"ID3" + b"\x00" * (5 * 1024 * 1024 + 10)
+    assert cliente.post("/api/screamer-propio/archivo/sonido?nombre=g.mp3", content=grande).status_code == 413
+    # El video pide la siguiente mejora.
+    r = cliente.post("/api/screamer-propio/archivo/video?nombre=v.mp4", content=b"\x00\x00\x00\x18ftypisom")
+    assert r.status_code == 400
+    assert cliente.get("/api/screamer-propio/archivo/video").status_code == 404

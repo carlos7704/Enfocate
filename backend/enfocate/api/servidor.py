@@ -11,11 +11,12 @@ import asyncio
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, Response
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from enfocate.motor.screamer_propio import TAMANO_MAXIMO
 from enfocate.servicio.controlador import Controlador, ErrorJuego
 
 SIN_INTERFAZ = """<!doctype html><meta charset="utf-8"><title>Enfocate</title>
@@ -304,6 +305,44 @@ def crear_app(
         if not ventana or not getattr(ventana, "ventana", None):
             raise HTTPException(status_code=409, detail="No hay ventana propia (estás en el navegador).")
         return {"pantalla_completa": ventana.alternar_pantalla_completa()}
+
+    # Tu screamer (artículo de la tienda). Los archivos se guardan solo en esta computadora.
+    @app.get("/api/screamer-propio")
+    def screamer_propio():
+        return c.screamer_personalizado()
+
+    @app.post("/api/screamer-propio")
+    def guardar_screamer_propio(datos: dict):
+        return accion(c.guardar_screamer_personalizado, datos)
+
+    @app.post("/api/screamer-propio/archivo/{tipo}")
+    async def subir_archivo_screamer(tipo: str, request: Request, nombre: str = ""):
+        # El archivo llega "crudo" en el cuerpo. Se corta antes de leerlo si dice pesar de más.
+        maximo = TAMANO_MAXIMO.get(tipo, 0)
+        try:
+            declarado = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            declarado = 0
+        if declarado > maximo:
+            raise HTTPException(413, f"El archivo pesa demasiado (máximo {maximo // (1024 * 1024)} MB).")
+        datos = bytearray()
+        async for trozo in request.stream():
+            datos.extend(trozo)
+            if len(datos) > maximo:
+                raise HTTPException(413, f"El archivo pesa demasiado (máximo {maximo // (1024 * 1024)} MB).")
+        return accion(c.subir_archivo_screamer, tipo, nombre, bytes(datos))
+
+    @app.post("/api/screamer-propio/archivo/{tipo}/borrar")
+    def borrar_archivo_screamer(tipo: str):
+        return accion(c.borrar_archivo_screamer, tipo)
+
+    @app.get("/api/screamer-propio/archivo/{tipo}")
+    def archivo_screamer(tipo: str):
+        encontrado = c.archivo_screamer(tipo)
+        if not encontrado:
+            raise HTTPException(404, "No hay archivo.")
+        ruta, mime = encontrado
+        return FileResponse(ruta, media_type=mime, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/screamer/terminado")
     def screamer_terminado():

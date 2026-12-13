@@ -16,6 +16,7 @@ Qué hace:
 import argparse
 import os
 import random
+import shutil
 import threading
 import time
 import webbrowser
@@ -147,7 +148,13 @@ def main() -> None:
     if abandonadas:
         print(f"Aviso: {abandonadas} sesion(es) quedaron abiertas la ultima vez y se perdieron sus monedas.")
 
-    controlador = Controlador(reglas, economia, db, MEDIA_DIR, rng=random.Random(args.semilla))
+    # El sonido y el video de «Tu screamer» se quedan en tu computadora, junto a la base de datos.
+    carpeta_propia = ruta_db.with_name(ruta_db.stem + "_screamer")
+    if args.demo and not args.db:
+        shutil.rmtree(carpeta_propia, ignore_errors=True)  # la demo empieza sin archivos propios
+    controlador = Controlador(
+        reglas, economia, db, MEDIA_DIR, rng=random.Random(args.semilla), carpeta_screamer_propio=carpeta_propia
+    )
     simulador = FuenteSimuladaConPC(reglas, listas=controlador.listas_pc) if args.simulado else None
     fuente = simulador or FuenteReal(
         reglas, listas=controlador.listas_pc,

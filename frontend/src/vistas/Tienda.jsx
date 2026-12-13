@@ -4,6 +4,7 @@ import { estallido } from '../efectos.js'
 import { sfx } from '../sonido.js'
 import Icono from '../Icono.jsx'
 import TiendaPropia from './TiendaPropia.jsx'
+import MiScreamer from './MiScreamer.jsx'
 
 const DE_SESION = ['radar', 'pausa_extra', 'potenciador', 'escudo']
 const MANTENER_DESDE = 100 // lo que cuesta 100 o más se compra manteniendo presionado
@@ -259,6 +260,8 @@ export default function Tienda({ perfil, accion, avisar, recargarPerfil }) {
           ))}
         </div>
       </section>
+
+      <MiScreamer perfil={perfil} avisar={avisar} />
 
       <TiendaPropia perfil={perfil} avisar={avisar} recargarPerfil={recargarPerfil} />
     </div>
