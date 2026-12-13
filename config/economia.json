@@ -67,9 +67,13 @@
     "formula": "50 * n * (n + 1)"
   },
   "jefe_semanal": {
-    "monedas": 150,
-    "xp": 150,
-    "nivel_premio_doble": 5
+    "_nota": "Eliges la dificultad de la semana. En la misma semana puedes subirla, pero no bajarla. El premio crece más que las horas: lo difícil paga más por hora.",
+    "dificultades": [
+      { "id": "facil", "nombre": "Fácil", "horas": 3, "monedas": 60 },
+      { "id": "normal", "nombre": "Normal", "horas": 6, "monedas": 135 },
+      { "id": "dificil", "nombre": "Difícil", "horas": 10, "monedas": 250 },
+      { "id": "extremo", "nombre": "Extremo", "horas": 15, "monedas": 420 }
+    ]
   },
   "tienda": [
     {

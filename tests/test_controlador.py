@@ -313,13 +313,40 @@ def test_racha_da_bono_y_el_congelador_salva_un_dia():
     assert r3["racha"] == 4
 
 
-def test_jefe_semanal_paga_una_vez():
+def test_jefe_semanal_paga_segun_dificultad_y_una_vez():
     c, reloj = crear()
-    c.fijar_meta_semanal(0.5)
+    c.economia["jefe_semanal"]["dificultades"][0].update(horas=0.5, monedas=60)
+    c.fijar_jefe_semanal("facil")
     r1 = sesion_de(c, reloj, minutos=31)
-    assert any(d["motivo"] == "jefe_semanal" for d in r1["desglose"])
+    assert {d["motivo"]: d["monedas"] for d in r1["desglose"]}["jefe_semanal"] == 60
     r2 = sesion_de(c, reloj, minutos=20)
     assert not any(d["motivo"] == "jefe_semanal" for d in r2["desglose"])
+    with pytest.raises(ErrorJuego):
+        c.fijar_jefe_semanal("dificil")  # ya lo derrotaste esta semana
+
+
+def test_jefe_semanal_no_se_baja_en_la_misma_semana():
+    c, reloj = crear()
+    assert c.jefe_semanal()["dificultad"] is None
+    c.fijar_jefe_semanal("normal")
+    c.fijar_jefe_semanal("dificil")  # subir sí
+    with pytest.raises(ErrorJuego):
+        c.fijar_jefe_semanal("facil")
+    with pytest.raises(ErrorJuego):
+        c.fijar_jefe_semanal("imposible")
+    jefe = c.jefe_semanal()
+    assert jefe["dificultad"] == "dificil" and jefe["horas"] == 10 and jefe["monedas"] == 250
+    reloj.dia += timedelta(days=7)  # semana nueva: ya se puede bajar
+    c.fijar_jefe_semanal("facil")
+    assert c.jefe_semanal()["horas"] == 3
+
+
+def test_dificultades_del_jefe_pagan_mas_por_hora():
+    c, _ = crear()
+    opciones = c.jefe_semanal()["opciones"]
+    assert opciones[0]["horas"] >= 3  # hay un mínimo de horas
+    por_hora = [o["monedas"] / o["horas"] for o in opciones]
+    assert por_hora == sorted(por_hora) and [o["horas"] for o in opciones] == sorted(o["horas"] for o in opciones)
 
 
 def test_falso_positivo_queda_registrado():

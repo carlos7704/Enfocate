@@ -48,8 +48,8 @@ class Compra(BaseModel):
     articulo: str
 
 
-class Meta(BaseModel):
-    horas: float
+class Jefe(BaseModel):
+    dificultad: str
 
 
 class Listas(BaseModel):
@@ -121,6 +121,10 @@ def crear_app(
     def metricas():
         return c.metricas()
 
+    @app.get("/api/metricas/patrones")
+    def patrones():
+        return c.patrones()
+
     @app.post("/api/sesion/iniciar")
     def iniciar(datos: Inicio):
         accion(c.iniciar, datos.mision, datos.minutos, None, datos.pomodoros)
@@ -164,8 +168,8 @@ def crear_app(
         return accion(c.mejorar, datos.articulo)
 
     @app.post("/api/jefe-semanal")
-    def jefe(datos: Meta):
-        accion(c.fijar_meta_semanal, datos.horas)
+    def jefe(datos: Jefe):
+        accion(c.fijar_jefe_semanal, datos.dificultad)
         return c.perfil()
 
     @app.get("/api/listas")

@@ -45,3 +45,31 @@ def test_tomates_limpios_y_con_strike():
     avanzar(c, reloj, 15 * 60, paso=5)
     r = c.cerrar(True)
     assert r["tomates"] == [True, False]
+
+
+def test_patrones_de_estudio():
+    from datetime import timedelta
+    c, reloj = crear(limite=(9, 9))
+    vacio = c.patrones()
+    assert vacio["por_hora"] == [] and vacio["mejor_hora"] is None and vacio["records"]["mejor_racha"] == 0
+    for _ in range(2):
+        c.iniciar("Mañana", 20)
+        avanzar(c, reloj, 20 * 60, paso=5)
+        c.cerrar(True)
+    c.iniciar("Distraída", 30)
+    avanzar(c, reloj, 10 * 60, paso=5)
+    avanzar(c, reloj, 60, {"celular_en_mano"}, paso=5)
+    avanzar(c, reloj, 20 * 60, paso=5)
+    c.cerrar(True)
+    reloj.dia += timedelta(days=1)
+    c.iniciar("Otro día", 40)
+    avanzar(c, reloj, 40 * 60, paso=5)
+    c.cerrar(True)
+
+    p = c.patrones()
+    assert p["mejor_hora"] is not None and 0 <= p["mejor_hora"]["hora"] <= 23
+    assert {d["nombre"] for d in p["por_duracion"]} == {"Hasta 25 min", "De 26 a 50 min"}
+    assert p["distractores"][0]["motivo"] == "celular_en_mano"
+    assert p["records"]["mejor_racha"] == 2
+    assert p["records"]["sesion_mas_larga"]["mision"] == "Otro día"
+    assert p["semana"]["esta"] >= 80

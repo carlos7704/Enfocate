@@ -13,6 +13,8 @@ from datetime import date, datetime, time, timedelta
 
 from enfocate.db.base import BaseDatos
 
+DISTRACCIONES_DEMO = ["celular_en_mano", "celular_en_mano", "celular_en_mano", "pagina_o_juego_prohibido", "pagina_o_juego_prohibido", "mirada_fuera", "nadie_frente_a_camara"]
+
 MISIONES = [
     "Resolver 3 ejercicios de BDD", "Leer capítulo 4 de redes", "Repasar fórmulas de cálculo",
     "Hacer resumen de historia", "Practicar SQL joins", "Terminar tarea de física",
@@ -50,7 +52,7 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
             sid = db.crear_sesion(hora, rng.choice(MISIONES), minutos, modo)
             fin = hora + timedelta(seconds=activos + rng.randint(60, 400))
             for k in range(strikes):
-                db.registrar_evento(sid, hora + timedelta(seconds=activos * (k + 1) / (strikes + 1)), "strike", "celular_en_mano")
+                db.registrar_evento(sid, hora + timedelta(seconds=activos * (k + 1) / (strikes + 1)), "strike", rng.choice(DISTRACCIONES_DEMO))
             if rng.random() < 0.08:
                 db.registrar_evento(sid, hora + timedelta(minutes=5), "falso_positivo", "celular_en_mano")
             db.cerrar_sesion(

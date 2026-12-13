@@ -651,20 +651,45 @@ class Controlador:
         segundos = sum(s for d, s in self.db.segundos_enfocados_por_dia().items() if self._semana(date.fromisoformat(d)) == semana)
         return segundos / 3600
 
-    def _revisar_jefe_semanal(self, ahora: datetime) -> int | None:
-        meta = float(self.db.ajuste("meta_semanal_horas", "0") or 0)
-        clave = f"jefe_semanal:{self._semana(ahora.date())}"
-        if meta <= 0 or self.db.existe_movimiento(clave) or self._horas_semana(ahora.date()) < meta:
-            return None
-        cfg = self.economia["jefe_semanal"]
-        factor = 2 if nivel_para_xp(self.db.xp_total()) >= cfg["nivel_premio_doble"] else 1
-        self.db.agregar_movimiento(ahora, cfg["monedas"] * factor, cfg["xp"] * factor, clave, self.sesion_id)
-        return cfg["monedas"] * factor
+    def jefe_semanal(self, hoy: date | None = None) -> dict:
+        """Jefe de la semana: una dificultad con horas mínimas y su premio (de economia.json)."""
+        hoy = hoy or self._ahora_dt().date()
+        opciones = self.economia["jefe_semanal"]["dificultades"]
+        guardado = json.loads(self.db.ajuste("jefe_semanal", "{}") or "{}")
+        elegida = next((o for o in opciones if o["id"] == guardado.get("dificultad")), None)
+        semana = self._semana(hoy)
+        return {
+            "opciones": opciones,
+            "dificultad": elegida["id"] if elegida else None,
+            "horas": elegida["horas"] if elegida else 0,
+            "monedas": elegida["monedas"] if elegida else 0,
+            "horas_semana": round(self._horas_semana(hoy), 2),
+            "cobrado": self.db.existe_movimiento(f"jefe_semanal:{semana}"),
+            # Si ya la elegiste esta semana, solo puedes subirla (así no se baja la meta para cobrar fácil).
+            "fijada_esta_semana": guardado.get("semana") == semana,
+        }
 
-    def fijar_meta_semanal(self, horas: float) -> None:
-        if not 0 <= horas <= 100:
-            raise ErrorJuego("La meta semanal debe estar entre 0 y 100 horas.")
-        self.db.guardar_ajuste("meta_semanal_horas", str(horas))
+    def _revisar_jefe_semanal(self, ahora: datetime) -> int | None:
+        jefe = self.jefe_semanal(ahora.date())
+        clave = f"jefe_semanal:{self._semana(ahora.date())}"
+        if not jefe["dificultad"] or jefe["cobrado"] or jefe["horas_semana"] < jefe["horas"]:
+            return None
+        monedas = jefe["monedas"]
+        self.db.agregar_movimiento(ahora, monedas, monedas * self.economia["xp_por_moneda"], clave, self.sesion_id)
+        return monedas
+
+    def fijar_jefe_semanal(self, dificultad: str) -> None:
+        with self._lock:
+            jefe = self.jefe_semanal()
+            ids = [o["id"] for o in jefe["opciones"]]
+            if dificultad not in ids:
+                raise ErrorJuego("Esa dificultad no existe.")
+            if jefe["cobrado"]:
+                raise ErrorJuego("Ya derrotaste al jefe de esta semana. Elige otra dificultad la semana que viene.")
+            if jefe["fijada_esta_semana"] and jefe["dificultad"] and ids.index(dificultad) < ids.index(jefe["dificultad"]):
+                raise ErrorJuego("Esta semana ya elegiste la dificultad: solo puedes subirla.")
+            semana = self._semana(self._ahora_dt().date())
+            self.db.guardar_ajuste("jefe_semanal", json.dumps({"dificultad": dificultad, "semana": semana}))
 
     # ------------------------------------------------------------------ listas de la PC
 
@@ -1353,7 +1378,6 @@ class Controlador:
             saldo = self.db.saldo()
             nivel = nivel_para_xp(xp)
             hoy = self._ahora_dt().date()
-            meta = float(self.db.ajuste("meta_semanal_horas", "0") or 0)
             tienda = []
             oferta, descuento = self._oferta_del_dia()
             for a in self.economia["tienda"]:
@@ -1393,9 +1417,7 @@ class Controlador:
                 "skin": bool(self.db.articulos("skin")),
                 "colores_libres": self._nivel_mejora("skin") >= 1,
                 "tienda_personalizada": bool(self.db.articulos("tienda_personalizada")),
-                "meta_semanal_horas": meta,
-                "horas_semana": round(self._horas_semana(hoy), 2),
-                "jefe_cobrado": self.db.existe_movimiento(f"jefe_semanal:{self._semana(hoy)}"),
+                "jefe": self.jefe_semanal(hoy),
                 "modo": self.modo,
                 "tienda": tienda,
                 "semana": (semana := self.semana_racha()),
@@ -1405,6 +1427,91 @@ class Controlador:
                 "misiones_diarias": self.misiones_diarias(),
                 "logros_obtenidos": sum(1 for l in self.logros() if l["cumplido"]),
                 "logros_total": len(self.economia.get("logros", [])),
+            }
+
+    def patrones(self) -> dict:
+        """Tus patrones de estudio: cuándo y cómo te enfocas mejor (para la pantalla de Métricas)."""
+        with self._lock:
+            hoy = self._ahora_dt().date()
+            sesiones = [s for s in self.db.historial(limite=10_000)
+                        if s["resultado"] != "abandonada" and (s["segundos_activos"] or 0) > 0]
+
+            def grupo(clave_de) -> dict:
+                grupos: dict = {}
+                for s in sesiones:
+                    g = grupos.setdefault(clave_de(s), {"sesiones": 0, "activos": 0.0, "enfocados": 0.0, "dias": set()})
+                    g["sesiones"] += 1
+                    g["activos"] += s["segundos_activos"] or 0
+                    g["enfocados"] += s["segundos_enfocados"] or 0
+                    g["dias"].add(s["inicio"][:10])
+                return grupos
+
+            def fila(g: dict) -> dict:
+                return {
+                    "sesiones": g["sesiones"],
+                    "minutos_enfocados": round(g["enfocados"] / 60),
+                    "porcentaje": round(100 * g["enfocados"] / g["activos"]) if g["activos"] else 0,
+                    "minutos_por_dia": round(g["enfocados"] / 60 / len(g["dias"])) if g["dias"] else 0,
+                }
+
+            def mejor(filas: list[dict], clave: str) -> dict | None:
+                # Solo cuenta lo que tiene al menos 2 sesiones, para que una sola no engañe.
+                candidatas = [f for f in filas if f["sesiones"] >= 2] or filas
+                return max(candidatas, key=lambda f: (f[clave], f["minutos_enfocados"])) if candidatas else None
+
+            por_hora = [{"hora": h, **fila(g)} for h, g in sorted(grupo(lambda s: int(s["inicio"][11:13])).items())]
+            por_dia_semana = [{"dia_semana": d, **fila(g)} for d, g in sorted(
+                grupo(lambda s: date.fromisoformat(s["inicio"][:10]).weekday()).items())]
+            rangos = ["Hasta 25 min", "De 26 a 50 min", "Más de 50 min"]
+
+            def rango(s) -> int:
+                activos = s["segundos_activos"] or 0
+                return 0 if activos <= 25 * 60 else 1 if activos <= 50 * 60 else 2
+
+            por_duracion = [{"nombre": rangos[i], **fila(g)} for i, g in sorted(grupo(rango).items())]
+
+            conteo: dict[str, int] = {}
+            tomates = limpios = 0
+            for e in self.db.eventos():
+                if e["tipo"] in ("strike", "escudo_absorbio") and e["motivo"]:
+                    conteo[e["motivo"]] = conteo.get(e["motivo"], 0) + 1
+                elif e["tipo"] == "pomodoro":
+                    tomates += 1
+                    limpios += 1 if e["detalle"] == "limpio" else 0
+            distractores = [{"motivo": m, "nombre": NOMBRES_DISTRACCION.get(m, m), "veces": n}
+                            for m, n in sorted(conteo.items(), key=lambda kv: -kv[1])]
+
+            # Esta semana contra la semana pasada hasta el mismo día (comparación justa).
+            lunes = hoy - timedelta(days=hoy.weekday())
+            por_dia = self.db.segundos_enfocados_por_dia()
+            def suma(desde: date, hasta: date) -> int:
+                return round(sum(seg for d, seg in por_dia.items() if desde <= date.fromisoformat(d) <= hasta) / 60)
+            semana = {"esta": suma(lunes, hoy), "pasada": suma(lunes - timedelta(days=7), hoy - timedelta(days=7))}
+
+            validos = sorted(self._dias_validos())
+            mejor_racha = actual = 0
+            for i, d in enumerate(validos):
+                actual = actual + 1 if i and d - validos[i - 1] == timedelta(days=1) else 1
+                mejor_racha = max(mejor_racha, actual)
+            dia_top = max(por_dia.items(), key=lambda kv: kv[1]) if por_dia else None
+            sesion_top = max(sesiones, key=lambda s: s["segundos_enfocados"] or 0) if sesiones else None
+
+            return {
+                "por_hora": por_hora,
+                "mejor_hora": mejor(por_hora, "porcentaje"),
+                "por_dia_semana": por_dia_semana,
+                "mejor_dia_semana": mejor(por_dia_semana, "minutos_por_dia"),
+                "por_duracion": por_duracion,
+                "mejor_duracion": mejor(por_duracion, "porcentaje"),
+                "distractores": distractores,
+                "tomates": {"total": tomates, "limpios": limpios},
+                "semana": semana,
+                "records": {
+                    "mejor_racha": mejor_racha,
+                    "mejor_dia": {"dia": dia_top[0], "minutos": round(dia_top[1] / 60)} if dia_top else None,
+                    "sesion_mas_larga": {"dia": sesion_top["inicio"][:10], "minutos": round((sesion_top["segundos_enfocados"] or 0) / 60),
+                                         "mision": sesion_top["mision"]} if sesion_top else None,
+                },
             }
 
     def metricas(self) -> list[dict]:

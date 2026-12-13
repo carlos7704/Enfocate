@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { obtener, reloj } from '../api.js'
 import Contador from '../Contador.jsx'
+import Patrones from './Patrones.jsx'
 import { CabeceraGrafica, COLOR_COMPLETO, COLOR_LINEA_BASE, diaCorto, Linea } from './Graficas.jsx'
 
 const NOMBRE_MODO = { linea_base: 'Línea base', completo: 'Sistema completo' }
@@ -245,6 +246,7 @@ export default function Metricas() {
               </div>
             </div>
           )}
+          <Patrones />
           <Comparacion dias={dias} />
         </>
       )}

@@ -69,7 +69,7 @@ function Globo({ globo }) {
 }
 
 // Columnas: una por día. color(d) decide la serie; globo(d) da el texto al pasar el mouse.
-export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqueta }) {
+export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqueta, rotulo = (d) => diaCorto(d.dia) }) {
   const [ref, ancho] = useAncho()
   const [activo, setActivo] = useState(null)
   const maximo = Math.max(...datos.map(valor), 0)
@@ -95,7 +95,7 @@ export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqu
             ? `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + grosor - r} Q${x + grosor},${top} ${x + grosor},${top + r} V${base} Z`
             : ''
           return (
-            <g key={d.dia}>
+            <g key={d.dia ?? i}>
               {/* zona invisible más grande que la barra para que sea fácil pasar el mouse */}
               <rect
                 x={cx - banda / 2}
@@ -108,7 +108,7 @@ export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqu
               {camino && <path d={camino} fill={color(d)} opacity={activo && activo.i !== i ? 0.45 : 1} pointerEvents="none" />}
               {i % cada === 0 && (
                 <text x={cx} y={ALTO - 8} className="grafica-eje" textAnchor="middle">
-                  {diaCorto(d.dia)}
+                  {rotulo(d)}
                 </text>
               )}
             </g>

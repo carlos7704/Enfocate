@@ -18,7 +18,6 @@ import Icono from '../Icono.jsx'
 export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [mision, setMision] = useState('')
   const [minutos, setMinutos] = useState(minutosPreferidos)
-  const [meta, setMeta] = useState('')
   const [modo, setModo] = useState(modoSesion)
   const [pomodoros, setPomodoros] = useState(pomodorosPreferidos)
   const [cfg, setCfg] = useState(null)
@@ -33,7 +32,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
     empezar(accion, { mision, minutos: Number(minutos), ...(esPomodoro ? { pomodoros } : {}) })
   }
 
-  const metaActual = perfil?.meta_semanal_horas || 0
+  const jefe = perfil?.jefe
   return (
     <div className="inicio">
       <div className="columna-principal">
@@ -119,35 +118,45 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
           <Misiones misiones={perfil.misiones_diarias} />
         <div className="tarjeta jefe">
           <div className="jefe-cabeza">
-            <span className="jefe-icono">{perfil.jefe_cobrado ? '🏆' : '👾'}</span>
+            <span className="jefe-icono">{jefe?.cobrado ? '🏆' : '👾'}</span>
             <h2 style={{ margin: 0 }}>Jefe semanal</h2>
           </div>
-          {metaActual > 0 ? (
+          {jefe?.dificultad ? (
             <>
               <p>
-                {perfil.horas_semana} de {metaActual} horas esta semana
-                {perfil.jefe_cobrado ? ' · ¡Derrotado! 🏆' : ''}
+                {jefe.horas_semana} de {jefe.horas} horas esta semana
+                {jefe.cobrado ? ' · ¡Derrotado! 🏆' : ` · premio ${jefe.monedas} 🪙`}
               </p>
               <div className="barra">
-                <span style={{ width: `${Math.min(100, (100 * perfil.horas_semana) / metaActual)}%` }} />
+                <span style={{ width: `${Math.min(100, (100 * jefe.horas_semana) / jefe.horas)}%` }} />
               </div>
             </>
           ) : (
-            <p className="nota">Define una meta de horas para esta semana y gana un premio grande si la cumples.</p>
+            <p className="nota">Elige la dificultad de esta semana: junta esas horas enfocadas y gana su premio.</p>
           )}
-          <form
-            className="fila"
-            onSubmit={(e) => {
-              e.preventDefault()
-              accion('/api/jefe-semanal', { horas: Number(meta) })
-              setMeta('')
-            }}
-          >
-            <input type="number" min="0" max="100" step="0.5" placeholder="Horas" value={meta} onChange={(e) => setMeta(e.target.value)} />
-            <button type="submit" disabled={meta === ''}>
-              Fijar meta
-            </button>
-          </form>
+          {jefe && (
+            <div className="dificultades">
+              {jefe.opciones.map((o, i) => {
+                const actual = jefe.opciones.findIndex((x) => x.id === jefe.dificultad)
+                const bloqueada = jefe.cobrado || (jefe.fijada_esta_semana && actual >= 0 && i < actual)
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    className={`dificultad ${o.id === jefe.dificultad ? 'elegida' : ''}`}
+                    disabled={bloqueada || o.id === jefe.dificultad}
+                    title={bloqueada && !jefe.cobrado ? 'Esta semana solo puedes subir la dificultad' : `${o.horas} h enfocadas para ganar ${o.monedas} monedas`}
+                    onClick={() => accion('/api/jefe-semanal', { dificultad: o.id })}
+                  >
+                    <b>{o.nombre}</b>
+                    <span>{o.horas} h</span>
+                    <span className="dificultad-premio">{o.monedas} 🪙</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {jefe?.fijada_esta_semana && !jefe.cobrado && <p className="nota chica">Esta semana puedes subir la dificultad, pero no bajarla.</p>}
           <div className="inventario">
             <span title="Salvan tu racha un día que no estudies">
               🧊 Congeladores<b>{perfil.congeladores}</b>

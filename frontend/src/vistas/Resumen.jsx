@@ -191,186 +191,201 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
 
   const limpios = tomates.filter((e) => e === 'limpio').length
 
+  const detalle = (
+    <div className="detalle-flotante" onClick={(e) => e.stopPropagation()}>
+      <div className="cifras cifras-chicas">
+        <div>
+          <b>{reloj(resumen.segundos_activos)}</b>
+          <span>tiempo activo</span>
+        </div>
+        <div>
+          <b>{resumen.porcentaje_enfocado}%</b>
+          <span>enfocado</span>
+        </div>
+        <div>
+          <b>{RESULTADOS[resumen.resultado] || resumen.resultado}</b>
+          <span>resultado</span>
+        </div>
+        <div>
+          <b>{resumen.strikes}</b>
+          <span>strikes</span>
+        </div>
+        <div>
+          <b>{resumen.screamers}</b>
+          <span>screamers</span>
+        </div>
+        {!resumen.pomodoros && (
+          <div>
+            <b>{resumen.pausas}</b>
+            <span>pausas</span>
+          </div>
+        )}
+      </div>
+      {!lineaBase && resumen.desglose.length > 0 && (
+        <table className="desglose">
+          <tbody>
+            {resumen.desglose.map((d) => (
+              <tr key={d.motivo}>
+                <td>{DESGLOSE[d.motivo] || d.motivo}</td>
+                <td>+{d.monedas} 🪙</td>
+              </tr>
+            ))}
+            <tr className="total">
+              <td>Total</td>
+              <td>+{resumen.monedas} 🪙</td>
+            </tr>
+          </tbody>
+        </table>
+      )}
+      <button data-sfx="cerrar" onClick={() => setVerDetalle(false)}>
+        Cerrar detalle
+      </button>
+    </div>
+  )
+
+  const notas = [
+    lineaBase && 'Modo línea base: esta sesión solo se registró, sin monedas.',
+    !lineaBase && resumen.resultado === 'completa' && resumen.minutos_planeados < 20 && 'Las sesiones de menos de 20 minutos no dan bonos.',
+    resumen.resultado === 'abandonada' && 'Saliste antes de 10 minutos enfocados: la sesión no da monedas.',
+    resumen.radar_del_cofre && '📡 ¡El cofre te dio un radar gratis!',
+    resumen.dias_congelados.length > 0 && `🧊 Un congelador salvó tu racha (${resumen.dias_congelados.join(', ')}).`,
+  ].filter(Boolean)
+
   return (
     <div className="tarjeta resumen" onClick={saltarAnimacion}>
-      <Mascota animo={bien ? 'celebrando' : 'triste'} tamano={72} />
-      <h1 className={bien ? 'titulo-victoria' : ''}><Ondula texto={bien ? '¡Sesión superada!' : 'Fin de la partida'} /></h1>
-      <p className="mision">
-        🎯 {resumen.mision} {resumen.mision_cumplida ? '✅' : ''}
-      </p>
-      {resumen.tarea_completada && <p className="tarea-tachada">📋 Tachada de tus pendientes</p>}
-
-      {etapa >= ETAPAS.enfoque && (
-        <div ref={heroeRef} className={`heroe-enfoque carta repartida ${comparacion?.clase || ''}`}>
-          <span className="heroe-etiqueta">Tiempo enfocado</span>
-          <b className="heroe-valor">
-            <Contador valor={enfocados} duracion={1100} formato={minutos} golpe={false} />
-          </b>
-          {comparacion && (
-            <span className={`comparacion ${comparacion.clase}`}>
-              {comparacion.clase === 'mejor' && <Icono nombre="arriba" tamano={16} />}
-              {comparacion.clase === 'record' && <Icono nombre="trofeo" tamano={18} />}
-              {comparacion.texto}
-            </span>
-          )}
-          {comparacion && <small className="comparacion-detalle">{comparacion.detalle}</small>}
+      <div className="resumen-cabeza">
+        <Mascota animo={bien ? 'celebrando' : 'triste'} tamano={54} sinGlobo />
+        <div>
+          <h1 className={bien ? 'titulo-victoria' : ''}><Ondula texto={bien ? '¡Sesión superada!' : 'Fin de la partida'} /></h1>
+          <p className="mision">
+            🎯 {resumen.mision} {resumen.mision_cumplida ? '✅' : ''}
+            {resumen.tarea_completada && <span className="tarea-tachada"> · 📋 Tachada de tus pendientes</span>}
+          </p>
         </div>
-      )}
+      </div>
 
-      {etapa >= ETAPAS.tomates && tomates.length > 0 && (
-        <div className="fila-tomates">
-          <div className="tomates-final">
-            {tomates.slice(0, tomatesVisibles).map((estado, i) => (
-              <span key={i} className={`tomate-final ${estado}`} title={{ limpio: 'Limpio: sin strikes', hecho: 'Hecho, con alguna distracción', pendiente: 'No se hizo' }[estado]}>
-                🍅
-              </span>
-            ))}
-          </div>
-          <small>
-            {resumen.tomates.length} de {resumen.pomodoros.bloques} pomodoros · <b className="dorado">{limpios} limpio{limpios === 1 ? '' : 's'}</b>
-          </small>
-        </div>
-      )}
-
-      {etapa >= ETAPAS.cartas && (
-        <div className="cartas-resumen">
-          <div className="mini-carta carta repartida" style={{ '--i': 0 }}>
-            <Icono nombre="objetivo" tamano={26} />
-            <b>{minutos(resumen.segundos_mejor_tramo)}</b>
-            <span>seguidos sin distraerte</span>
-          </div>
-          <div className="mini-carta carta repartida" style={{ '--i': 1 }}>
-            <Icono nombre="reloj" tamano={26} />
-            <b>{minutos(resumen.segundos_enfocados_hoy)}</b>
-            <span>enfocado hoy</span>
-          </div>
-          <div className={`mini-carta carta repartida racha-carta ${subioRacha ? 'subio' : ''}`} style={{ '--i': 2 }}>
-            <span className="flama-grande"><Icono nombre="llama" tamano={26} /></span>
-            <b>
-              <Contador valor={racha} golpe={subioRacha} /> {racha === 1 ? 'día' : 'días'}
-            </b>
-            <span>de racha {subioRacha && <em className="mas-uno">+1</em>}</span>
-          </div>
-        </div>
-      )}
-
-      {etapa >= ETAPAS.distractor && resumen.distractor && (
-        <p className="distractor aparece-suave">
-          👀 Lo que más te sacó: <b>{resumen.distractor.nombre}</b> ({resumen.distractor.veces} {resumen.distractor.veces === 1 ? 'vez' : 'veces'})
-        </p>
-      )}
-
-      {!lineaBase && etapa >= ETAPAS.recompensa && (
-        <div className="recompensa-resumen aparece-suave">
-          <div ref={totalRef} className="total-monedas chico">
-            +{monedas} <Icono nombre="moneda" tamano={30} />
-          </div>
-          <div className="bloque-xp">
-            <div className="fila-xp">
-              <span>NV {barra.nivel}</span>
-              <span className="xp-ganada">+{(resumen.xp_despues ?? 0) - (resumen.xp_antes ?? 0)} XP</span>
-            </div>
-            <div className="barra barra-xp-grande">
-              <span className={barra.reinicio ? 'sin-transicion' : ''} style={{ width: `${barra.porcentaje}%` }} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {etapa >= ETAPAS.premios && premiosVisibles > 0 && (
-        <div className="premios">
-          {premios.slice(0, premiosVisibles).map((p) => (
-            <div key={`${p.tipo}-${p.id}`} className={`premio premio-${p.tipo}`}>
-              <span className="premio-icono">{p.icono}</span>
-              <div>
-                <small>{p.tipo === 'logro' ? '¡Logro desbloqueado!' : 'Misión diaria cumplida'}</small>
-                <b>{p.nombre}</b>
-              </div>
-              {p.monedas ? <span className="premio-monedas">+{p.monedas} 🪙</span> : null}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {etapa >= ETAPAS.final && (
-        <div className="detalles-resumen aparece-suave">
-          {lineaBase && <p>Modo línea base: esta sesión solo se registró, sin monedas.</p>}
-          {!lineaBase && resumen.resultado === 'completa' && resumen.minutos_planeados < 20 && (
-            <p className="nota">Las sesiones de menos de 20 minutos no dan bonos.</p>
-          )}
-          {resumen.resultado === 'abandonada' && (
-            <p className="nota">Saliste antes de 10 minutos enfocados: la sesión no da monedas.</p>
-          )}
-          {resumen.radar_del_cofre && <p>📡 ¡El cofre te dio un radar gratis!</p>}
-          {resumen.dias_congelados.length > 0 && (
-            <p>🧊 Un congelador salvó tu racha ({resumen.dias_congelados.join(', ')}).</p>
-          )}
-
-          <button className="enlace-detalle" data-sfx="tab" onClick={() => setVerDetalle((v) => !v)}>
-            {verDetalle ? 'Ocultar detalle ▲' : 'Ver detalle ▼'}
-          </button>
-          {verDetalle && (
-            <div className="detalle-abierto">
-              <div className="cifras cifras-chicas">
-                <div>
-                  <b>{reloj(resumen.segundos_activos)}</b>
-                  <span>tiempo activo</span>
-                </div>
-                <div>
-                  <b>{resumen.porcentaje_enfocado}%</b>
-                  <span>enfocado</span>
-                </div>
-                <div>
-                  <b>{RESULTADOS[resumen.resultado] || resumen.resultado}</b>
-                  <span>resultado</span>
-                </div>
-                <div>
-                  <b>{resumen.strikes}</b>
-                  <span>strikes</span>
-                </div>
-                <div>
-                  <b>{resumen.screamers}</b>
-                  <span>screamers</span>
-                </div>
-                {!resumen.pomodoros && (
-                  <div>
-                    <b>{resumen.pausas}</b>
-                    <span>pausas</span>
-                  </div>
-                )}
-              </div>
-              {!lineaBase && resumen.desglose.length > 0 && (
-                <table className="desglose">
-                  <tbody>
-                    {resumen.desglose.map((d) => (
-                      <tr key={d.motivo}>
-                        <td>{DESGLOSE[d.motivo] || d.motivo}</td>
-                        <td>+{d.monedas} 🪙</td>
-                      </tr>
-                    ))}
-                    <tr className="total">
-                      <td>Total</td>
-                      <td>+{resumen.monedas} 🪙</td>
-                    </tr>
-                  </tbody>
-                </table>
+      <div className="resumen-columnas">
+        <div className="resumen-col">
+          {etapa >= ETAPAS.enfoque && (
+            <div ref={heroeRef} className={`heroe-enfoque carta repartida ${comparacion?.clase || ''}`}>
+              <span className="heroe-etiqueta">Tiempo enfocado</span>
+              <b className="heroe-valor">
+                <Contador valor={enfocados} duracion={1100} formato={minutos} golpe={false} />
+              </b>
+              {comparacion && (
+                <span className={`comparacion-chip ${comparacion.clase}`}>
+                  {comparacion.clase === 'mejor' && <Icono nombre="arriba" tamano={16} />}
+                  {comparacion.clase === 'record' && <Icono nombre="trofeo" tamano={18} />}
+                  {comparacion.texto}
+                </span>
               )}
+              {comparacion && <small className="comparacion-detalle">{comparacion.detalle}</small>}
             </div>
           )}
 
-          <div className="acciones-resumen">
-            {otraRonda && (
-              <button className="azul grande" data-sfx="ninguno" onClick={otraRonda} title="Empieza otra sesión con la misma misión">
-                Otra ronda
-              </button>
-            )}
-            <button className="primario grande" data-sfx="ok" onClick={alCerrar}>
-              Continuar
-            </button>
-          </div>
+          {etapa >= ETAPAS.tomates && tomates.length > 0 && (
+            <div className="fila-tomates">
+              <div className="tomates-final">
+                {tomates.slice(0, tomatesVisibles).map((estado, i) => (
+                  <span key={i} className={`tomate-final ${estado}`} title={{ limpio: 'Limpio: sin strikes', hecho: 'Hecho, con alguna distracción', pendiente: 'No se hizo' }[estado]}>
+                    🍅
+                  </span>
+                ))}
+              </div>
+              <small>
+                {resumen.tomates.length} de {resumen.pomodoros.bloques} pomodoros · <b className="dorado">{limpios} limpio{limpios === 1 ? '' : 's'}</b>
+              </small>
+            </div>
+          )}
+
+          {etapa >= ETAPAS.distractor && resumen.distractor && (
+            <p className="distractor aparece-suave">
+              👀 Lo que más te sacó: <b>{resumen.distractor.nombre}</b> ({resumen.distractor.veces} {resumen.distractor.veces === 1 ? 'vez' : 'veces'})
+            </p>
+          )}
         </div>
+
+        <div className="resumen-col">
+          {etapa >= ETAPAS.cartas && (
+            <div className="cartas-resumen">
+              <div className="mini-carta carta repartida" style={{ '--i': 0 }}>
+                <Icono nombre="objetivo" tamano={22} />
+                <b>{minutos(resumen.segundos_mejor_tramo)}</b>
+                <span>seguidos sin distraerte</span>
+              </div>
+              <div className="mini-carta carta repartida" style={{ '--i': 1 }}>
+                <Icono nombre="reloj" tamano={22} />
+                <b>{minutos(resumen.segundos_enfocados_hoy)}</b>
+                <span>enfocado hoy</span>
+              </div>
+              <div className={`mini-carta carta repartida racha-carta ${subioRacha ? 'subio' : ''}`} style={{ '--i': 2 }}>
+                <span className="flama-grande"><Icono nombre="llama" tamano={22} /></span>
+                <b>
+                  <Contador valor={racha} golpe={subioRacha} /> {racha === 1 ? 'día' : 'días'}
+                </b>
+                <span>de racha {subioRacha && <em className="mas-uno">+1</em>}</span>
+              </div>
+            </div>
+          )}
+
+          {!lineaBase && etapa >= ETAPAS.recompensa && (
+            <div className="recompensa-resumen aparece-suave">
+              <div ref={totalRef} className="total-monedas chico">
+                +{monedas} <Icono nombre="moneda" tamano={28} />
+              </div>
+              <div className="bloque-xp">
+                <div className="fila-xp">
+                  <span>NV {barra.nivel}</span>
+                  <span className="xp-ganada">+{(resumen.xp_despues ?? 0) - (resumen.xp_antes ?? 0)} XP</span>
+                </div>
+                <div className="barra barra-xp-grande">
+                  <span className={barra.reinicio ? 'sin-transicion' : ''} style={{ width: `${barra.porcentaje}%` }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {etapa >= ETAPAS.premios && premiosVisibles > 0 && (
+            <div className="premios premios-chicos">
+              {premios.slice(0, premiosVisibles).map((p) => (
+                <div key={`${p.tipo}-${p.id}`} className={`premio premio-${p.tipo}`} title={p.tipo === 'logro' ? '¡Logro desbloqueado!' : 'Misión diaria cumplida'}>
+                  <span className="premio-icono">{p.icono}</span>
+                  <div>
+                    <small>{p.tipo === 'logro' ? 'Logro' : 'Misión'}</small>
+                    <b>{p.nombre}</b>
+                  </div>
+                  {p.monedas ? <span className="premio-monedas">+{p.monedas} 🪙</span> : null}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {etapa >= ETAPAS.final && notas.length > 0 && (
+            <div className="notas-resumen aparece-suave">
+              {notas.map((n) => <p key={n} className="nota">{n}</p>)}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {etapa >= ETAPAS.final ? (
+        <div className="acciones-resumen aparece-suave">
+          <button className="enlace-detalle" data-sfx="abrir" onClick={() => setVerDetalle(true)}>
+            Ver detalle
+          </button>
+          {otraRonda && (
+            <button className="azul grande" data-sfx="ninguno" onClick={otraRonda} title="Empieza otra sesión con la misma misión">
+              Otra ronda
+            </button>
+          )}
+          <button className="primario grande" data-sfx="ok" onClick={alCerrar}>
+            Continuar
+          </button>
+        </div>
+      ) : (
+        <p className="nota saltar">Toca para saltar la animación</p>
       )}
-      {etapa < ETAPAS.final && <p className="nota saltar">Toca para saltar la animación</p>}
+      {verDetalle && detalle}
     </div>
   )
 }
