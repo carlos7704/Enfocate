@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
 import { sfx } from './sonido.js'
@@ -137,6 +137,28 @@ export default function App() {
   const fase = estado?.fase
   const enSesion = fase === 'activa' || fase === 'pausada'
 
+  // Entre "¿cumpliste tu misión?" y el resumen hay un instante en que la sesión ya
+  // cerró pero el resumen no ha llegado. Se sigue mostrando la pantalla de cierre
+  // para que no aparezca otra pantalla un momento (eso se veía como parpadeo).
+  const ultimoCierre = useRef(null)
+  const faseAnterior = useRef(fase)
+  const [esperaResumen, setEsperaResumen] = useState(false)
+  if (fase === 'por_cerrar') ultimoCierre.current = estado
+  useEffect(() => {
+    const antes = faseAnterior.current
+    faseAnterior.current = fase
+    if (antes === 'por_cerrar' && fase !== 'por_cerrar' && !resumen) {
+      setEsperaResumen(true)
+      const t = setTimeout(() => setEsperaResumen(false), 2500)
+      return () => clearTimeout(t)
+    }
+  }, [fase, resumen])
+  useEffect(() => {
+    if (resumen) setEsperaResumen(false)
+  }, [resumen])
+  const recienCerrada = faseAnterior.current === 'por_cerrar' && fase !== 'por_cerrar'
+  const enCierre = fase === 'por_cerrar' || ((esperaResumen || recienCerrada) && !resumen && !enSesion && ultimoCierre.current)
+
   let contenido
   if (!estado) {
     contenido = <p className="cargando">Conectando con Enfócate…</p>
@@ -144,8 +166,8 @@ export default function App() {
     contenido = (
       <Sesion estado={estado} perfil={perfil} accion={accion} avisar={avisar} ultimoStrike={ultimoStrike} />
     )
-  } else if (fase === 'por_cerrar') {
-    contenido = <Cierre estado={estado} accion={accion} />
+  } else if (enCierre) {
+    contenido = <Cierre estado={fase === 'por_cerrar' ? estado : ultimoCierre.current} accion={accion} enviando={fase !== 'por_cerrar'} />
   } else if (resumen) {
     contenido = <Resumen resumen={resumen} alCerrar={() => setResumen(null)} />
   } else if (vista === 'menu') {
@@ -173,7 +195,7 @@ export default function App() {
     ? 'cargando'
     : enSesion
       ? 'sesion'
-      : fase === 'por_cerrar'
+      : enCierre
         ? 'cierre'
         : resumen
           ? 'resumen'
@@ -185,20 +207,20 @@ export default function App() {
       : estado.distracciones.length
         ? 'distraido'
         : 'sesion'
-    : vista === 'menu' && !resumen && fase !== 'por_cerrar'
+    : vista === 'menu' && !resumen && !enCierre
       ? 'menu'
       : 'juego'
 
   useEffect(() => musicaEscena(screamer ? 'susto' : escena), [escena, screamer])
 
   return (
-    <div className={`app escena-${escena} ${!enSesion && fase !== 'por_cerrar' && vista !== 'menu' ? 'con-lateral' : ''}`}>
+    <div className={`app escena-${escena} ${!enSesion && !enCierre && vista !== 'menu' ? 'con-lateral' : ''}`}>
       <Fondo escena={escena} warp={warp} />
       <Encabezado
         perfil={perfil}
         vista={vista}
         setVista={setVista}
-        enSesion={enSesion || fase === 'por_cerrar'}
+        enSesion={enSesion || Boolean(enCierre)}
         conectado={conectado}
         tema={tema}
         setTema={setTema}

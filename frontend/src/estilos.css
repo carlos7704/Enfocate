@@ -12,6 +12,7 @@
 }
 
 :root {
+  --lateral: 17.5rem;
   --fondo: #0f1a1f;
   --panel: #2b3c42;
   --panel-2: #1e2c31;
@@ -142,22 +143,25 @@ label { display: flex; flex-direction: column; gap: 8px; color: var(--suave); fo
 .app { min-height: 100vh; position: relative; isolation: isolate; }
 .app > header, .app > main, .app > .banda-linea-base { position: relative; z-index: 1; }
 main { max-width: min(1240px, 94vw); margin: 0 auto; padding: 18px 24px 60px; }
-.app.con-lateral > header, .app.con-lateral > main, .app.con-lateral > .banda-linea-base { margin-left: 250px; }
-.app.con-lateral > main { max-width: none; padding-left: max(24px, calc((100vw - 250px - 1240px) / 2)); padding-right: max(24px, calc((100vw - 250px - 1240px) / 2)); }
+.app > header, .app > main, .app > .banda-linea-base { transition: margin-left .5s var(--m-entra), padding .5s var(--m-entra); }
+.app.con-lateral > header, .app.con-lateral > main, .app.con-lateral > .banda-linea-base { margin-left: var(--lateral); }
+.app.con-lateral > main { max-width: none; padding-left: max(24px, calc((100vw - var(--lateral) - 1240px) / 2)); padding-right: max(24px, calc((100vw - var(--lateral) - 1240px) / 2)); }
 
 .lateral {
-  position: fixed; inset: 0 auto 0 0; width: 250px; z-index: 40;
+  position: fixed; inset: 0 auto 0 0; width: var(--lateral); z-index: 40;
+  transition: translate .5s var(--m-entra), opacity .35s;
   display: flex; flex-direction: column; gap: 22px;
   padding: 22px 16px; background: color-mix(in srgb, var(--fondo) 92%, transparent);
   border-right: 2px solid var(--borde);
 }
+.lateral.escondida { translate: -110% 0; opacity: 0; pointer-events: none; }
 .lateral nav { display: flex; flex-direction: column; gap: 6px; }
 .lateral nav button {
   --b-sombra: #0000; --b-borde: transparent; --b-texto: var(--suave);
   display: flex; align-items: center; gap: 16px; text-align: left;
   padding: 9px 14px; font-size: .88rem; letter-spacing: .08em; box-shadow: none;
 }
-.lateral nav button:hover:not(:disabled) { background: var(--panel-2); filter: none; }
+.lateral nav button:hover:not(:disabled):not(.activo) { background: var(--panel-2); filter: none; }
 .lateral nav button:active:not(:disabled) { transform: scale(.97); }
 .lateral nav button.activo { --b-fondo: color-mix(in srgb, var(--azul) 12%, transparent); --b-borde: color-mix(in srgb, var(--azul) 70%, var(--borde)); --b-texto: var(--azul); }
 .lateral nav button .icono-svg { transition: transform .2s var(--rebote); }
@@ -434,22 +438,9 @@ main.sacudida-suave { animation: sacudida-suave .3s; }
 .tabla-comparacion .cambio.mejor { color: var(--verde); }
 .tabla-comparacion .cambio.peor { color: var(--rojo); }
 
-/* ---------- Fondo: luces de colores que flotan al azar ---------- */
-@property --c { syntax: '<color>'; inherits: false; initial-value: #2c9df0; }
-.fondo { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--fondo); transition: background 1.2s; }
-.fondo-distraido { background: #1a0b0c; }
-.fondo-pausa { background: #17120a; }
-.luz {
-  position: absolute; left: 0; top: 0; width: 46vmax; height: 46vmax; margin: -23vmax 0 0 -23vmax;
-  border-radius: 50%; opacity: .4;
-  background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 40%, transparent) 30%, transparent 68%);
-  transition-property: transform, --c, opacity; transition-timing-function: ease-in-out, ease, ease;
-  will-change: transform;
-}
-.luz:nth-child(2n) { width: 34vmax; height: 34vmax; margin: -17vmax 0 0 -17vmax; opacity: .34; }
-.luz:nth-child(3n) { width: 26vmax; height: 26vmax; margin: -13vmax 0 0 -13vmax; opacity: .38; }
-.fondo-sesion .luz { opacity: .26; }
-.fondo-distraido .luz { opacity: .42; }
+/* ---------- Fondo: corrientes de pintura (WebGL) ---------- */
+.fondo { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0d1a1c; }
+.fondo-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* Chispas de pixel: cuadritos que parpadean. */
 .chispas {
   position: absolute; inset: 0; opacity: .55;
@@ -707,9 +698,9 @@ button {
   --b-sombra: var(--contorno);
   font-family: var(--pixel); font-weight: 400; font-size: 1.15rem; letter-spacing: .04em;
   border: 3px solid var(--b-borde); border-radius: 12px;
-  padding: 9px 18px 10px;
+  padding: 9px 14px 10px;
   text-shadow: 0 2px 0 #0007;
-  max-width: 100%; min-width: 0; line-height: 1.1; overflow-wrap: break-word;
+  max-width: 100%; min-width: 0; line-height: 1.1; overflow-wrap: normal; word-break: normal;
   box-shadow: 0 5px 0 var(--b-sombra), inset 0 2px 0 #ffffff26;
   transition: transform var(--m-out) var(--m-entra), box-shadow var(--m-out), filter var(--m-out), background var(--m-out);
 }
@@ -728,13 +719,30 @@ button.grande { font-size: 1.4rem; padding: 14px 26px; }
 button:disabled { --b-fondo: #26353a; --b-borde: var(--contorno); --b-sombra: var(--contorno); --b-texto: #5d7178; text-shadow: none; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--oro); outline-offset: 3px; }
 .boton-empezar { font-size: 1.6rem !important; }
+.interruptor { flex-wrap: wrap; }
+.interruptor button { flex: 1 1 auto; font-size: 1rem; padding-inline: 10px; white-space: nowrap; }
+.articulo h3 { font-size: 1.15rem; }
 
 /* Barra lateral como un panel de mesa. */
-.lateral { background: color-mix(in srgb, var(--panel-2) 92%, transparent); border-right: 3px solid var(--contorno); box-shadow: 4px 0 0 #0004; backdrop-filter: blur(6px); }
-.lateral nav button { font-size: 1.2rem; text-shadow: 0 2px 0 #0007; }
+.lateral { background: color-mix(in srgb, var(--panel-2) 96%, transparent); border-right: 3px solid var(--contorno); box-shadow: 4px 0 0 #0004; }
+.lateral nav button { font-size: 1.2rem; white-space: nowrap; text-shadow: 0 2px 0 #0007; }
 .lateral nav button.activo { --b-fondo: var(--rojo); --b-borde: var(--contorno); --b-sombra: var(--rojo-osc); --b-texto: #fff; box-shadow: 0 4px 0 var(--b-sombra); }
 .lateral nav button:hover:not(:disabled):not(.activo) { transform: translateX(3px); box-shadow: none; }
-.marca { font-size: 2.2rem; color: var(--oro); text-shadow: 0 3px 0 var(--oro-oscuro), 0 6px 0 #0008; }
+.marca { --b-fondo: transparent; --b-borde: transparent; --b-sombra: transparent; padding: 4px 6px 10px; align-self: center; box-shadow: none; text-shadow: none; }
+.marca:hover:not(:disabled) { transform: none; box-shadow: none; filter: none; }
+.marca-carta {
+  display: inline-block; white-space: nowrap; rotate: -4deg;
+  font-family: var(--pixel); font-size: 2rem; line-height: 1; letter-spacing: .02em;
+  color: var(--oro); text-shadow: 0 3px 0 var(--oro-oscuro), 0 5px 0 #000a;
+  padding: 8px 16px 10px; border-radius: 10px;
+  background: linear-gradient(180deg, #f2574b, #c23b31);
+  border: 3px solid var(--contorno);
+  box-shadow: 0 5px 0 var(--contorno), inset 0 2px 0 #ffffff40, inset 0 -3px 0 #0003;
+  transition: rotate .25s var(--rebote), scale .25s var(--rebote);
+}
+.marca-carta .ondula > span { animation-duration: 3s; }
+.marca:hover .marca-carta { rotate: 2deg; scale: 1.06; }
+.encabezado .marca-carta { font-size: 1.6rem; }
 .encabezado { background: linear-gradient(180deg, #0a1215cc, #0a121500); backdrop-filter: none; }
 .stat { font-family: var(--pixel); font-weight: 400; font-size: 1.6rem; text-shadow: 0 2px 0 #0008; background: #0a1215aa; border: 2px solid #ffffff12; padding: 2px 12px; }
 .stat + .stat { margin-left: 4px; }
@@ -754,8 +762,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   transition: transform .5s var(--m-entra), translate .25s var(--m-entra), scale .25s var(--m-entra), box-shadow .2s;
   animation: mece 6s ease-in-out infinite;
   animation-delay: calc(var(--i, 0) * -0.9s);
-  will-change: transform;
 }
+.carta.inclinada { will-change: transform; }
 .carta::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background:
@@ -766,6 +774,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 }
 .carta.inclinada { transition: transform .08s linear, translate .25s var(--m-entra), scale .25s var(--m-entra), box-shadow .2s; translate: 0 -6px; scale: 1.03; z-index: 2; box-shadow: 0 0 0 3px var(--contorno), 0 16px 0 3px #0007, inset 0 2px 0 #ffffff14; }
 .carta.inclinada::after { opacity: 1; }
+.indicador.carta { animation: none; }
+.indicador.carta.sube { animation: rebote .5s var(--rebote); }
 .medalla.carta:hover, .articulo.carta:hover { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
 
 /* Repartir: las cartas llegan desde abajo, giradas, una tras otra (el "momento" de la pantalla). */
@@ -810,7 +820,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* Avisos y modales. */
 .aviso { font-family: var(--pixel); font-weight: 400; font-size: 1.2rem; background: var(--panel); border: 3px solid var(--contorno); box-shadow: 0 6px 0 var(--contorno); }
 .modal { box-shadow: 0 0 0 3px var(--contorno), 0 10px 0 3px var(--contorno); }
-.modal-fondo { background: #050a0cc0; }
+.modal-fondo { background: #050a0cd0; backdrop-filter: none; }
 
 /* Mascota con sombra de mesa. */
 .mascota-globo { max-width: none; font-family: var(--pixel); font-weight: 400; font-size: 1.1rem; background: var(--texto); color: #1d2a2f; border: 3px solid var(--contorno); box-shadow: 0 4px 0 var(--contorno); }
@@ -849,11 +859,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .articulos-sesion { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 1100px) {
-  .lateral { width: 84px; padding: 18px 10px; align-items: center; }
+  :root { --lateral: 88px; }
+  .lateral { padding: 18px 10px; align-items: center; }
+  .lateral .marca-carta { font-size: 1.1rem; padding: 4px 6px; }
   .lateral .marca { font-size: 1.1rem; padding: 0; }
   .lateral nav button { justify-content: center; padding: 10px; }
   .lateral nav button span { display: none; }
-  .app.con-lateral > header, .app.con-lateral > main, .app.con-lateral > .banda-linea-base { margin-left: 84px; }
+  .app.con-lateral > header, .app.con-lateral > main, .app.con-lateral > .banda-linea-base { margin-left: var(--lateral); }
   .inicio { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {

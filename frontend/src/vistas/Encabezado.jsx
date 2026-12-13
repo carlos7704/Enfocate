@@ -1,7 +1,7 @@
+import Ondula from '../Ondula.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { estaSilenciado, fijarSilencio, sfx } from '../sonido.js'
 import { textoFlotante } from '../efectos.js'
-import { Pixel } from '../pixel.jsx'
 import Contador from '../Contador.jsx'
 import Icono from '../Icono.jsx'
 
@@ -49,10 +49,12 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
   const conLateral = !enSesion && vista !== 'menu'
   return (
     <>
-      {conLateral && (
-        <aside className="lateral">
+      {/* La barra siempre existe y entra o sale deslizándose, para que el cambio
+          entre sesión y menú no dé un salto. Escondida no se puede usar (inert). */}
+      {(
+        <aside className={`lateral ${conLateral ? '' : 'escondida'}`} inert={!conLateral} aria-hidden={!conLateral}>
           <button className="marca" data-sfx="tab" title="Volver al menú principal" onClick={() => setVista('menu')}>
-            <Pixel>enfócate</Pixel>
+            <span className="marca-carta"><Ondula texto="enfócate" retraso={110} /></span>
           </button>
           <nav>
             {SECCIONES.map(([id, nombre, icono]) => (
@@ -73,7 +75,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
             title={enSesion ? undefined : 'Volver al menú principal'}
             onClick={() => setVista('menu')}
           >
-            <Pixel>enfócate</Pixel>
+            <span className="marca-carta"><Ondula texto="enfócate" retraso={110} /></span>
           </button>
         )}
         {!conectado && <span className="desconectado">Sin conexión</span>}
