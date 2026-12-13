@@ -22,15 +22,22 @@ const CANCION = {
 }
 
 // Cómo suena en cada lugar: tempo relativo y frecuencia de corte del filtro.
-const NORMAL = { ritmo: 1, corte: 5200 }
-const ESTUDIO = { ritmo: 0.72, corte: 1000 }
+// Al estudiar el cambio es claro: más lenta, más baja y muy apagada.
+const NORMAL = { ritmo: 1, corte: 6000, nivel: 1 }
+const ESTUDIO = { ritmo: 0.6, corte: 550, nivel: 0.55 }
 
-let modo = localStorage.getItem('musica_modo') || 'apagada' // apagada | sesion | siempre
+// La música viene encendida por defecto (una sola vez se enciende aunque antes estuviera apagada).
+if (!localStorage.getItem('musica_v2')) {
+  localStorage.setItem('musica_v2', '1')
+  localStorage.setItem('musica_modo', 'siempre')
+}
+let modo = localStorage.getItem('musica_modo') || 'siempre' // apagada | sesion | siempre
 let volumen = Number(localStorage.getItem('musica_volumen') ?? 0.5)
 let escenaActual = 'menu'
 let sonando = false
 let salida = null
 let filtro = null
+let nivel = null // baja el volumen al estudiar
 let ritmo = 1 // se acerca poco a poco a destino.ritmo
 let destino = NORMAL
 let temporizador = null
@@ -56,7 +63,7 @@ function programar() {
   const ctx = contextoAudio()
   const c = CANCION
   while (siguienteTiempo < ctx.currentTime + 0.3) {
-    ritmo += (destino.ritmo - ritmo) * 0.04 // el tempo cambia despacio, sin saltos
+    ritmo += (destino.ritmo - ritmo) * 0.06 // el tempo cambia despacio, sin saltos
     const duracionPaso = 60 / (c.bpm * ritmo) / 2 // corcheas
     const compas = Math.floor(paso / 8) % c.acordes.length
     const i = paso % 8
@@ -82,14 +89,17 @@ function detener() {
     const ctx = contextoAudio()
     const s = salida
     const f = filtro
+    const n = nivel
     s.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3)
     setTimeout(() => {
       s.disconnect()
       f.disconnect()
+      n.disconnect()
     }, 2500)
   }
   salida = null
   filtro = null
+  nivel = null
   sonando = false
 }
 
@@ -100,8 +110,10 @@ function empezar() {
   // notas -> filtro pasa-bajos -> (eco suave) -> volumen -> bocinas
   filtro = ctx.createBiquadFilter()
   filtro.type = 'lowpass'
-  filtro.Q.value = 0.6
+  filtro.Q.value = 1.1 // un poco de resonancia para que el filtro se note
   filtro.frequency.value = destino.corte
+  nivel = ctx.createGain()
+  nivel.gain.value = destino.nivel
   salida = ctx.createGain()
   salida.gain.setValueAtTime(0.0001, ctx.currentTime)
   salida.gain.setTargetAtTime(volumen, ctx.currentTime, 0.4) // entra despacio
@@ -112,7 +124,7 @@ function empezar() {
   filtro.connect(salida)
   filtro.connect(eco).connect(retorno).connect(eco)
   retorno.connect(salida)
-  salida.connect(ctx.destination)
+  salida.connect(nivel).connect(ctx.destination)
   sonando = true
   ritmo = destino.ritmo
   paso = 0
@@ -130,7 +142,11 @@ function debeSonar(escena) {
 
 function actualizar() {
   destino = escenaActual === 'sesion' ? ESTUDIO : NORMAL
-  if (filtro) filtro.frequency.setTargetAtTime(destino.corte, contextoAudio().currentTime, 1.2) // ~3 s
+  if (filtro) {
+    const t = contextoAudio().currentTime
+    filtro.frequency.setTargetAtTime(destino.corte, t, 1.2) // ~3 s
+    nivel.gain.setTargetAtTime(destino.nivel, t, 1.2)
+  }
   const quiero = debeSonar(escenaActual)
   if (quiero === sonando) return
   if (quiero) empezar()

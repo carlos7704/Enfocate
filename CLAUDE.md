@@ -39,7 +39,7 @@ Pasos 1 a 8 hechos (estructura, cámara, motor de strikes, PC, SQLite, servidor 
 
 ## Estado del código
 
-- App completa: `python -m enfocate.app` (desde `backend`). `--simulado` usa botones en vez de cámara (la PC sí se vigila de verdad). `--demo` es simulado con 14 días de datos falsos en `enfocate_demo.db` (sembrados por `enfocate/demo.py`, nunca toca la DB real). La interfaz se compila con `npm run build` en `frontend`.
+- App completa: `python -m enfocate.app` (desde `backend`). `--simulado` usa botones en vez de cámara (la PC sí se vigila de verdad). `--demo` es simulado con un mes de datos falsos en `enfocate_demo.db`, rehecha en cada arranque (sembrados por `enfocate/demo.py`, nunca toca la DB real). La interfaz se compila con `npm run build` en `frontend`.
 - `servicio/controlador.py` es el único dueño del estado del juego; `api/servidor.py` lo expone a React; `app.py` lo arranca todo.
 - Ajustes editables desde la app (umbrales, modo del experimento, datos secretos, volumen del screamer) se guardan en la DB (ajuste `ajustes`) y se aplican encima de `config/reglas.json` en `Controlador._aplicar_ajustes`.
 - Listas de pendientes (tablas `listas_tareas` y `tareas`): ▶ inicia una sesión con la tarea como misión y, si la cumple, se tacha sola.

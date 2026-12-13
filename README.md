@@ -46,7 +46,7 @@ cd ..
 
 ## Usar la app
 
-**Lo más fácil (Windows):** doble clic en `Iniciar Enfocate.bat`. La primera vez instala todo solo. Para probar sin cámara usa `Iniciar Enfocate (simulado).bat`, y para ver la app con 14 días de datos inventados usa `Iniciar Enfocate (demo).bat` (base de datos aparte, no toca tus datos reales). Cada vez que lo abres descarga los cambios nuevos de GitHub (`git pull`), instala lo que falte, compila la interfaz y, si no existen, crea los iconos "Enfocate", "Enfocate (simulado)" y "Enfocate (demo)" en tu escritorio. En macOS o Linux: `./iniciar_enfocate.sh`.
+**Lo más fácil (Windows):** doble clic en `Iniciar Enfocate.bat`. La primera vez instala todo solo. Para probar sin cámara usa `Iniciar Enfocate (simulado).bat`, y para ver la app con un mes de datos inventados usa `Iniciar Enfocate (demo).bat` (base de datos aparte, no toca tus datos reales). Cada vez que lo abres descarga los cambios nuevos de GitHub (`git pull`), instala lo que falte, compila la interfaz y, si no existen, crea los iconos "Enfocate", "Enfocate (simulado)" y "Enfocate (demo)" en tu escritorio. En macOS o Linux: `./iniciar_enfocate.sh`.
 
 A mano, desde la terminal:
 
@@ -54,7 +54,7 @@ A mano, desde la terminal:
 cd backend
 python -m enfocate.app               # con cámara y PC reales
 python -m enfocate.app --simulado    # sin cámara: botones para simular distracciones
-python -m enfocate.app --demo        # simulado + 14 días de datos falsos (enfocate_demo.db)
+python -m enfocate.app --demo        # simulado + un mes de datos falsos (enfocate_demo.db)
 python -m enfocate.app --navegador   # en tu navegador en vez de una ventana propia
 ```
 

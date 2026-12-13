@@ -204,3 +204,9 @@ export function grito(volumen = 0.8) {
   osc.start()
   osc.stop(contexto.currentTime + 1.2)
 }
+
+// El navegador no deja sonar nada hasta que tocas algo: al primer clic o tecla
+// se desbloquea el audio y la música (encendida por defecto) empieza sola.
+for (const evento of ['pointerdown', 'keydown']) {
+  window.addEventListener(evento, () => desbloquearAudio(), { capture: true })
+}

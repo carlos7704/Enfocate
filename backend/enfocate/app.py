@@ -118,7 +118,7 @@ def main() -> None:
     parser.add_argument("--sin-ventana", action="store_true", help="solo el servidor (para pruebas)")
     parser.add_argument("--semilla", type=int, default=None, help="hace repetible el limite secreto")
     parser.add_argument("--db", type=str, default=None, help="ruta de la base de datos")
-    parser.add_argument("--demo", action="store_true", help="usa una base aparte con 2 semanas de datos inventados (para ver cómo se ve)")
+    parser.add_argument("--demo", action="store_true", help="usa una base aparte con un mes de datos inventados (para ver cómo se ve)")
     args = parser.parse_args()
 
     reglas = cargar("reglas")
@@ -132,12 +132,17 @@ def main() -> None:
         else RUTA_POR_DEFECTO.with_name("enfocate_simulado.db") if args.simulado
         else RUTA_POR_DEFECTO
     )
+    if args.demo and not args.db:
+        # La demo se rehace cada vez: borra solo la base de demo y la vuelve a llenar
+        # con fechas al día de hoy. La base real (enfocate.db) no se toca.
+        for extra in ("", "-wal", "-shm"):
+            Path(str(ruta_db) + extra).unlink(missing_ok=True)
     db = BaseDatos(ruta_db)
     if args.demo:
         from enfocate.demo import sembrar
 
         if sembrar(db):
-            print("Modo demo: llené una base aparte con 2 semanas de datos inventados.")
+            print("Modo demo: llené una base aparte con un mes de datos inventados.")
     abandonadas = db.marcar_abandonadas(datetime.now())
     if abandonadas:
         print(f"Aviso: {abandonadas} sesion(es) quedaron abiertas la ultima vez y se perdieron sus monedas.")
