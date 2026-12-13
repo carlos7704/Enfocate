@@ -85,7 +85,8 @@ CREATE TABLE IF NOT EXISTS recompensas (
     limite INTEGER,                        -- cuántas veces por periodo (NULL = sin límite)
     periodo TEXT,                          -- dia | semana | mes
     creada TEXT NOT NULL,
-    borrada INTEGER NOT NULL DEFAULT 0
+    borrada INTEGER NOT NULL DEFAULT 0,
+    precio_cambiado TEXT                   -- última vez que se hizo más fácil (bajar precio o aflojar límite)
 );
 CREATE TABLE IF NOT EXISTS congelados (
     fecha TEXT PRIMARY KEY        -- días salvados con un congelador de racha
@@ -103,6 +104,10 @@ class BaseDatos:
         self._lock = threading.Lock()
         with self._lock:
             self._con.executescript(ESQUEMA)
+            # Bases creadas antes de que existiera el candado de precio.
+            columnas = {f["name"] for f in self._con.execute("PRAGMA table_info(recompensas)")}
+            if "precio_cambiado" not in columnas:
+                self._con.execute("ALTER TABLE recompensas ADD COLUMN precio_cambiado TEXT")
             self._con.commit()
 
     def _ejecutar(self, sql: str, parametros: tuple = ()) -> sqlite3.Cursor:
@@ -318,7 +323,7 @@ class BaseDatos:
 
     # --- Tienda personalizada ---------------------------------------------------
 
-    CAMPOS_RECOMPENSA = ("nombre", "descripcion", "icono", "imagen", "precio", "limite", "periodo")
+    CAMPOS_RECOMPENSA = ("nombre", "descripcion", "icono", "imagen", "precio", "limite", "periodo", "precio_cambiado")
 
     def recompensas(self) -> list[dict]:
         return [dict(f) for f in self._consultar("SELECT * FROM recompensas WHERE borrada = 0 ORDER BY id")]

@@ -921,22 +921,77 @@ class Controlador:
         with self._lock:
             abierta = bool(self.db.articulos("tienda_personalizada"))
             saldo = self.db.saldo()
-            return {"abierta": abierta, "recompensas": [self._con_estado(r, saldo) for r in self.db.recompensas()] if abierta else []}
+            return {
+                "abierta": abierta,
+                "reglas": self._reglas_tienda(),
+                "recompensas": [self._con_estado(r, saldo) for r in self.db.recompensas()] if abierta else [],
+            }
+
+    def _reglas_tienda(self) -> dict:
+        return {"precio_minimo": 30, "costo_crear": 20, "dias_candado": 7, "costo_cambio_limite": 20, **self.economia.get("tienda_propia", {})}
+
+    @staticmethod
+    def _por_semana(limite, periodo) -> float:
+        """Cuántas veces por semana se puede canjear (para saber si un cambio la hace más fácil)."""
+        if not limite:
+            return float("inf")
+        return limite * {"dia": 7, "semana": 1, "mes": 7 / 30}[periodo]
+
+    def costo_cambio(self, recompensa_id: int, datos: dict) -> dict:
+        """Lo que cuesta un cambio. Subir el precio o endurecer el límite es gratis;
+        hacerla más fácil (bajar precio o aflojar límite) cuesta monedas y solo se
+        puede una vez cada N días: así no tiene chiste ponerla gratis."""
+        r = self.db.recompensa(recompensa_id)
+        if not r:
+            raise ErrorJuego("Esa recompensa no existe.")
+        reglas = self._reglas_tienda()
+        nuevo = {**r, **self._limpiar_recompensa(datos, nueva=False)}
+        costo = 0
+        if nuevo["precio"] < r["precio"]:
+            costo += r["precio"] - nuevo["precio"]
+        if self._por_semana(nuevo["limite"], nuevo["periodo"]) > self._por_semana(r["limite"], r["periodo"]):
+            costo += reglas["costo_cambio_limite"]
+        espera = None
+        if costo and r.get("precio_cambiado"):
+            libre = datetime.fromisoformat(r["precio_cambiado"]) + timedelta(days=reglas["dias_candado"])
+            if libre > self._ahora_dt():
+                espera = libre
+        return {"costo": costo, "facilita": costo > 0, "libre_desde": espera.isoformat(timespec="minutes") if espera else None}
 
     def crear_recompensa(self, datos: dict) -> dict:
         with self._lock:
             self._requiere_tienda_propia()
             if len(self.db.recompensas()) >= 60:
                 raise ErrorJuego("Ya tienes 60 recompensas: borra alguna primero.")
-            self.db.crear_recompensa(self._limpiar_recompensa(datos, nueva=True), self._ahora_dt())
+            reglas = self._reglas_tienda()
+            limpio = self._limpiar_recompensa(datos, nueva=True)
+            if limpio["precio"] < reglas["precio_minimo"]:
+                raise ErrorJuego(f"El precio mínimo es {reglas['precio_minimo']} monedas.")
+            if self.db.saldo() < reglas["costo_crear"]:
+                raise ErrorJuego(f"Crear una recompensa cuesta {reglas['costo_crear']} monedas.")
+            ahora = self._ahora_dt()
+            rid = self.db.crear_recompensa(limpio, ahora)
+            self.db.agregar_movimiento(ahora, -reglas["costo_crear"], 0, f"crear_recompensa:{rid}")
         return self.recompensas()
 
     def editar_recompensa(self, recompensa_id: int, datos: dict) -> dict:
         with self._lock:
             self._requiere_tienda_propia()
-            if not self.db.recompensa(recompensa_id):
-                raise ErrorJuego("Esa recompensa no existe.")
-            self.db.editar_recompensa(recompensa_id, self._limpiar_recompensa(datos, nueva=False))
+            reglas = self._reglas_tienda()
+            cambio = self.costo_cambio(recompensa_id, datos)
+            limpio = self._limpiar_recompensa(datos, nueva=False)
+            if "precio" in limpio and limpio["precio"] < reglas["precio_minimo"]:
+                raise ErrorJuego(f"El precio mínimo es {reglas['precio_minimo']} monedas.")
+            if cambio["facilita"]:
+                if cambio["libre_desde"]:
+                    fecha = datetime.fromisoformat(cambio["libre_desde"])
+                    raise ErrorJuego(f"🔒 Candado: podrás hacerla más fácil otra vez el {fecha.day}/{fecha.month} a las {fecha:%H:%M}.")
+                if self.db.saldo() < cambio["costo"]:
+                    raise ErrorJuego(f"Este cambio cuesta {cambio['costo']} monedas y no te alcanzan.")
+                ahora = self._ahora_dt()
+                self.db.agregar_movimiento(ahora, -cambio["costo"], 0, f"abaratar_recompensa:{recompensa_id}")
+                limpio["precio_cambiado"] = ahora.isoformat(timespec="seconds")
+            self.db.editar_recompensa(recompensa_id, limpio)
         return self.recompensas()
 
     def borrar_recompensa(self, recompensa_id: int) -> dict:

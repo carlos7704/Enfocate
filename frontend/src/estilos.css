@@ -651,7 +651,7 @@ body.sin-crt .crt { display: none; }
 @keyframes aparece-pop { from { transform: scale(0); } }
 @keyframes entra-panel { from { opacity: 0; transform: scale(.92); } }
 @keyframes entra-aviso { from { opacity: 0; transform: translateY(30px) scale(.9); } }
-@keyframes entra-vista { from { opacity: 0; transform: translateY(12px); } }
+@keyframes entra-vista { from { transform: translateY(12px); } }
 @keyframes entra-premio { from { opacity: 0; transform: translateY(16px) scale(.9); } }
 @keyframes cae { to { transform: translate(var(--x), 110vh) rotate(var(--giro)); } }
 @keyframes llama { 50% { transform: scale(1.1) rotate(-4deg); } }
@@ -784,7 +784,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .carta.inclinada::after { opacity: 1; }
 .indicador.carta { animation: none; }
 .indicador.carta.sube { animation: rebote .5s var(--rebote); }
-.medalla.carta:hover, .articulo.carta:hover { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.medalla.carta:hover, .articulo.carta:hover, .cupon.carta:hover { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
 
 /* Repartir: las cartas llegan desde abajo, giradas, una tras otra (el "momento" de la pantalla). */
 .repartida { animation: reparte .55s var(--m-entra) backwards, mece 6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 55ms), calc(var(--i, 0) * -0.9s); }
@@ -854,32 +854,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .mascota-globo::after { background: var(--texto); border-color: var(--contorno); }
 
 /* Entrada de cada pantalla (una vez): el título sube desde abajo y lo demás aparece 12px más abajo, uno tras otro. */
-.vista-animada { animation: none; }
-.vista-animada h1:not(.titulo-juego) { animation: sube-titulo .7s var(--m-entra) backwards; }
-.vista-animada > :not(.menu-principal, .sesion, .resumen, .cierre) > * { animation: entra-sube .52s var(--m-entra) backwards; }
+.vista-animada { animation: vista-desliza .38s var(--m-entra); }
+.vista-animada > :not(.menu-principal, .sesion, .resumen, .cierre) > * { animation: entra-sube .45s var(--m-entra) backwards; }
 .vista-animada > * > :nth-child(2) { animation-delay: 60ms; }
 .vista-animada > * > :nth-child(3) { animation-delay: 120ms; }
 .vista-animada > * > :nth-child(4) { animation-delay: 180ms; }
 .vista-animada > * > :nth-child(n+5) { animation-delay: 240ms; }
 
 /* Cambio de pantalla con fundido (View Transitions): sale rápido, entra suave. */
-/* Solo el contenido central se funde. El fondo, el encabezado y la barra lateral NO
-   (antes se fundía toda la pantalla y se veía un "bajón" oscuro, como parpadeo). */
-.vista-animada { view-transition-name: vista; }
-::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-::view-transition-group(vista) { animation-duration: 0s; }
-/* Cada foto conserva su tamaño real (si no, se estira y parece zoom). */
-::view-transition-old(vista), ::view-transition-new(vista) { width: auto; height: auto; overflow: clip; }
-/* Primero se va la pantalla vieja y luego entra la nueva: nunca se enciman los
-   textos de las dos (eso se veía como parpadeo). Entre ambas solo se ve el fondo. */
-::view-transition-old(vista) { animation: vt-sale 110ms ease-in both; }
-::view-transition-new(vista) { animation: vt-entra 240ms 100ms cubic-bezier(.16, 1, .3, 1) both; }
-/* El oscurecido de los avisos se desvanece aparte (antes desaparecía de golpe). */
-.modal-fondo { view-transition-name: aviso; }
-::view-transition-old(aviso) { animation: vt-sale 220ms ease-out both; }
-::view-transition-new(aviso) { animation: vt-entra 180ms ease-out both; }
-@keyframes vt-sale { to { opacity: 0; } }
-@keyframes vt-entra { from { opacity: 0; transform: translateY(6px); } }
+/* Cambio de pantalla SIN fundidos: la pantalla nueva aparece de inmediato (nunca hay
+   un cuadro vacío ni dos pantallas encimadas) y solo se desliza un poco. Nada empieza
+   invisible, así que no hay nada que pueda parpadear. */
 
 /* CRT suave (se puede apagar en Ajustes). */
 .crt-lineas { background: repeating-linear-gradient(to bottom, transparent 0 2px, #00000038 2px 3px); mix-blend-mode: normal; opacity: .35; }
@@ -887,12 +872,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .crt-marco { border-radius: 22px / 28px; box-shadow: 0 0 0 60px #000, inset 0 0 120px 20px #00000090; }
 
 @keyframes mece { 0%, 100% { rotate: -.6deg; } 50% { rotate: .6deg; } }
-@keyframes reparte { from { opacity: 0; transform: translateY(80px) rotate(-10deg) scale(.85); } }
+@keyframes reparte { from { transform: translateY(26px) rotate(-3deg) scale(.96); } }
 @keyframes ola { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-5%) rotate(-2deg); } 75% { transform: translateY(5%) rotate(2deg); } }
 @keyframes golpe { 0% { transform: scale(1); } 30% { transform: scale(1.5) rotate(-6deg); color: #fff; } 60% { transform: scale(.92) rotate(3deg); } 100% { transform: scale(1) rotate(0); } }
 @keyframes explota { 0% { opacity: 0; transform: scale(.2) rotate(-20deg); } 45% { opacity: 1; transform: scale(1.35) rotate(6deg); } 65% { transform: scale(.95) rotate(-3deg); } 80% { transform: scale(1.05) rotate(1deg); } 100% { transform: scale(1); } }
 @keyframes sube-titulo { from { opacity: 0; transform: translateY(40%); clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -20% 0); } }
-@keyframes entra-sube { from { opacity: 0; transform: translateY(12px); } }
+@keyframes entra-sube { from { transform: translateY(10px); } }
+@keyframes vista-desliza { from { transform: translateY(8px); } }
 
 /* ---------- Tamaños de pantalla ---------- */
 @media (min-width: 1280px) {
@@ -1042,3 +1028,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .modal.editor-recompensa { width: min(800px, 95vw); max-width: none; }
 .interruptor.pestañas-iconos { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; }
 .interruptor.pestañas-iconos button { flex: 0 0 auto; width: auto; }
+
+.candado-aviso { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 2px solid var(--contorno); color: var(--suave); font-weight: 700; font-size: .88rem; }
+.candado-aviso b { color: var(--oro); }
+.candado-aviso.caro { border-color: var(--oro); color: var(--texto); }
+.candado-aviso.malo { border-color: var(--rojo); color: var(--texto); }
+.candado-mini { font-size: .8rem; opacity: .7; }
+.cupon.carta.inclinada { box-shadow: 0 0 0 3px var(--contorno), 0 14px 0 3px #0007; }

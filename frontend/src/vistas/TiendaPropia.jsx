@@ -44,11 +44,29 @@ function leerImagen(archivo) {
   })
 }
 
-function Editor({ inicial, guardar, borrar, cerrar, avisar }) {
-  const [d, setD] = useState({ nombre: '', descripcion: '', icono: '🎁', imagen: null, precio: 100, limite: 1, periodo: '', ...inicial })
+function Editor({ inicial, guardar, borrar, cerrar, avisar, reglas }) {
+  const [d, setD] = useState({ nombre: '', descripcion: '', icono: '🎁', imagen: null, precio: 100, limite: 1, periodo: '', ...inicial, periodo: inicial?.periodo || '', limite: inicial?.limite || 1 })
   const [categoria, setCategoria] = useState('Comida')
   const archivo = useRef(null)
   const poner = (campo) => (v) => setD((x) => ({ ...x, [campo]: v }))
+  const nueva = !inicial?.id
+  const cuerpo = { ...d, periodo: d.periodo || null, limite: d.periodo ? Number(d.limite) : null, precio: Number(d.precio) }
+  const bajoMinimo = Number(d.precio) < (reglas?.precio_minimo || 1)
+
+  // Al editar: pregunta al servidor cuánto cuesta el cambio (bajar precio o aflojar límite).
+  const [cambio, setCambio] = useState(null)
+  const claveCambio = `${cuerpo.precio}|${cuerpo.limite}|${cuerpo.periodo}`
+  useEffect(() => {
+    if (nueva || bajoMinimo || !cuerpo.precio) return setCambio(null)
+    const t = setTimeout(() => {
+      enviar(`/api/recompensas/${inicial.id}/costo`, { precio: cuerpo.precio, limite: cuerpo.limite, periodo: cuerpo.periodo })
+        .then(setCambio)
+        .catch(() => setCambio(null))
+    }, 250)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveCambio])
+  const bloqueado = Boolean(cambio?.libre_desde)
 
   async function elegirImagen(e) {
     const f = e.target.files?.[0]
@@ -69,7 +87,7 @@ function Editor({ inicial, guardar, borrar, cerrar, avisar }) {
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault()
-          guardar({ ...d, periodo: d.periodo || null, limite: d.periodo ? Number(d.limite) : null, precio: Number(d.precio) })
+          guardar(cuerpo)
         }}
       >
         <h2>{inicial?.id ? 'Editar recompensa' : 'Nueva recompensa'}</h2>
@@ -138,6 +156,19 @@ function Editor({ inicial, guardar, borrar, cerrar, avisar }) {
             </div>
           </div>
         </div>
+        <div className={`candado-aviso ${bloqueado ? 'malo' : cambio?.facilita ? 'caro' : ''}`}>
+          {nueva ? (
+            <>🔒 Crear cuesta <b>{reglas?.costo_crear} monedas</b>. Precio mínimo: {reglas?.precio_minimo}. Después, el precio queda sellado: subirlo es gratis, pero bajarlo cuesta la diferencia.</>
+          ) : bajoMinimo ? (
+            <>El precio mínimo es {reglas?.precio_minimo} monedas.</>
+          ) : bloqueado ? (
+            <>🔒 Candado activo: ya la hiciste más fácil hace poco. Podrás volver a hacerlo el {new Date(cambio.libre_desde).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</>
+          ) : cambio?.facilita ? (
+            <>🔒 Hacerla más fácil cuesta <b>{cambio.costo} monedas</b> y activa un candado de {reglas?.dias_candado} días.</>
+          ) : (
+            <>🔒 Precio sellado. Cambiar nombre, icono, imagen o hacerla más cara es gratis.</>
+          )}
+        </div>
         <div className="acciones">
           {inicial?.id && (
             <button type="button" className="peligro" onClick={borrar}>
@@ -147,8 +178,8 @@ function Editor({ inicial, guardar, borrar, cerrar, avisar }) {
           <button type="button" onClick={cerrar}>
             Cancelar
           </button>
-          <button type="submit" className="primario" disabled={!d.nombre.trim()}>
-            Guardar
+          <button type="submit" className="primario" disabled={!d.nombre.trim() || bajoMinimo || bloqueado}>
+            {nueva ? `Crear (−${reglas?.costo_crear ?? 0})` : cambio?.facilita ? `Pagar ${cambio.costo} y guardar` : 'Guardar'}
           </button>
         </div>
       </form>
@@ -186,8 +217,8 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
         <p className="nota">Premios reales que tú eliges. Canjéalos con tus monedas cuando no estés en sesión.</p>
       </div>
       <div className="rejilla cupones">
-        {datos.recompensas.map((r) => (
-          <div key={r.id} className="cupon">
+        {datos.recompensas.map((r, i) => (
+          <div key={r.id} className="cupon carta repartida" style={{ '--i': i }}>
             <button className="cupon-editar chico icono" data-sfx="tab" title="Editar" onClick={() => setEditando(r)}>
               ✏️
             </button>
@@ -214,12 +245,13 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
                 }
               }}
             >
+              <span className="candado-mini" title="Precio sellado">🔒</span>
               {r.precio} <Icono nombre="moneda" tamano={18} />
             </button>
             {r.motivo && <small className="motivo">{r.motivo}</small>}
           </div>
         ))}
-        <button className="cupon cupon-nuevo" data-sfx="abrir" onClick={() => setEditando({})}>
+        <button className="cupon cupon-nuevo carta" data-sfx="abrir" onClick={() => setEditando({})}>
           <span className="cupon-mas">+</span>
           Crear recompensa
         </button>
@@ -228,12 +260,14 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
         <Editor
           inicial={editando}
           avisar={avisar}
+          reglas={datos.reglas}
           cerrar={() => setEditando(null)}
           guardar={async (d) => {
             const ruta = editando.id ? `/api/recompensas/${editando.id}` : '/api/recompensas'
             if (await llamar(ruta, d)) {
               sfx('ok')
               setEditando(null)
+              recargarPerfil()
             }
           }}
           borrar={async () => {

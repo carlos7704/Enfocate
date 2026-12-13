@@ -246,5 +246,11 @@
       "estadistica": "nivel",
       "meta": 5
     }
-  ]
+  ],
+  "tienda_propia": {
+    "precio_minimo": 30,
+    "costo_crear": 20,
+    "dias_candado": 7,
+    "costo_cambio_limite": 20
+  }
 }

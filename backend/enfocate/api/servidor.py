@@ -198,6 +198,10 @@ def crear_app(
     def editar_recompensa(recompensa_id: int, datos: dict):
         return accion(c.editar_recompensa, recompensa_id, datos)
 
+    @app.post("/api/recompensas/{recompensa_id}/costo")
+    def costo_recompensa(recompensa_id: int, datos: dict):
+        return accion(c.costo_cambio, recompensa_id, datos)
+
     @app.post("/api/recompensas/{recompensa_id}/borrar")
     def borrar_recompensa(recompensa_id: int):
         return accion(c.borrar_recompensa, recompensa_id)

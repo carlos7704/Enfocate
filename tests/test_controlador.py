@@ -290,7 +290,7 @@ def test_tienda_personalizada():
     dar_monedas(c, 1000)
     with pytest.raises(ErrorJuego, match="Tienda personalizada"):
         c.crear_recompensa({"nombre": "Pizza", "precio": 50})
-    assert c.recompensas() == {"abierta": False, "recompensas": []}
+    assert c.recompensas()["abierta"] is False
     c.comprar("tienda_personalizada")
     assert c.perfil()["tienda_personalizada"] is True
     r = c.crear_recompensa({"nombre": "Pizza", "icono": "🍕", "precio": 200, "limite": 1, "periodo": "semana"})
@@ -300,15 +300,26 @@ def test_tienda_personalizada():
         c.crear_recompensa({"nombre": "  ", "precio": 5})
     with pytest.raises(ErrorJuego, match="imagen"):
         c.crear_recompensa({"nombre": "x", "precio": 5, "imagen": "javascript:alert(1)"})
+    with pytest.raises(ErrorJuego, match="mínimo"):
+        c.crear_recompensa({"nombre": "Gratis", "precio": 1})
     saldo = c.db.saldo()
     c.canjear_recompensa(pizza["id"])
     assert c.db.saldo() == saldo - 200
     with pytest.raises(ErrorJuego, match="esta semana"):
         c.canjear_recompensa(pizza["id"])  # límite 1 por semana
-    c.editar_recompensa(pizza["id"], {"limite": None, "periodo": None})
-    c.canjear_recompensa(pizza["id"])  # ya sin límite
+    # Subir el precio es gratis; bajarlo cuesta la diferencia y pone candado.
+    saldo = c.db.saldo()
+    c.editar_recompensa(pizza["id"], {"precio": 250, "nombre": "Pizza grande"})
+    assert c.db.saldo() == saldo
+    assert c.costo_cambio(pizza["id"], {"precio": 150})["costo"] == 100
+    c.editar_recompensa(pizza["id"], {"precio": 150})
+    assert c.db.saldo() == saldo - 100
+    with pytest.raises(ErrorJuego, match="Candado"):
+        c.editar_recompensa(pizza["id"], {"limite": None, "periodo": None})
+    c.editar_recompensa(pizza["id"], {"precio": 160, "descripcion": "ok"})  # más caro: sí se puede
+    cafe = c.crear_recompensa({"nombre": "Café", "precio": 40})["recompensas"][-1]
     c.iniciar("x", 30)
     with pytest.raises(ErrorJuego, match="sesión"):
-        c.canjear_recompensa(pizza["id"])
+        c.canjear_recompensa(cafe["id"])
     c.borrar_recompensa(pizza["id"])
-    assert c.recompensas()["recompensas"] == []
+    assert [r["nombre"] for r in c.recompensas()["recompensas"]] == ["Café"]
