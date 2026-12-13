@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { desbloquearAudio } from '../sonido.js'
+import { minutosPreferidos, recordarArranque } from '../arranque.js'
 import Mascota from './Mascota.jsx'
 import Racha from './Racha.jsx'
 import Misiones from './Misiones.jsx'
@@ -8,12 +9,13 @@ import Icono from '../Icono.jsx'
 
 export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [mision, setMision] = useState('')
-  const [minutos, setMinutos] = useState(25)
+  const [minutos, setMinutos] = useState(minutosPreferidos)
   const [meta, setMeta] = useState('')
 
   function iniciar(e) {
     e.preventDefault()
     desbloquearAudio()
+    recordarArranque({ mision, minutos: Number(minutos) })
     accion('/api/sesion/iniciar', { mision, minutos: Number(minutos) })
   }
 
@@ -27,7 +29,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
           <Mascota animo="feliz" tamano={72} />
         </div>
         <label>
-          Misión (pequeña y concreta)
+          Misión (opcional: pequeña y concreta)
           <input
             value={mision}
             onChange={(e) => setMision(e.target.value)}

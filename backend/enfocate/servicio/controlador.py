@@ -835,7 +835,7 @@ class Controlador:
             elif articulo_id == "congelador_racha":
                 respuesta["mensaje"] = "Congelador guardado: salvará tu racha si fallas un día."
             elif articulo_id == "skin":
-                respuesta["mensaje"] = "Skin desbloqueada."
+                respuesta["mensaje"] = "¡Colores desbloqueados! Personalízalos en Ajustes → Colores."
             else:
                 respuesta["mensaje"] = f"Canjeado: {articulo['efecto']}. Disfrútalo."
             return respuesta

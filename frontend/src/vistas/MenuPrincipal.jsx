@@ -5,7 +5,8 @@ import Mascota from './Mascota.jsx'
 import Icono from '../Icono.jsx'
 
 const OPCIONES = [
-  ['inicio', 'Iniciar'],
+  ['empezar', 'Empezar ya'],
+  ['inicio', 'Otra misión'],
   ['pendientes', 'Pendientes'],
   ['tienda', 'Tienda'],
   ['historial', 'Historial'],
@@ -16,10 +17,11 @@ const OPCIONES = [
   ['tutorial', '¿Cómo se juega?'],
   ['salir', 'Salir'],
 ]
+const CHICAS = ['tutorial', 'salir'] // van abajo, pequeñas
 
 // Pantalla de título, como la de un videojuego. Se maneja con el mouse o con
 // las flechas del teclado y Enter.
-export default function MenuPrincipal({ perfil, elegir }) {
+export default function MenuPrincipal({ perfil, elegir, propuesta }) {
   const [marcada, setMarcada] = useState(0)
   const marcadaRef = useRef(0)
   marcadaRef.current = marcada
@@ -53,14 +55,25 @@ export default function MenuPrincipal({ perfil, elegir }) {
         {OPCIONES.map(([id, nombre], i) => (
           <button
             key={id}
-            data-sfx={id === 'inicio' ? 'ninguno' : 'tab'}
-            className={`opcion-menu repartida ${i === 0 ? 'opcion-iniciar' : ''} ${id === 'salir' ? 'opcion-salir' : ''} ${marcada === i ? 'marcada' : ''}`}
+            data-sfx={id === 'empezar' ? 'ninguno' : 'tab'}
+            className={`opcion-menu repartida ${i === 0 ? 'opcion-iniciar' : ''} ${CHICAS.includes(id) ? 'opcion-chica' : ''} ${marcada === i ? 'marcada' : ''}`}
             style={{ '--i': i }}
             onMouseEnter={() => setMarcada(i)}
             onClick={() => elegir(id)}
           >
             <span className="flecha">{marcada === i ? '▶' : ''}</span>
-            {nombre}
+            {id === 'empezar' ? (
+              <span className="empezar-ya">
+                <span>{nombre}</span>
+                <small>
+                  {propuesta
+                    ? `${propuesta.mision || 'Sesión libre'} · ${Math.round(propuesta.minutos)} min`
+                    : 'Preparando tu siguiente misión…'}
+                </small>
+              </span>
+            ) : (
+              nombre
+            )}
           </button>
         ))}
       </nav>
@@ -80,7 +93,7 @@ export default function MenuPrincipal({ perfil, elegir }) {
           </span>
         </p>
       )}
-      <p className="menu-ayuda">↑ ↓ para moverte · Enter para elegir</p>
+      <p className="menu-ayuda">Enter empieza al instante · ↑ ↓ para moverte</p>
     </div>
   )
 }

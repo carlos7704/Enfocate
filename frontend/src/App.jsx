@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
-import { sfx } from './sonido.js'
+import { desbloquearAudio, sfx } from './sonido.js'
 import { musicaEscena } from './musica.js'
 import { destello, letrero, sacudir } from './efectos.js'
 import { conTransicion } from './transiciones.js'
+import { aplicarPaleta, CLASICO, leerPaleta } from './temas.js'
+import { empezar, propuestaRapida, ultimoArranque } from './arranque.js'
 import Inicio from './vistas/Inicio.jsx'
 import Sesion from './vistas/Sesion.jsx'
 import Cierre from './vistas/Cierre.jsx'
@@ -38,7 +40,6 @@ export default function App() {
   const [preguntarSalir, setPreguntarSalir] = useState(false)
   const [cerrada, setCerrada] = useState(false)
   const [verTutorial, setVerTutorial] = useState(() => !localStorage.getItem(CLAVE_TUTORIAL))
-  const [tema, setTema] = useState(() => localStorage.getItem('tema') || 'normal')
 
   const recargarPerfil = useCallback(() => {
     obtener('/api/perfil').then(setPerfil).catch(() => {})
@@ -65,6 +66,14 @@ export default function App() {
       if (id === 'tutorial') {
         sfx('pagina')
         setVerTutorial(true)
+        return
+      }
+      if (id === 'empezar') {
+        // Un clic y a estudiar: siguiente pendiente o tu última misión.
+        sfx('inicio')
+        hacerWarp()
+        desbloquearAudio()
+        propuestaRapida().then((p) => empezar(accionRef.current, p))
         return
       }
       if (id === 'inicio') {
@@ -120,13 +129,20 @@ export default function App() {
 
   const { estado, conectado } = useServidor(alEvento)
 
+  // Qué empezaría "Empezar ya" (se recalcula cada vez que vuelves al menú).
+  const [propuesta, setPropuesta] = useState(null)
+  const enMenu = vista === 'menu' && !resumen && estado?.fase === 'inicio'
+  useEffect(() => {
+    if (enMenu) propuestaRapida().then(setPropuesta)
+  }, [enMenu])
+
   useEffect(recargarPerfil, [recargarPerfil])
 
   useEffect(() => {
-    document.body.className = tema === 'neon' && perfil?.skin ? 'tema-neon' : ''
+    // La paleta personalizada solo se usa si compraste "Paleta de colores" en la tienda.
+    aplicarPaleta(perfil?.skin ? leerPaleta() : CLASICO)
     if (localStorage.getItem('crt') === '0') document.body.classList.add('sin-crt')
-    localStorage.setItem('tema', tema)
-  }, [tema, perfil])
+  }, [perfil?.skin])
 
   // Acción genérica: llama al servidor y muestra el error de las reglas si lo hay.
   const accion = useCallback(
@@ -144,6 +160,8 @@ export default function App() {
     },
     [avisar, recargarPerfil],
   )
+  const accionRef = useRef(accion)
+  accionRef.current = accion
 
   const fase = estado?.fase
   const enSesion = fase === 'activa' || fase === 'pausada'
@@ -180,9 +198,22 @@ export default function App() {
   } else if (enCierre) {
     contenido = <Cierre estado={fase === 'por_cerrar' ? estado : ultimoCierre.current} accion={accion} enviando={fase !== 'por_cerrar'} />
   } else if (resumen) {
-    contenido = <Resumen resumen={resumen} alCerrar={() => conTransicion(() => setResumen(null))} />
+    contenido = (
+      <Resumen
+        resumen={resumen}
+        alCerrar={() => conTransicion(() => setResumen(null))}
+        otraRonda={() => {
+          const u = ultimoArranque() || {}
+          const p = { mision: resumen.mision === '(sin misión)' ? '' : resumen.mision, minutos: u.minutos || 25 }
+          if (u.tarea_id && !resumen.tarea_completada) p.tarea_id = u.tarea_id
+          sfx('inicio')
+          desbloquearAudio()
+          empezar(accion, p).then((r) => r && setResumen(null))
+        }}
+      />
+    )
   } else if (vista === 'menu') {
-    contenido = <MenuPrincipal perfil={perfil} elegir={elegirDelMenu} />
+    contenido = <MenuPrincipal perfil={perfil} elegir={elegirDelMenu} propuesta={propuesta} />
   } else if (vista === 'tienda') {
     contenido = <Tienda perfil={perfil} accion={accion} avisar={avisar} />
   } else if (vista === 'historial') {
@@ -194,7 +225,7 @@ export default function App() {
   } else if (vista === 'pendientes') {
     contenido = <Pendientes avisar={avisar} accion={accion} />
   } else if (vista === 'ajustes') {
-    contenido = <Ajustes avisar={avisar} accion={accion} />
+    contenido = <Ajustes avisar={avisar} accion={accion} perfil={perfil} irATienda={() => setVista('tienda')} />
   } else if (vista === 'bloqueos') {
     contenido = <Bloqueos avisar={avisar} />
   } else {
@@ -253,8 +284,6 @@ export default function App() {
         setVista={setVista}
         enSesion={enSesion || Boolean(enCierre) || Boolean(resumen)}
         conectado={conectado}
-        tema={tema}
-        setTema={setTema}
         pedirSalir={() => setPreguntarSalir(true)}
       />
       {estado?.modo === 'linea_base' && (

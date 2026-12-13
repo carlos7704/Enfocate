@@ -62,3 +62,4 @@ cd backend; python -m enfocate.app --simulado
 ```
 
 En macOS o Linux: `source .venv/bin/activate`.
+- Arranque con poca fricción (`frontend/src/arranque.js`): "Empezar ya" del menú inicia al instante con el primer pendiente o la última misión (Enter en el menú); el resumen tiene "Otra ronda"; Inicio recuerda los minutos. Paletas de colores en `frontend/src/temas.js` (artículo `skin` = "Paleta de colores", sección Colores en Ajustes; se guarda en localStorage).

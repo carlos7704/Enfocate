@@ -34,7 +34,7 @@ export const ARTICULOS = {
   escudo: { nombre: 'Escudo', icono: '🛡️' },
   episodio_serie: { nombre: 'Episodio de serie', icono: '📺' },
   videojuegos_30min: { nombre: '30 min de videojuegos', icono: '🎮' },
-  skin: { nombre: 'Skin de la interfaz', icono: '🎨' },
+  skin: { nombre: 'Paleta de colores', icono: '🎨' },
 }
 
 export const DESGLOSE = {

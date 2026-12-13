@@ -1,3 +1,4 @@
+import { colorGL } from '../temas.js'
 import { useEffect, useRef } from 'react'
 
 // Fondo animado: corrientes de pintura líquida dibujadas con WebGL a baja
@@ -5,13 +6,18 @@ import { useEffect, useRef } from 'react'
 // de colores y el cambio entre escenas se mezcla poco a poco.
 // Si la computadora no tiene WebGL, queda un degradado fijo con los mismos colores.
 
-const ESCENAS = {
-  menu: { a: [0.86, 0.27, 0.24], b: [0.12, 0.42, 0.72], fondo: [0.07, 0.1, 0.13], giro: 1 },
-  juego: { a: [0.13, 0.45, 0.38], b: [0.2, 0.32, 0.6], fondo: [0.05, 0.11, 0.12], giro: 0.6 },
-  sesion: { a: [0.11, 0.33, 0.55], b: [0.13, 0.42, 0.36], fondo: [0.04, 0.08, 0.12], giro: 0.45 },
-  distraido: { a: [0.85, 0.18, 0.16], b: [0.45, 0.06, 0.1], fondo: [0.1, 0.03, 0.04], giro: 1.8 },
-  pausa: { a: [0.86, 0.55, 0.12], b: [0.45, 0.25, 0.08], fondo: [0.09, 0.07, 0.04], giro: 0.15 },
+// Las escenas normales toman sus colores de la paleta elegida (temas.js).
+let ESCENAS = {}
+function calcularEscenas() {
+  ESCENAS = {
+    menu: { a: colorGL('rojo', 0.92), b: colorGL('azul', 0.7), fondo: colorGL('fondo', 1.1), giro: 1 },
+    juego: { a: colorGL('verde', 0.6), b: colorGL('azul', 0.55), fondo: colorGL('fondo', 1.1), giro: 0.6 },
+    sesion: { a: colorGL('azul', 0.5), b: colorGL('verde', 0.5), fondo: colorGL('fondo', 0.9), giro: 0.45 },
+    distraido: { a: [0.85, 0.18, 0.16], b: [0.45, 0.06, 0.1], fondo: [0.1, 0.03, 0.04], giro: 1.8 },
+    pausa: { a: [0.86, 0.55, 0.12], b: [0.45, 0.25, 0.08], fondo: [0.09, 0.07, 0.04], giro: 0.15 },
+  }
 }
+calcularEscenas()
 
 const VERTICES = `
 attribute vec2 p;
@@ -69,6 +75,12 @@ export default function Fondo({ escena, warp }) {
 
   useEffect(() => {
     destino.current = ESCENAS[escena] || ESCENAS.juego
+    function cambioPaleta() {
+      calcularEscenas()
+      destino.current = ESCENAS[escena] || ESCENAS.juego
+    }
+    window.addEventListener('paleta', cambioPaleta)
+    return () => window.removeEventListener('paleta', cambioPaleta)
   }, [escena])
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { fijarVolumenEfectos, sfx, volumenEfectos } from '../sonido.js'
+import { aplicarPaleta, CAMPOS, guardarPaleta, leerPaleta, PALETAS } from '../temas.js'
 import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
 
 // Cuánto tiempo seguido tiene que durar cada distracción para dar un strike.
@@ -140,7 +141,72 @@ function PruebaCamara() {
   )
 }
 
-export default function Ajustes({ avisar }) {
+// Categoría "Colores": se desbloquea comprando "Paleta de colores" en la tienda.
+function Colores({ perfil, irATienda }) {
+  const [paleta, setPaleta] = useState(leerPaleta)
+  const tiene = perfil?.skin
+  function cambiar(nueva) {
+    setPaleta(nueva)
+    guardarPaleta(nueva)
+    aplicarPaleta(nueva)
+  }
+  const elegida = Object.entries(PALETAS).find(([, p]) => CAMPOS.every(([c]) => p[c].toLowerCase() === paleta[c].toLowerCase()))?.[0]
+  if (!tiene) {
+    return (
+      <div className="tarjeta colores bloqueado">
+        <h2>🎨 Colores</h2>
+        <div className="colores-candado">
+          <div className="muestras-mini">
+            {Object.values(PALETAS).slice(0, 5).map((p) => (
+              <span key={p.nombre} style={{ background: `linear-gradient(135deg, ${p.azul} 0 50%, ${p.rojo} 50%)` }} />
+            ))}
+          </div>
+          <p>
+            Elige entre {Object.keys(PALETAS).length} paletas o crea la tuya color por color. Se desbloquea con{' '}
+            <b>Paleta de colores</b> en la tienda (nivel 4).
+          </p>
+          <button className="azul" onClick={irATienda}>
+            Ir a la tienda
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="tarjeta colores">
+      <h2>🎨 Colores</h2>
+      <div className="paletas">
+        {Object.entries(PALETAS).map(([id, p]) => (
+          <button
+            key={id}
+            data-sfx="tab"
+            className={`paleta ${elegida === id ? 'activo' : ''}`}
+            onClick={() => cambiar({ ...CAMPOS.reduce((o, [c]) => ({ ...o, [c]: p[c] }), {}) })}
+          >
+            <span className="paleta-muestras" style={{ background: p.fondo }}>
+              {['azul', 'verde', 'oro', 'rojo', 'morado'].map((c) => (
+                <i key={c} style={{ background: p[c] }} />
+              ))}
+            </span>
+            {p.nombre}
+          </button>
+        ))}
+      </div>
+      <span className="campo-titulo">Tu paleta {elegida ? '' : '(personalizada)'}</span>
+      <div className="selectores-color">
+        {CAMPOS.map(([c, nombre]) => (
+          <label key={c} className="selector-color">
+            <input type="color" value={paleta[c]} onChange={(e) => cambiar({ ...paleta, [c]: e.target.value })} />
+            <span>{nombre}</span>
+          </label>
+        ))}
+      </div>
+      <small className="nota">Los cambios se ven al instante. El fondo animado también toma tus colores.</small>
+    </div>
+  )
+}
+
+export default function Ajustes({ avisar, perfil, irATienda }) {
   const [datos, setDatos] = useState(null)
   const [valores, setValores] = useState(null)
   const [efectos, setEfectos] = useState(volumenEfectos())
@@ -179,6 +245,7 @@ export default function Ajustes({ avisar }) {
       <h1>Ajustes</h1>
 
       <div className="rejilla-ajustes">
+        <Colores perfil={perfil} irATienda={irATienda} />
         <div className="tarjeta">
           <h2>🔊 Sonido y apariencia</h2>
           <Deslizador

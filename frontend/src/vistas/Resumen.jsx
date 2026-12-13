@@ -18,7 +18,7 @@ function progresoNivel(xp) {
   return { nivel: n, porcentaje: (100 * (xp - base)) / (xpParaNivel(n + 1) - base) }
 }
 
-export default function Resumen({ resumen, alCerrar }) {
+export default function Resumen({ resumen, alCerrar, otraRonda }) {
   const lineaBase = resumen.modo === 'linea_base'
   const gano = resumen.monedas > 0
   const [etapa, setEtapa] = useState(0)
@@ -225,9 +225,16 @@ export default function Resumen({ resumen, alCerrar }) {
           {resumen.dias_congelados.length > 0 && (
             <p>🧊 Un congelador salvó tu racha ({resumen.dias_congelados.join(', ')}).</p>
           )}
-          <button className="primario grande" data-sfx="ok" onClick={alCerrar}>
-            Continuar
-          </button>
+          <div className="acciones-resumen">
+            {otraRonda && (
+              <button className="azul grande" data-sfx="ninguno" onClick={otraRonda} title="Empieza otra sesión con la misma misión">
+                Otra ronda
+              </button>
+            )}
+            <button className="primario grande" data-sfx="ok" onClick={alCerrar}>
+              Continuar
+            </button>
+          </div>
         </div>
       )}
       {etapa < ETAPAS.final && <p className="nota saltar">Toca para saltar la animación</p>}

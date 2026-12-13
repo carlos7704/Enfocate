@@ -16,7 +16,7 @@ const SECCIONES = [
   ['ajustes', 'Ajustes', 'engrane'],
 ]
 
-export default function Encabezado({ perfil, vista, setVista, enSesion, conectado, tema, setTema, pedirSalir }) {
+export default function Encabezado({ perfil, vista, setVista, enSesion, conectado, pedirSalir }) {
   const [silencio, setSilencio] = useState(estaSilenciado())
   const [sube, setSube] = useState(false)
   const monedasRef = useRef(null)
@@ -100,11 +100,6 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
                 <span style={{ width: `${progreso}%` }} />
               </span>
             </span>
-            {perfil.skin && (
-              <button className="chico" onClick={() => setTema(tema === 'neon' ? 'normal' : 'neon')}>
-                {tema === 'neon' ? 'Normal' : 'Neón'}
-              </button>
-            )}
             <button
               className="boton-icono"
               data-sfx="ninguno"

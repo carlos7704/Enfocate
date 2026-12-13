@@ -1,7 +1,7 @@
 /* Enfócate: estilo "retro moderno".
    - Estructura limpia y botones con profundidad, como las apps de juego modernas.
    - Toque retro solo en los números grandes y el logo (fuente pixelada) y en las chispas del fondo.
-   Los colores viven en variables: el skin neón solo cambia la paleta. */
+   Los colores viven en variables: la paleta personalizada (temas.js) las cambia. */
 
 /* Fuente pixelada para números grandes y el logo. */
 @font-face {
@@ -58,15 +58,6 @@
   color: var(--texto);
   background: var(--fondo);
   color-scheme: dark;
-}
-body.tema-neon {
-  --fondo: #170f26;
-  --panel: #1f1533;
-  --panel-2: #291c42;
-  --borde: #45336a;
-  --borde-2: #5b4689;
-  --azul: #ce82ff;
-  --azul-osc: #a560d4;
 }
 
 * { box-sizing: border-box; }
@@ -842,9 +833,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .escena-menu .encabezado .stat { display: none; }
 .menu-opciones { grid-template-columns: repeat(4, 1fr); width: min(900px, 92vw); gap: 14px; }
 @media (max-width: 760px) { .menu-opciones { grid-template-columns: 1fr 1fr; } }
-.opcion-menu.opcion-salir { grid-column: 2 / span 2; --b-fondo: transparent; --b-texto: var(--suave); box-shadow: none; border-color: transparent; padding: 6px; font-size: 1rem; }
-.opcion-menu.opcion-salir.marcada, .opcion-menu.opcion-salir:hover:not(:disabled) { --b-fondo: color-mix(in srgb, var(--rojo) 18%, transparent); --b-texto: var(--rojo); --b-sombra: transparent; box-shadow: none; }
-@media (max-width: 760px) { .opcion-menu.opcion-salir { grid-column: 1 / -1; } }
 .opcion-menu { padding: 12px 28px; font-size: 1.12rem; }
 .opcion-menu .flecha { left: 10px; width: 14px; }
 .opcion-menu.opcion-iniciar { padding: 14px; font-size: 1.8rem; }
@@ -958,3 +946,31 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .texto-flotante.exito { color: var(--verde); font-family: var(--pixel); font-weight: 400; font-size: 1.9rem; animation: texto-exito 1.2s cubic-bezier(.2, 1.4, .4, 1) forwards; }
 @keyframes texto-exito { 0% { transform: translate(-50%, -20%) scale(.3); opacity: 0; } 18% { transform: translate(-50%, -60%) scale(1.25); opacity: 1; } 35% { transform: translate(-50%, -70%) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -160%) scale(1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tarea.celebrando { animation: none; } }
+
+/* ---- Ajustes → Colores ---- */
+.colores { grid-column: 1 / -1; }
+.paletas { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.paleta { display: flex; flex-direction: column; gap: 8px; align-items: stretch; padding: 10px; text-transform: none; letter-spacing: 0; --b-fondo: var(--panel-2); }
+.paleta.activo { --b-borde: var(--azul); box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul) 45%, transparent), 0 4px 0 var(--contorno); }
+.paleta-muestras { display: flex; gap: 4px; padding: 8px; border-radius: 10px; border: 2px solid var(--contorno); }
+.paleta-muestras i { flex: 1; height: 22px; border-radius: 5px; box-shadow: inset 0 -3px 0 #0004; }
+.campo-titulo { display: block; font-weight: 900; margin: 4px 0 8px; }
+.selectores-color { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.selector-color { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; background: var(--panel-2); border: 2px solid var(--contorno); border-radius: 12px; font-weight: 800; cursor: pointer; }
+.selector-color input[type=color] { width: 34px; height: 34px; padding: 0; border: 2px solid var(--contorno); border-radius: 8px; background: none; cursor: pointer; box-shadow: none; }
+.selector-color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.selector-color input[type=color]::-webkit-color-swatch { border: none; border-radius: 6px; }
+.colores-candado { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.colores-candado p { flex: 1; min-width: 220px; margin: 0; color: var(--suave); }
+.muestras-mini { display: flex; gap: 6px; filter: grayscale(.5); }
+.muestras-mini span { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--contorno); }
+
+/* ---- Empezar ya (menú) y Otra ronda (resumen) ---- */
+.empezar-ya { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.05; min-width: 0; }
+.empezar-ya small { font-family: var(--ui); font-size: .78rem; font-weight: 800; letter-spacing: 0; text-transform: none; opacity: .9; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opcion-menu.opcion-chica { grid-column: span 2; --b-fondo: transparent; --b-texto: var(--suave); box-shadow: none; border-color: transparent; padding: 6px; font-size: 1rem; }
+.opcion-menu.opcion-chica.marcada, .opcion-menu.opcion-chica:hover:not(:disabled) { --b-fondo: color-mix(in srgb, var(--azul) 14%, transparent); --b-texto: var(--texto); --b-sombra: transparent; box-shadow: none; }
+@media (max-width: 760px) { .opcion-menu.opcion-chica { grid-column: span 1; } }
+.acciones-resumen { display: flex; gap: 10px; }
+.acciones-resumen button { flex: 1; }
+.menu-opciones .opcion-chica:last-child.marcada, .menu-opciones .opcion-chica:last-child:hover:not(:disabled) { --b-fondo: color-mix(in srgb, var(--rojo) 18%, transparent); --b-texto: var(--rojo); }
