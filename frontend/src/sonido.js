@@ -111,8 +111,8 @@ function soplo({ dur = 0.18, vol = 0.03, de = 600, a = 2400, retraso = 0 }) {
   fuente.stop(t + dur + 0.02)
 }
 
-function arpegio(frecuencias, { paso = 0.07, ...resto } = {}) {
-  frecuencias.forEach((f, i) => nota({ de: f, retraso: i * paso, ...resto }))
+function arpegio(frecuencias, { paso = 0.07, retraso = 0, ...resto } = {}) {
+  frecuencias.forEach((f, i) => nota({ de: f, retraso: retraso + i * paso, ...resto }))
 }
 
 // Catálogo de efectos: suaves y cortos (tonos de seno y triángulo, nada de
@@ -166,6 +166,18 @@ const EFECTOS = {
   pantalla: () => soplo({ dur: 0.2, vol: 0.014, de: 500, a: 1800 }),
   carta: () => nota({ tipo: 'triangle', de: 1250, a: 1500, dur: 0.05, vol: 0.01 }),
   marcar: () => arpegio([1047, 1568], { dur: 0.1, vol: 0.035, paso: 0.05, brillo: 0.3 }),
+  // Terminar un pendiente: "pop" grave + arpegio brillante que sube de tono con cada tarea seguida.
+  tarea: (combo = 1) => {
+    const sube = Math.pow(2, Math.min(combo - 1, 6) * 2 / 12) // +2 semitonos por tarea seguida
+    nota({ tipo: 'triangle', de: 220, a: 440, dur: 0.09, vol: 0.05 })
+    arpegio([523, 659, 784, 1047].map((f) => f * sube), { dur: 0.16, vol: 0.035, paso: 0.045, brillo: 0.3, retraso: 0.03 })
+    nota({ de: 2093 * sube, dur: 0.35, vol: 0.012, retraso: 0.2, brillo: 0.4 })
+    soplo({ dur: 0.22, vol: 0.012, de: 1500, a: 5000, retraso: 0.05 })
+  },
+  listaCompleta: () => {
+    arpegio([523, 659, 784, 1047, 1319, 1568, 2093], { dur: 0.22, vol: 0.035, paso: 0.06, brillo: 0.3 })
+    soplo({ dur: 0.5, vol: 0.016, de: 800, a: 4000, retraso: 0.1 })
+  },
   desmarcar: () => nota({ tipo: 'triangle', de: 700, a: 500, dur: 0.08, vol: 0.025 }),
   deslizar: (tono = 0.5) => nota({ de: 500 + tono * 900, dur: 0.025, vol: 0.012 }),
   abrir: () => {

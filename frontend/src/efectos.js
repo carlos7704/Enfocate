@@ -162,3 +162,47 @@ export function confeti(cantidad = 90) {
     setTimeout(() => p.remove(), 3500)
   }
 }
+
+// Celebración al terminar un pendiente: onda expansiva, chispas de colores,
+// un texto que salta y, si era el último de la lista, confeti y letrero.
+// "combo" sube si terminas varias tareas seguidas (1, 2, 3...).
+const FRASES = ['¡HECHO!', '¡LISTO!', '¡ESO!', '¡BIEN!', '¡FUERA!', '¡TACHADO!']
+const COLORES_CHISPA = ['#43c28e', '#fdb53a', '#2c9df0', '#b77cf2', '#ffffff']
+export function celebrarTarea(casilla, { combo = 1, listaCompleta = false } = {}) {
+  const { x, y } = centro(casilla)
+  const c = capa()
+  if (!sinMovimiento()) {
+    for (let k = 0; k < 2; k++) {
+      const o = document.createElement('span')
+      o.className = 'onda-tarea'
+      o.style.left = `${x}px`
+      o.style.top = `${y}px`
+      o.style.animationDelay = `${k * 110}ms`
+      c.appendChild(o)
+      setTimeout(() => o.remove(), 900)
+    }
+    const cantidad = Math.min(34, 16 + combo * 5)
+    for (let i = 0; i < cantidad; i++) {
+      const p = document.createElement('span')
+      p.className = 'chispa'
+      const angulo = (i / cantidad) * Math.PI * 2 + Math.random() * 0.4
+      const distancia = 50 + Math.random() * (70 + combo * 15)
+      p.style.left = `${x}px`
+      p.style.top = `${y}px`
+      p.style.background = COLORES_CHISPA[i % COLORES_CHISPA.length]
+      p.style.setProperty('--dx', `${Math.cos(angulo) * distancia}px`)
+      p.style.setProperty('--dy', `${Math.sin(angulo) * distancia}px`)
+      p.style.setProperty('--tam', `${5 + Math.random() * 5}px`)
+      c.appendChild(p)
+      setTimeout(() => p.remove(), 900)
+    }
+  }
+  const frase = FRASES[Math.floor(Math.random() * FRASES.length)]
+  textoFlotante({ x: x + 60, y: y - 30 }, combo > 1 ? `${frase} x${combo}` : frase, 'exito')
+  if (listaCompleta) {
+    setTimeout(() => {
+      confeti(130)
+      letrero('¡LISTA COMPLETA!')
+    }, 350)
+  }
+}

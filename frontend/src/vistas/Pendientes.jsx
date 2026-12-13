@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { desbloquearAudio, sfx } from '../sonido.js'
-import { estallido } from '../efectos.js'
+import { celebrarTarea } from '../efectos.js'
 import Icono from '../Icono.jsx'
 
 const MINUTOS = [15, 25, 50, 90]
@@ -64,15 +64,33 @@ function FormNueva({ listaId, cambiar, compacto }) {
   )
 }
 
-function Tarea({ t, cambiar, empezar, primera, ultima, compacto }) {
+// Tareas terminadas seguidas (en menos de 12 s) suben el combo: más chispas y un tono más alto.
+let ultimaHecha = 0
+let comboTareas = 0
+
+function Tarea({ t, cambiar, empezar, primera, ultima, compacto, restantes = 2 }) {
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(t.texto)
+  const [celebrando, setCelebrando] = useState(false)
 
   async function marcar(e) {
-    const boton = e.currentTarget
-    if (await cambiar(`/api/tareas/${t.id}`, { hecha: !t.hecha }, t.hecha ? 'desmarcar' : 'marcar')) {
-      if (!t.hecha) estallido(boton, { simbolo: '✔', cantidad: 8 })
+    if (celebrando) return
+    if (t.hecha) {
+      cambiar(`/api/tareas/${t.id}`, { hecha: false }, 'desmarcar')
+      return
     }
+    // Primero la celebración y después la tarea se va a "Hechas", para que se alcance a ver.
+    const ahora = Date.now()
+    comboTareas = ahora - ultimaHecha < 12000 ? comboTareas + 1 : 1
+    ultimaHecha = ahora
+    const listaCompleta = restantes === 1
+    setCelebrando(true)
+    sfx('tarea', comboTareas)
+    if (listaCompleta) setTimeout(() => sfx('listaCompleta'), 380)
+    celebrarTarea(e.currentTarget, { combo: comboTareas, listaCompleta })
+    await new Promise((r) => setTimeout(r, 850))
+    const ok = await cambiar(`/api/tareas/${t.id}`, { hecha: true }, null)
+    if (!ok) setCelebrando(false)
   }
 
   function siguienteDuracion() {
@@ -81,9 +99,13 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto }) {
   }
 
   return (
-    <li className={`tarea ${t.hecha ? 'hecha' : ''} ${t.en_curso ? 'en-curso' : ''}`}>
+    <li className={`tarea ${t.hecha ? 'hecha' : ''} ${t.en_curso ? 'en-curso' : ''} ${celebrando ? 'celebrando' : ''}`}>
       <button className="casilla" data-sfx="ninguno" onClick={marcar} title={t.hecha ? 'Desmarcar' : 'Marcar como hecha'}>
-        {t.hecha ? <Icono nombre="check" tamano={18} /> : null}
+        {t.hecha || celebrando ? (
+          <svg className="palomita" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : null}
       </button>
       {editando ? (
         <form
@@ -165,7 +187,7 @@ export function PendientesCompacto({ avisar, accion, verTodo }) {
       )}
       <ul className="lista-tareas">
         {pendientes.slice(0, 5).map((t) => (
-          <Tarea key={t.id} t={t} cambiar={cambiar} empezar={iniciarTarea(accion)} compacto />
+          <Tarea key={t.id} t={t} cambiar={cambiar} empezar={iniciarTarea(accion)} compacto restantes={pendientes.length} />
         ))}
         {pendientes.length === 0 && <li className="nota vacia">Nada pendiente. Agrega algo para empezarlo con un clic.</li>}
         {pendientes.length > 5 && <li className="nota vacia">y {pendientes.length - 5} más…</li>}
@@ -263,6 +285,7 @@ export default function Pendientes({ avisar, accion }) {
               empezar={iniciarTarea(accion)}
               primera={i === 0}
               ultima={i === pendientes.length - 1}
+              restantes={pendientes.length}
             />
           ))}
           {pendientes.length === 0 && <li className="nota vacia">¡Todo listo en esta lista! 🎉</li>}

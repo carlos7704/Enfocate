@@ -927,3 +927,27 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---- Terminar un pendiente: palomita que se dibuja, fila que brilla y se tacha, onda y chispas ---- */
+.palomita path { stroke-dasharray: 24; stroke-dashoffset: 0; }
+.tarea.celebrando .palomita path { animation: dibuja-palomita .28s .05s cubic-bezier(.3, .8, .4, 1) both; }
+@keyframes dibuja-palomita { from { stroke-dashoffset: 24; } }
+.tarea.celebrando .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); animation: casilla-salta .45s var(--rebote); }
+@keyframes casilla-salta { 0% { transform: scale(1); } 30% { transform: scale(.7); } 65% { transform: scale(1.35) rotate(-8deg); } 100% { transform: scale(1); } }
+.tarea.celebrando { position: relative; overflow: hidden; border-color: var(--verde); animation: fila-celebra .85s ease-out both; }
+@keyframes fila-celebra {
+  0% { box-shadow: 0 0 0 0 #43c28e00; }
+  20% { transform: scale(1.025); box-shadow: 0 0 0 4px #43c28e55, 0 0 28px #43c28e66; background: color-mix(in srgb, var(--verde) 22%, var(--panel-2)); }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: translateX(18px); opacity: 0; box-shadow: 0 0 0 0 #43c28e00; }
+}
+.tarea.celebrando::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, #ffffff40 50%, transparent 80%); transform: translateX(-100%); animation: barrido .5s .08s ease-out forwards; pointer-events: none; }
+@keyframes barrido { to { transform: translateX(100%); } }
+.tarea.celebrando .tarea-texto { color: var(--verde); text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--verde); transition: color .15s; }
+.onda-tarea { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--verde); transform: translate(-50%, -50%) scale(.6); animation: onda-tarea .7s ease-out forwards; }
+@keyframes onda-tarea { to { transform: translate(-50%, -50%) scale(4.2); opacity: 0; border-width: 1px; } }
+.chispa { position: absolute; width: var(--tam); height: var(--tam); border-radius: 2px; transform: translate(-50%, -50%); box-shadow: 0 0 6px currentColor; animation: chispa .8s cubic-bezier(.15, .8, .35, 1) forwards; }
+@keyframes chispa { 0% { transform: translate(-50%, -50%) scale(1.4); } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 24px)) rotate(200deg) scale(0); opacity: .2; } }
+.texto-flotante.exito { color: var(--verde); font-family: var(--pixel); font-weight: 400; font-size: 1.9rem; animation: texto-exito 1.2s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+@keyframes texto-exito { 0% { transform: translate(-50%, -20%) scale(.3); opacity: 0; } 18% { transform: translate(-50%, -60%) scale(1.25); opacity: 1; } 35% { transform: translate(-50%, -70%) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -160%) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tarea.celebrando { animation: none; } }
