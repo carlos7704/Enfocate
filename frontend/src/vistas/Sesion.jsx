@@ -4,6 +4,10 @@ import { estallido, letrero, textoFlotante } from '../efectos.js'
 import { sfx } from '../sonido.js'
 import { Pixel } from '../pixel.jsx'
 import Mascota from './Mascota.jsx'
+import Contador from '../Contador.jsx'
+
+const HITOS = [25, 50, 75]
+const ESCALONES_COMBO = [1, 1.25, 1.5, 1.75]
 
 const DE_SESION = ['radar', 'escudo', 'potenciador', 'pausa_extra']
 
@@ -58,6 +62,23 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       setRebota('combo')
     }
   }, [distraido, estado.monedas_sesion, estado.multiplicador, lineaBase])
+  // Hitos de 25, 50 y 75 %: una pequeña celebración a mitad de camino.
+  const relojRef = useRef(null)
+  const hitoPasado = useRef(null)
+  useEffect(() => {
+    const alcanzado = HITOS.filter((h) => progreso >= h).pop() ?? 0
+    if (hitoPasado.current === null) {
+      hitoPasado.current = alcanzado
+      return
+    }
+    if (alcanzado > hitoPasado.current && !lineaBase) {
+      sfx('hito')
+      letrero(alcanzado === 50 ? '¡MITAD DEL CAMINO!' : `¡${alcanzado}%!`, 'info')
+      estallido(relojRef.current, { simbolo: '★', cantidad: 12 })
+    }
+    hitoPasado.current = alcanzado
+  }, [progreso, lineaBase])
+
   useEffect(() => {
     if (!rebota) return
     const t = setTimeout(() => setRebota(''), 500)
@@ -85,9 +106,34 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <Mascota animo={animo} tamano={80} />
         </div>
         <div className="mision">🎯 {estado.mision}</div>
-        <div className="reloj">{reloj(estado.segundos_restantes)}</div>
-        <div className="barra">
-          <span style={{ width: `${progreso}%` }} />
+        <div className="anillo" ref={relojRef}>
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle className="anillo-pista" cx="60" cy="60" r="52" pathLength="100" />
+            <circle
+              className="anillo-progreso"
+              cx="60"
+              cy="60"
+              r="52"
+              pathLength="100"
+              strokeDasharray={`${progreso} 100`}
+            />
+            {HITOS.map((h) => {
+              const angulo = (h / 100) * 2 * Math.PI // el svg ya está girado para empezar arriba
+              return (
+                <circle
+                  key={h}
+                  className={`anillo-hito ${progreso >= h ? 'pasado' : ''}`}
+                  cx={60 + 52 * Math.cos(angulo)}
+                  cy={60 + 52 * Math.sin(angulo)}
+                  r="3.4"
+                />
+              )
+            })}
+          </svg>
+          <div className="anillo-centro">
+            <div className="reloj">{reloj(estado.segundos_restantes)}</div>
+            <div className="anillo-porcentaje">{Math.floor(progreso)}% completado</div>
+          </div>
         </div>
         <div className="estado-texto">
           <Pixel>
@@ -108,21 +154,31 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <>
             <div ref={comboRef} className={`tarjeta indicador combo ${rebota === 'combo' ? 'sube' : ''}`}>
               <div className="valor">x{estado.multiplicador}</div>
+              <div className="medidor-combo" title="Se llena mientras sigues enfocado sin strikes">
+                {ESCALONES_COMBO.map((m) => (
+                  <span key={m} className={estado.multiplicador >= m ? 'lleno' : ''}>
+                    {estado.multiplicador < m && m === ESCALONES_COMBO.find((x) => x > estado.multiplicador) && (
+                      <i style={{ width: `${(estado.combo_progreso ?? 0) * 100}%` }} />
+                    )}
+                  </span>
+                ))}
+              </div>
               <div className="etiqueta">
                 Combo
-                {estado.minutos_para_siguiente_combo != null &&
-                  ` · ${Math.ceil(estado.minutos_para_siguiente_combo)} min para subir`}
+                {estado.minutos_para_siguiente_combo != null
+                  ? ` · ${Math.ceil(estado.minutos_para_siguiente_combo)} min para x${ESCALONES_COMBO.find((x) => x > estado.multiplicador)}`
+                  : ' · ¡MÁXIMO!'}
               </div>
             </div>
             <div ref={monedasRef} className={`tarjeta indicador monedas ${rebota === 'monedas' ? 'sube' : ''}`}>
-              <div className="valor">🪙 {estado.monedas_sesion}</div>
+              <div className="valor">🪙 <Contador valor={estado.monedas_sesion} /></div>
               <div className="etiqueta">Monedas de esta sesión</div>
             </div>
           </>
         )}
         <div className="tarjeta indicador">
           <div className="valor" style={{ color: estado.porcentaje_enfocado >= 80 ? 'var(--bueno)' : estado.porcentaje_enfocado >= 50 ? 'var(--aviso)' : 'var(--malo)' }}>
-            {estado.porcentaje_enfocado}%
+            <Contador valor={estado.porcentaje_enfocado} />%
           </div>
           <div className="etiqueta">Tiempo enfocado</div>
         </div>

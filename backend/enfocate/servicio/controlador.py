@@ -617,6 +617,7 @@ class Controlador:
                 "porcentaje_enfocado": round(r.porcentaje_enfocado),
                 "multiplicador": 1.0 if self.linea_base else round(self._multiplicador(), 2),
                 "minutos_para_siguiente_combo": None if self.linea_base else self.combo.minutos_para_siguiente(),
+                "combo_progreso": 0.0 if self.linea_base else round(self.combo.progreso(), 3),
                 "monedas_sesion": int(self._monedas_tiempo),
                 "potenciador_restante_s": round(potenciador),
                 "escudo_activo": self.motor.escudo_activo(),

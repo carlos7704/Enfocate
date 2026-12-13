@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { estaSilenciado, fijarSilencio, sfx } from '../sonido.js'
 import { textoFlotante } from '../efectos.js'
 import { Pixel } from '../pixel.jsx'
+import Contador from '../Contador.jsx'
 
 const SECCIONES = [
   ['inicio', 'Inicio'],
@@ -65,7 +66,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
       {perfil && (
         <div className="stats">
           <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title="Monedas">
-            🪙 {perfil.saldo}
+            🪙 <Contador valor={perfil.saldo} duracion={900} />
           </span>
           <span className="stat" title={`${perfil.xp} XP`}>
             NV {perfil.nivel}
@@ -74,7 +75,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
             </span>
           </span>
           <span className="stat racha" title={`Racha de días. Bono: +${Math.round(perfil.bono_racha * 100)}%`}>
-            🔥 {perfil.racha}
+            🔥 <Contador valor={perfil.racha} />
           </span>
           {perfil.skin && (
             <button className="chico" onClick={() => setTema(tema === 'neon' ? 'normal' : 'neon')}>

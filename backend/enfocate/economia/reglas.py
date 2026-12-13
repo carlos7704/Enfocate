@@ -32,6 +32,15 @@ class Combo:
             return None
         return self._escalones[i + 1]["desde_min"] - self.minutos
 
+    def progreso(self) -> float:
+        """Qué tan lleno está el escalón actual (0 a 1). En el último escalón es 1."""
+        i = self._indice()
+        if i + 1 >= len(self._escalones):
+            return 1.0
+        desde = self._escalones[i]["desde_min"]
+        hasta = self._escalones[i + 1]["desde_min"]
+        return max(0.0, min(1.0, (self.minutos - desde) / (hasta - desde)))
+
     def avanzar(self, segundos_enfocados: float) -> None:
         self.minutos += segundos_enfocados / 60
 

@@ -17,6 +17,7 @@ import Simulador from './vistas/Simulador.jsx'
 import Encabezado from './vistas/Encabezado.jsx'
 import MenuPrincipal from './vistas/MenuPrincipal.jsx'
 import Fondo from './vistas/Fondo.jsx'
+import Tutorial, { CLAVE_TUTORIAL } from './vistas/Tutorial.jsx'
 
 export default function App() {
   const [perfil, setPerfil] = useState(null)
@@ -26,6 +27,7 @@ export default function App() {
   const [screamer, setScreamer] = useState(null)
   const [resumen, setResumen] = useState(null)
   const [ultimoStrike, setUltimoStrike] = useState(0)
+  const [verTutorial, setVerTutorial] = useState(() => !localStorage.getItem(CLAVE_TUTORIAL))
   const [tema, setTema] = useState(() => localStorage.getItem('tema') || 'normal')
 
   const recargarPerfil = useCallback(() => {
@@ -46,6 +48,11 @@ export default function App() {
 
   const elegirDelMenu = useCallback(
     (id) => {
+      if (id === 'tutorial') {
+        sfx('pagina')
+        setVerTutorial(true)
+        return
+      }
       if (id === 'inicio') {
         sfx('inicio')
         hacerWarp()
@@ -153,6 +160,17 @@ export default function App() {
     contenido = <Inicio perfil={perfil} accion={accion} />
   }
 
+  // Cada pantalla entra con una pequeña animación (cambia la "llave").
+  const claveVista = !estado
+    ? 'cargando'
+    : enSesion
+      ? 'sesion'
+      : fase === 'por_cerrar'
+        ? 'cierre'
+        : resumen
+          ? 'resumen'
+          : vista
+
   const escena = enSesion
     ? estado.fase === 'pausada'
       ? 'pausa'
@@ -186,7 +204,9 @@ export default function App() {
             ⚠️ {estado.error_camara} Solo se está vigilando la computadora.
           </div>
         )}
-        {contenido}
+        <div key={claveVista} className="vista-animada">
+          {contenido}
+        </div>
         {enSesion && <Simulador />}
       </main>
       <div className="avisos">
@@ -196,6 +216,7 @@ export default function App() {
           </div>
         ))}
       </div>
+      {verTutorial && estado && !enSesion && !screamer && <Tutorial alCerrar={() => setVerTutorial(false)} />}
       {screamer && <Screamer {...screamer} alTerminar={() => setScreamer(null)} />}
     </div>
   )

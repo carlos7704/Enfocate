@@ -101,3 +101,12 @@ def test_con_strikes_no_hay_limpia_ni_cofre():
 def test_sesiones_cortas_no_dan_bonos_de_duracion():
     motivos = [m for m, _ in bonos(minutos_planeados=5, segundos_enfocados=5 * 60).lista]
     assert motivos == []
+
+
+def test_combo_progreso_llena_el_escalon():
+    c = Combo(ECO["combo"])
+    assert c.progreso() == 0
+    c.avanzar(7.5 * 60)  # mitad del camino de 0 a 15 min
+    assert abs(c.progreso() - 0.5) < 1e-9
+    c.avanzar(60 * 60)  # último escalón
+    assert c.progreso() == 1.0

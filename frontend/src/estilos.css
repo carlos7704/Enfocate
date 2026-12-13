@@ -476,8 +476,7 @@ main { max-width: min(1500px, 94vw); }
     gap: 18px;
   }
   .reloj-tarjeta { grid-area: reloj; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: min(62vh, 680px); }
-  .reloj-tarjeta .barra { width: 100%; }
-  .reloj { font-size: clamp(4rem, 7vw, 8rem); }
+  .anillo { --t: clamp(340px, 30vw, 540px); }
   .indicadores { grid-area: ind; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .sesion .acciones { grid-area: acc; }
   .tienda-sesion { grid-area: tienda; align-self: start; }
@@ -746,3 +745,42 @@ main { max-width: min(1500px, 94vw); }
 /* ---------- Confeti ---------- */
 .confeti { position: absolute; top: -20px; animation: cae linear forwards; }
 @keyframes cae { to { transform: translate(var(--x), 110vh) rotate(var(--giro)); } }
+
+/* ---------- Paquete 2: anillo, combo, transiciones, tutorial ---------- */
+.vista-animada { animation: entra-vista .38s cubic-bezier(.2, .9, .3, 1); }
+@keyframes entra-vista { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(2px); } }
+
+.anillo { --t: clamp(250px, 52vw, 360px); position: relative; width: var(--t); height: var(--t); margin: 16px auto 14px; display: grid; place-items: center; }
+.anillo svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.anillo svg circle { fill: none; }
+.anillo-pista { stroke: #0009; stroke-width: 7; stroke-dasharray: 1.6 .9; }
+.anillo-progreso { stroke: var(--acento); stroke-width: 7; stroke-linecap: butt; filter: drop-shadow(0 0 6px var(--acento)); transition: stroke-dasharray 1s linear, stroke .3s; }
+.anillo-hito { fill: var(--fondo, #0b0b1a) !important; stroke: var(--borde); stroke-width: 1.6; transition: fill .3s, stroke .3s; }
+.anillo-hito.pasado { fill: var(--oro) !important; stroke: var(--oro); filter: drop-shadow(0 0 4px var(--oro)); }
+.sesion.distraido .anillo-progreso { stroke: var(--malo); filter: drop-shadow(0 0 6px var(--malo)); }
+.sesion.pausada .anillo-progreso { stroke: var(--aviso); filter: none; }
+.anillo-centro { position: relative; text-align: center; }
+.anillo .reloj { margin: 0; font-size: calc(var(--t) / 7.2); }
+.anillo-porcentaje { margin-top: 10px; color: var(--suave); font-size: .82rem; text-transform: uppercase; letter-spacing: 1px; }
+
+.medidor-combo { display: flex; gap: 4px; margin: 8px auto 0; max-width: 180px; }
+.medidor-combo span { position: relative; flex: 1; height: 10px; background: #0009; border: 1px solid var(--borde); overflow: hidden; }
+.medidor-combo span.lleno { background: var(--acento); box-shadow: 0 0 8px var(--acento); border-color: var(--acento); }
+.medidor-combo span i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--acento) 70%, #000); transition: width 1s linear; }
+
+.tutorial-fondo { z-index: 80; }
+.tutorial { max-width: 520px; border-color: var(--acento); }
+.tutorial h2 { color: var(--acento); font-size: .95rem; line-height: 1.6; margin: 6px 0 12px; }
+.tutorial p { line-height: 1.6; }
+.tutorial-mascota { display: flex; justify-content: center; animation: aparece-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.tutorial-extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0; }
+.tutorial-extras span { padding: 6px 10px; border: 2px solid var(--borde); background: #0006; font-weight: 600; font-size: .9rem; animation: aparece .4s both; }
+.tutorial-puntos { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+.tutorial-puntos span { width: 10px; height: 10px; background: var(--borde); transition: background .3s, transform .3s; }
+.tutorial-puntos span.visto { background: color-mix(in srgb, var(--acento) 50%, var(--borde)); }
+.tutorial-puntos span.activo { background: var(--acento); transform: scale(1.3); box-shadow: 0 0 8px var(--acento); }
+.tutorial .acciones { justify-content: space-between; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vista-animada, .tutorial-extras span, .tutorial-mascota { animation: none; }
+}

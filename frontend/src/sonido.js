@@ -77,6 +77,8 @@ const EFECTOS = {
     arpegio([784, 988, 1175, 1568], { tipo: 'triangle', dur: 0.12, vol: 0.07, paso: 0.08 })
     arpegio([1568, 1976], { tipo: 'square', dur: 0.06, vol: 0.03, paso: 0.05, retraso: 0.35 })
   },
+  hito: () => arpegio([523, 659, 784, 1047, 784, 1047], { dur: 0.07, vol: 0.06, paso: 0.06 }),
+  pagina: () => arpegio([440, 660], { tipo: 'triangle', dur: 0.06, vol: 0.05, paso: 0.05 }),
   xp: () => nota({ tipo: 'triangle', de: 600, a: 1200, dur: 0.05, vol: 0.03 }),
   racha: () => {
     nota({ tipo: 'sawtooth', de: 120, a: 900, dur: 0.35, vol: 0.05 })

@@ -10,6 +10,7 @@ const OPCIONES = [
   ['metricas', 'Métricas'],
   ['logros', 'Logros'],
   ['bloqueos', 'Prohibidos'],
+  ['tutorial', '¿Cómo se juega?'],
 ]
 
 // Pantalla de título, como la de un videojuego. Se maneja con el mouse o con
@@ -21,7 +22,7 @@ export default function MenuPrincipal({ perfil, elegir }) {
 
   useEffect(() => {
     function tecla(e) {
-      if (e.target.matches?.('input')) return
+      if (e.target.matches?.('input') || document.querySelector('.tutorial')) return
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         setMarcada((m) => (m + (e.key === 'ArrowDown' ? 1 : OPCIONES.length - 1)) % OPCIONES.length)
