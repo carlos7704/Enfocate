@@ -4,6 +4,15 @@
 set -e
 cd "$(dirname "$0")"
 
+# Descarga los cambios nuevos (si falla, abre la versión que ya tienes).
+if command -v git >/dev/null && [ -d .git ] && [ -z "$ENFOCATE_ACTUALIZADO" ]; then
+  echo "Buscando cambios nuevos..."
+  git checkout -- frontend/package-lock.json 2>/dev/null || true
+  git pull --ff-only || echo "No pude descargar los cambios. Abro la versión que ya tienes."
+  export ENFOCATE_ACTUALIZADO=1
+  exec "$0" "$@"
+fi
+
 if [ ! -x .venv/bin/python ]; then
   echo "[1/3] Creando el entorno de Python por primera vez..."
   python3 -m venv .venv

@@ -46,7 +46,7 @@ cd ..
 
 ## Usar la app
 
-**Lo más fácil (Windows):** doble clic en `Iniciar Enfocate.bat`. La primera vez instala todo solo. Para probar sin cámara usa `Iniciar Enfocate (simulado).bat`. Con `Crear acceso directo.bat` te queda un icono en el escritorio. En macOS o Linux: `./iniciar_enfocate.sh`.
+**Lo más fácil (Windows):** doble clic en `Iniciar Enfocate.bat`. La primera vez instala todo solo. Para probar sin cámara usa `Iniciar Enfocate (simulado).bat`. Cada vez que lo abres descarga los cambios nuevos de GitHub (`git pull`), instala lo que falte, compila la interfaz y, si no existen, crea los iconos "Enfocate" y "Enfocate (simulado)" en tu escritorio. En macOS o Linux: `./iniciar_enfocate.sh`.
 
 A mano, desde la terminal:
 
