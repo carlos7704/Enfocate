@@ -1,4 +1,5 @@
 import { colorGL } from '../temas.js'
+import { nivel } from '../apariencia.js'
 import { useEffect, useRef } from 'react'
 
 // Fondo animado: corrientes de pintura líquida dibujadas con WebGL a baja
@@ -132,7 +133,7 @@ export default function Fondo({ escena, warp }) {
         fondo: mezclar(actual.fondo, d.fondo, k),
         giro: actual.giro + (d.giro - actual.giro) * k,
       }
-      tiempo += dt * (1 + pulso.current * 6)
+      tiempo += dt * (nivel('fondo_velocidad') + pulso.current * 6)
       pulso.current = Math.max(0, pulso.current - dt * 1.3)
       gl.uniform2f(u.res, c.width, c.height)
       gl.uniform1f(u.t, tiempo)

@@ -3,6 +3,7 @@
 import { sfx } from './sonido.js'
 import { llenarPixel } from './pixel.jsx'
 import { llenarOndula } from './Ondula.jsx'
+import { nivel } from './apariencia.js'
 
 const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -24,7 +25,8 @@ function centro(elemento) {
 
 // Lluvia de partículas (por defecto monedas) que salen desde un elemento o un punto.
 export function estallido(origen, { simbolo = '🪙', cantidad = 14 } = {}) {
-  if (sinMovimiento()) return
+  cantidad = Math.round(cantidad * nivel('particulas'))
+  if (sinMovimiento() || cantidad <= 0) return
   const { x, y } = origen instanceof Element ? centro(origen) : origen || centro()
   const c = capa()
   for (let i = 0; i < cantidad; i++) {
@@ -66,7 +68,7 @@ export function letrero(texto, tipo = 'bueno') {
 }
 
 export function sacudir(intensidad = 'fuerte') {
-  if (sinMovimiento()) return
+  if (sinMovimiento() || nivel('sacudidas') <= 0) return
   const app = document.querySelector('main')
   if (!app) return
   app.classList.remove('sacudida', 'sacudida-suave')
@@ -144,7 +146,8 @@ export function activarRespuestasGlobales() {
 
 // Confeti que cae desde arriba (para subir de nivel o logros grandes).
 export function confeti(cantidad = 90) {
-  if (sinMovimiento()) return
+  cantidad = Math.round(cantidad * nivel('particulas'))
+  if (sinMovimiento() || cantidad <= 0) return
   const c = capa()
   const colores = ['#fdb53a', '#2c9df0', '#f2574b', '#43c28e', '#b77cf2', '#ffffff']
   for (let i = 0; i < cantidad; i++) {
@@ -181,7 +184,7 @@ export function celebrarTarea(casilla, { combo = 1, listaCompleta = false } = {}
       c.appendChild(o)
       setTimeout(() => o.remove(), 900)
     }
-    const cantidad = Math.min(34, 16 + combo * 5)
+    const cantidad = Math.round(Math.min(34, 16 + combo * 5) * nivel('particulas'))
     for (let i = 0; i < cantidad; i++) {
       const p = document.createElement('span')
       p.className = 'chispa'

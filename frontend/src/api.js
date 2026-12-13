@@ -27,13 +27,14 @@ export const MOTIVOS = {
 }
 
 export const ARTICULOS = {
-  radar: { nombre: 'Radar', icono: '📡' },
-  pausa_extra: { nombre: 'Pausa extra', icono: '☕' },
-  potenciador: { nombre: 'Potenciador', icono: '⚡' },
-  congelador_racha: { nombre: 'Congelador de racha', icono: '🧊' },
-  escudo: { nombre: 'Escudo', icono: '🛡️' },
-  tienda_personalizada: { nombre: 'Tienda personalizada', icono: '🏪' },
-  skin: { nombre: 'Paleta de colores', icono: '🎨' },
+  // svg: dibujo de Icono.jsx; icono: emoji para partículas y textos.
+  radar: { nombre: 'Radar', icono: '📡', svg: 'radar' },
+  pausa_extra: { nombre: 'Pausa extra', icono: '☕', svg: 'taza' },
+  potenciador: { nombre: 'Potenciador', icono: '⚡', svg: 'rayo' },
+  congelador_racha: { nombre: 'Congelador de racha', icono: '🧊', svg: 'hielo' },
+  escudo: { nombre: 'Escudo', icono: '🛡️', svg: 'escudo' },
+  tienda_personalizada: { nombre: 'Tienda personalizada', icono: '🏪', svg: 'tienda' },
+  skin: { nombre: 'Paleta de colores', icono: '🎨', svg: 'paleta' },
 }
 
 export const DESGLOSE = {

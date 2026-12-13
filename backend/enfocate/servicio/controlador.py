@@ -766,6 +766,63 @@ class Controlador:
 
     # ------------------------------------------------------------------ tienda
 
+    def _nivel_mejora(self, articulo_id: str) -> int:
+        """Cuántas mejoras compraste de un artículo (0 = como viene de fábrica)."""
+        return len(self.db.articulos(f"mejora:{articulo_id}"))
+
+    def _capacidad(self, articulo: dict) -> int | None:
+        """Cuántos puedes tener a la vez (congeladores guardados, recompensas de tu tienda)."""
+        capacidad = articulo.get("capacidad")
+        for mejora in articulo.get("mejoras", [])[: self._nivel_mejora(articulo["id"])]:
+            capacidad = mejora.get("capacidad", capacidad)
+        return capacidad
+
+    def _oferta_del_dia(self) -> tuple[str | None, float]:
+        """Cada día un artículo distinto sale con descuento. Sale igual todo el día."""
+        descuento = float(self.economia.get("oferta_del_dia", {}).get("descuento", 0) or 0)
+        if descuento <= 0:
+            return None, 0.0
+        ids = sorted(self._articulos)
+        elegido = random.Random(self._ahora_dt().date().toordinal()).choice(ids)
+        return elegido, descuento
+
+    def _precio(self, articulo: dict) -> int:
+        oferta, descuento = self._oferta_del_dia()
+        if articulo["id"] == oferta:
+            return max(1, round(articulo["precio"] * (1 - descuento)))
+        return articulo["precio"]
+
+    def _motivo_no_mejorable(self, articulo: dict, nivel: int, saldo: int) -> str | None:
+        mejoras = articulo.get("mejoras", [])
+        hechas = self._nivel_mejora(articulo["id"])
+        if hechas >= len(mejoras):
+            return "Ya está al máximo"
+        if articulo["limite"] == "permanente" and not self.db.articulos(articulo["id"]):
+            return "Primero cómpralo"
+        if articulo["limite"] != "permanente" and not self.db.compras(articulo["id"]):
+            return "Primero compra uno"
+        siguiente = mejoras[hechas]
+        if nivel < siguiente.get("nivel", 0):
+            return f"La mejora se desbloquea en nivel {siguiente['nivel']}"
+        if saldo < siguiente["precio"]:
+            return f"Te faltan {siguiente['precio'] - saldo} monedas"
+        return None
+
+    def mejorar(self, articulo_id: str) -> dict:
+        with self._lock:
+            articulo = self._articulos.get(articulo_id)
+            if articulo is None or not articulo.get("mejoras"):
+                raise ErrorJuego("Ese artículo no se puede mejorar.")
+            motivo = self._motivo_no_mejorable(articulo, nivel_para_xp(self.db.xp_total()), self.db.saldo())
+            if motivo:
+                raise ErrorJuego(motivo + ".")
+            mejora = articulo["mejoras"][self._nivel_mejora(articulo_id)]
+            ahora = self._ahora_dt()
+            self.db.agregar_movimiento(ahora, -mejora["precio"], 0, f"mejora:{articulo_id}", self.sesion_id)
+            self.db.agregar_articulo(f"mejora:{articulo_id}", ahora, self.sesion_id, usado=True)
+            self.db.registrar_evento(self.sesion_id, ahora, "mejora", articulo_id)
+            return {"articulo": articulo_id, "nivel": self._nivel_mejora(articulo_id), "mensaje": f"¡Mejorado! {mejora['efecto']}."}
+
     def _motivo_no_comprable(self, articulo: dict, nivel: int, saldo: int) -> str | None:
         if nivel < articulo["nivel"]:
             return f"Se desbloquea en nivel {articulo['nivel']}"
@@ -777,8 +834,10 @@ class Controlador:
             return "Ya lo usaste en esta sesión"
         if limite == "1_por_dia" and self.db.compras(articulo["id"], dia=self._ahora_dt().date()) >= 1:
             return "Ya lo usaste hoy"
-        if limite == "maximo_2_guardados" and len(self.db.articulos(articulo["id"], sin_usar=True)) >= 2:
-            return "Ya tienes 2 guardados"
+        if limite == "guardados":
+            capacidad = self._capacidad(articulo) or 1
+            if len(self.db.articulos(articulo["id"], sin_usar=True)) >= capacidad:
+                return f"Ya tienes {capacidad} guardado{'s' if capacidad > 1 else ''}: mejóralo para guardar más"
         if limite == "fuera_de_sesion" and self.fase != "inicio":
             return "Canjéalo fuera de la sesión"
         if limite == "permanente" and self.db.articulos(articulo["id"]):
@@ -788,8 +847,8 @@ class Controlador:
         if articulo["id"] == "potenciador" and self._potenciador_hasta is not None:
             return "El potenciador ya está activo"
         gratis = articulo["id"] == "radar" and self._radar_gratis_disponible()
-        if not gratis and saldo < articulo["precio"]:
-            return f"Te faltan {articulo['precio'] - saldo} monedas"
+        if not gratis and saldo < self._precio(articulo):
+            return f"Te faltan {self._precio(articulo) - saldo} monedas"
         return None
 
     def _radar_gratis_disponible(self) -> bool:
@@ -814,7 +873,7 @@ class Controlador:
                 return respuesta
 
             usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada")
-            self.db.agregar_movimiento(ahora, -articulo["precio"], 0, f"compra:{articulo_id}", self.sesion_id)
+            self.db.agregar_movimiento(ahora, -self._precio(articulo), 0, f"compra:{articulo_id}", self.sesion_id)
             self.db.agregar_articulo(articulo_id, ahora, self.sesion_id, usado=usado_al_comprar)
             self.db.registrar_evento(self.sesion_id, ahora, "compra", articulo_id)
 
@@ -921,8 +980,10 @@ class Controlador:
         with self._lock:
             abierta = bool(self.db.articulos("tienda_personalizada"))
             saldo = self.db.saldo()
+            articulo = self._articulos.get("tienda_personalizada", {"id": "tienda_personalizada"})
             return {
                 "abierta": abierta,
+                "espacio": self._capacidad(articulo),
                 "reglas": self._reglas_tienda(),
                 "recompensas": [self._con_estado(r, saldo) for r in self.db.recompensas()] if abierta else [],
             }
@@ -961,12 +1022,16 @@ class Controlador:
     def crear_recompensa(self, datos: dict) -> dict:
         with self._lock:
             self._requiere_tienda_propia()
-            if len(self.db.recompensas()) >= 60:
-                raise ErrorJuego("Ya tienes 60 recompensas: borra alguna primero.")
             reglas = self._reglas_tienda()
             limpio = self._limpiar_recompensa(datos, nueva=True)
             if limpio["precio"] < reglas["precio_minimo"]:
                 raise ErrorJuego(f"El precio mínimo es {reglas['precio_minimo']} monedas.")
+            espacio = self._capacidad(self._articulos["tienda_personalizada"]) or 60
+            if len(self.db.recompensas()) >= min(espacio, 60):
+                raise ErrorJuego(
+                    f"Tu tienda tiene espacio para {espacio} recompensa{'s' if espacio > 1 else ''}. "
+                    "Mejórala en la tienda para tener más, o borra alguna."
+                )
             if self.db.saldo() < reglas["costo_crear"]:
                 raise ErrorJuego(f"Crear una recompensa cuesta {reglas['costo_crear']} monedas.")
             ahora = self._ahora_dt()
@@ -1065,9 +1130,31 @@ class Controlador:
             hoy = self._ahora_dt().date()
             meta = float(self.db.ajuste("meta_semanal_horas", "0") or 0)
             tienda = []
+            oferta, descuento = self._oferta_del_dia()
             for a in self.economia["tienda"]:
                 motivo = self._motivo_no_comprable(a, nivel, saldo)
-                tienda.append({**a, "desbloqueado": nivel >= a["nivel"], "disponible": motivo is None, "motivo": motivo})
+                mejoras = a.get("mejoras", [])
+                hechas = self._nivel_mejora(a["id"])
+                siguiente = None
+                if hechas < len(mejoras):
+                    motivo_mejora = self._motivo_no_mejorable(a, nivel, saldo)
+                    siguiente = {**mejoras[hechas], "disponible": motivo_mejora is None, "motivo": motivo_mejora}
+                tienda.append({
+                    **a,
+                    "precio_original": a["precio"],
+                    "precio": self._precio(a),
+                    "oferta": a["id"] == oferta,
+                    "descuento": descuento if a["id"] == oferta else 0,
+                    "desbloqueado": nivel >= a["nivel"],
+                    "disponible": motivo is None,
+                    "motivo": motivo,
+                    "tuyo": a["limite"] == "permanente" and bool(self.db.articulos(a["id"])),
+                    "guardados": len(self.db.articulos(a["id"], sin_usar=True)) if a["limite"] == "guardados" else None,
+                    "capacidad": self._capacidad(a),
+                    "nivel_mejora": hechas,
+                    "mejoras_total": len(mejoras),
+                    "siguiente_mejora": siguiente,
+                })
             return {
                 "saldo": saldo,
                 "xp": xp,
@@ -1079,6 +1166,7 @@ class Controlador:
                 "congeladores": len(self.db.articulos("congelador_racha", sin_usar=True)),
                 "radares_gratis": len(self.db.articulos("radar", sin_usar=True)),
                 "skin": bool(self.db.articulos("skin")),
+                "colores_libres": self._nivel_mejora("skin") >= 1,
                 "tienda_personalizada": bool(self.db.articulos("tienda_personalizada")),
                 "meta_semanal_horas": meta,
                 "horas_semana": round(self._horas_semana(hoy), 2),

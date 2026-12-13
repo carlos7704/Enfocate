@@ -22,12 +22,14 @@ class Reloj:
         return self.dia + timedelta(seconds=self.t - 1000)
 
 
-def crear(modo="completo", limite=(3, 3), carpeta=None, db=None, reloj=None):
+def crear(modo="completo", limite=(3, 3), carpeta=None, db=None, reloj=None, oferta=0):
     reglas = cargar("reglas")
     reglas["modo_experimento"]["modo"] = modo
     reglas["limite_secreto"] = {"tipo": "uniforme", "min": limite[0], "max": limite[1]}
     reloj = reloj or Reloj()
-    c = Controlador(reglas, cargar("economia"), db or BaseDatos(":memory:"), carpeta,
+    economia = cargar("economia")
+    economia["oferta_del_dia"]["descuento"] = oferta  # sin oferta, los precios de las pruebas no cambian
+    c = Controlador(reglas, economia, db or BaseDatos(":memory:"), carpeta,
                     rng=random.Random(1), reloj=reloj, ahora_dt=reloj.ahora)
     return c, reloj
 
@@ -224,13 +226,61 @@ def test_skin_permanente():
     assert c.perfil()["skin"] is True
 
 
-def test_maximo_dos_congeladores():
+def test_congeladores_empiezan_con_espacio_para_uno_y_se_mejoran():
     c, _ = crear()
-    dar_monedas(c, 1000)
+    dar_monedas(c, 1000, xp=2000)  # nivel 5
+    with pytest.raises(ErrorJuego, match="Primero"):
+        c.mejorar("congelador_racha")
     c.comprar("congelador_racha")
-    c.comprar("congelador_racha")
-    with pytest.raises(ErrorJuego, match="2"):
+    with pytest.raises(ErrorJuego, match="1 guardado"):
         c.comprar("congelador_racha")
+    saldo = c.db.saldo()
+    assert c.mejorar("congelador_racha")["nivel"] == 1
+    assert c.db.saldo() == saldo - 80
+    c.comprar("congelador_racha")
+    with pytest.raises(ErrorJuego, match="2 guardados"):
+        c.comprar("congelador_racha")
+    c.mejorar("congelador_racha")
+    c.comprar("congelador_racha")
+    with pytest.raises(ErrorJuego, match="máximo"):
+        c.mejorar("congelador_racha")
+    articulo = {a["id"]: a for a in c.perfil()["tienda"]}["congelador_racha"]
+    assert articulo["capacidad"] == 3 and articulo["guardados"] == 3 and articulo["siguiente_mejora"] is None
+
+
+def test_mejora_pide_nivel():
+    c, _ = crear()
+    dar_monedas(c, 1000, xp=100)  # nivel 1
+    c.comprar("tienda_personalizada")
+    c.mejorar("tienda_personalizada")  # la primera pide nivel 1
+    with pytest.raises(ErrorJuego, match="nivel 3"):
+        c.mejorar("tienda_personalizada")
+
+
+def test_paleta_nivel_2_desbloquea_colores_libres():
+    c, _ = crear()
+    dar_monedas(c, 1000, xp=100)
+    with pytest.raises(ErrorJuego, match="Primero"):
+        c.mejorar("skin")
+    dar_monedas(c, 0, xp=5000)
+    c.comprar("skin")
+    assert c.perfil()["colores_libres"] is False
+    c.mejorar("skin")
+    assert c.perfil()["colores_libres"] is True
+
+
+def test_oferta_del_dia_baja_un_precio_y_cambia_cada_dia():
+    c, reloj = crear(oferta=0.2)
+    tienda = c.perfil()["tienda"]
+    ofertas = [a for a in tienda if a["oferta"]]
+    assert len(ofertas) == 1
+    a = ofertas[0]
+    assert a["precio"] == round(a["precio_original"] * 0.8)
+    vistas = set()
+    for _ in range(20):
+        reloj.dia += timedelta(days=1)
+        vistas.add(next(x["id"] for x in c.perfil()["tienda"] if x["oferta"]))
+    assert len(vistas) > 1
 
 
 def test_perfil_explica_por_que_no_se_puede_comprar():
@@ -317,6 +367,10 @@ def test_tienda_personalizada():
     with pytest.raises(ErrorJuego, match="Candado"):
         c.editar_recompensa(pizza["id"], {"limite": None, "periodo": None})
     c.editar_recompensa(pizza["id"], {"precio": 160, "descripcion": "ok"})  # más caro: sí se puede
+    with pytest.raises(ErrorJuego, match="espacio para 1"):
+        c.crear_recompensa({"nombre": "Café", "precio": 40})
+    c.mejorar("tienda_personalizada")
+    assert c.recompensas()["espacio"] == 3
     cafe = c.crear_recompensa({"nombre": "Café", "precio": 40})["recompensas"][-1]
     c.iniciar("x", 30)
     with pytest.raises(ErrorJuego, match="sesión"):

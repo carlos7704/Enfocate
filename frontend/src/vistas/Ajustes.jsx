@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { fijarVolumenEfectos, sfx, volumenEfectos } from '../sonido.js'
 import { aplicarPaleta, CAMPOS, guardarPaleta, leerPaleta, PALETAS } from '../temas.js'
+import { apariencia, DEFECTO, fijarApariencia, restablecerApariencia } from '../apariencia.js'
+import Icono from '../Icono.jsx'
 import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
 
 // Cuánto tiempo seguido tiene que durar cada distracción para dar un strike.
@@ -141,10 +143,13 @@ function PruebaCamara() {
   )
 }
 
-// Categoría "Colores": se desbloquea comprando "Paleta de colores" en la tienda.
+// Categoría "Colores": "Paleta de colores" (nivel 1) da las 7 paletas; su mejora
+// "Colores a tu gusto" (nivel 2) deja editar cada color.
 function Colores({ perfil, irATienda }) {
   const [paleta, setPaleta] = useState(leerPaleta)
   const tiene = perfil?.skin
+  const libres = perfil?.colores_libres
+  const mejora = perfil?.tienda?.find((a) => a.id === 'skin')?.siguiente_mejora
   function cambiar(nueva) {
     setPaleta(nueva)
     guardarPaleta(nueva)
@@ -162,8 +167,8 @@ function Colores({ perfil, irATienda }) {
             ))}
           </div>
           <p>
-            Elige entre {Object.keys(PALETAS).length} paletas o crea la tuya color por color. Se desbloquea con{' '}
-            <b>Paleta de colores</b> en la tienda (nivel 4).
+            Elige entre {Object.keys(PALETAS).length} paletas con <b>Paleta de colores</b> (tienda, nivel 4). Al mejorarla a
+            nivel 2 también puedes crear la tuya color por color.
           </p>
           <button className="azul" onClick={irATienda}>
             Ir a la tienda
@@ -174,7 +179,7 @@ function Colores({ perfil, irATienda }) {
   }
   return (
     <div className="tarjeta colores">
-      <h2>🎨 Colores</h2>
+      <h2>🎨 Paletas</h2>
       <div className="paletas">
         {Object.entries(PALETAS).map(([id, p]) => (
           <button
@@ -192,27 +197,290 @@ function Colores({ perfil, irATienda }) {
           </button>
         ))}
       </div>
-      <span className="campo-titulo">Tu paleta {elegida ? '' : '(personalizada)'}</span>
-      <div className="selectores-color">
+      <span className="campo-titulo">
+        Colores a tu gusto {libres && !elegida ? '(tu paleta)' : ''} {!libres && <span className="sello-nivel">NIVEL 2</span>}
+      </span>
+      <div className={`selectores-color ${libres ? '' : 'cerrados'}`}>
         {CAMPOS.map(([c, nombre]) => (
           <label key={c} className="selector-color">
-            <input type="color" value={paleta[c]} onChange={(e) => cambiar({ ...paleta, [c]: e.target.value })} />
+            <input
+              type="color"
+              value={paleta[c]}
+              disabled={!libres}
+              onChange={(e) => cambiar({ ...paleta, [c]: e.target.value })}
+            />
             <span>{nombre}</span>
           </label>
         ))}
       </div>
-      <small className="nota">Los cambios se ven al instante. El fondo animado también toma tus colores.</small>
+      {libres ? (
+        <small className="nota">Los cambios se ven al instante. El fondo animado también toma tus colores.</small>
+      ) : (
+        <div className="colores-candado">
+          <Icono nombre="candado" tamano={34} />
+          <p>
+            Mejora <b>Paleta de colores</b> a nivel 2 en la tienda para editar cada color
+            {mejora ? ` (${mejora.precio} monedas, nivel ${mejora.nivel ?? 1}).` : '.'}
+          </p>
+          <button className="azul" onClick={irATienda}>
+            Ir a la tienda
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
-export default function Ajustes({ avisar, perfil, irATienda }) {
-  const [datos, setDatos] = useState(null)
-  const [valores, setValores] = useState(null)
+// Deslizador de intensidad (0 a 100 %) para los ajustes de imagen.
+function Intensidad({ clave, etiqueta, valores, cambiar, min = 0, max = 100 }) {
+  return (
+    <Deslizador
+      etiqueta={etiqueta}
+      valor={valores[clave]}
+      min={min}
+      max={max}
+      paso={5}
+      sufijo="%"
+      fabrica={DEFECTO[clave]}
+      cambiar={(v) => cambiar({ [clave]: v })}
+    />
+  )
+}
+
+function Imagen({ valores: servidor, poner }) {
+  const [v, setV] = useState(apariencia)
+  const cambiar = (cambios) => {
+    fijarApariencia(cambios)
+    setV(apariencia())
+  }
+  const crtApagado = ['crt_lineas', 'crt_sombra', 'crt_curva', 'crt_resplandor'].every((c) => v[c] === 0)
+  return (
+    <>
+      <div className="tarjeta">
+        <h2>📺 Tele vieja (CRT)</h2>
+        <p className="nota">Todo en 0 % apaga el efecto. Los cambios se ven al instante.</p>
+        <Intensidad clave="crt_lineas" etiqueta="Líneas de la pantalla" valores={v} cambiar={cambiar} />
+        <Intensidad clave="crt_sombra" etiqueta="Sombra en las orillas" valores={v} cambiar={cambiar} />
+        <Intensidad clave="crt_curva" etiqueta="Esquinas curvas" valores={v} cambiar={cambiar} />
+        <Intensidad clave="crt_resplandor" etiqueta="Resplandor" valores={v} cambiar={cambiar} />
+        <div className="acciones-mini">
+          <button onClick={() => cambiar({ crt_lineas: 0, crt_sombra: 0, crt_curva: 0, crt_resplandor: 0 })} disabled={crtApagado}>
+            Apagar CRT
+          </button>
+          <button
+            onClick={() =>
+              cambiar({ crt_lineas: DEFECTO.crt_lineas, crt_sombra: DEFECTO.crt_sombra, crt_curva: DEFECTO.crt_curva, crt_resplandor: DEFECTO.crt_resplandor })
+            }
+          >
+            CRT de fábrica
+          </button>
+        </div>
+      </div>
+
+      <div className="tarjeta">
+        <h2>🌊 Fondo animado</h2>
+        <Intensidad clave="fondo_velocidad" etiqueta="Velocidad de la pintura" valores={v} cambiar={cambiar} max={200} />
+        <Intensidad clave="fondo_intensidad" etiqueta="Intensidad de los colores" valores={v} cambiar={cambiar} />
+        <small className="nota">En 0 % de velocidad el fondo se queda quieto; en 0 % de intensidad queda de un solo color.</small>
+      </div>
+
+      <div className="tarjeta">
+        <h2>🃏 Movimiento</h2>
+        <Intensidad clave="cartas" etiqueta="Cartas que se mecen e inclinan" valores={v} cambiar={cambiar} max={150} />
+        <Intensidad clave="particulas" etiqueta="Chispas, monedas y confeti" valores={v} cambiar={cambiar} max={150} />
+        <Intensidad clave="sacudidas" etiqueta="Sacudidas de pantalla" valores={v} cambiar={cambiar} max={150} />
+      </div>
+
+      <div className="tarjeta">
+        <h2>🔠 Pantalla</h2>
+        <Intensidad clave="texto" etiqueta="Tamaño del texto" valores={v} cambiar={cambiar} min={80} max={130} />
+        <div className="campo">
+          <span>Abrir en pantalla completa</span>
+          <Interruptor encendido={servidor.pantalla_completa} cambiar={poner('pantalla_completa')} no="No" si="Sí" />
+          <small className="nota">Se aplica la próxima vez que abras la app. F11 entra y sale cuando quieras.</small>
+        </div>
+        <button onClick={() => { restablecerApariencia(); setV(apariencia()) }}>Imagen de fábrica</button>
+      </div>
+    </>
+  )
+}
+
+function Sonido({ valores, datos, poner }) {
   const [efectos, setEfectos] = useState(volumenEfectos())
   const [musica, setMusica] = useState(modoMusica())
   const [volMusica, setVolMusica] = useState(volumenMusica())
-  const [crt, setCrt] = useState(localStorage.getItem('crt') !== '0')
+  return (
+    <>
+      <div className="tarjeta">
+        <h2>🔊 Efectos</h2>
+        <Deslizador
+          etiqueta="Volumen de efectos"
+          valor={Math.round(efectos * 100)}
+          min={0}
+          max={100}
+          paso={5}
+          sufijo="%"
+          cambiar={(v) => {
+            setEfectos(v / 100)
+            fijarVolumenEfectos(v / 100)
+          }}
+        />
+        <small className="nota">Clics, monedas, cartas y avisos. En 0 % la app queda en silencio (menos el screamer).</small>
+      </div>
+      <div className="tarjeta">
+        <h2>🎵 Música</h2>
+        <div className="campo">
+          <span>Cuándo suena</span>
+          <div className="interruptor tres">
+            {[
+              ['apagada', 'Apagada'],
+              ['sesion', 'Al estudiar'],
+              ['siempre', 'Siempre'],
+            ].map(([id, nombre]) => (
+              <button
+                key={id}
+                className={musica === id ? 'activo' : ''}
+                onClick={() => {
+                  setMusica(id)
+                  fijarModoMusica(id)
+                }}
+              >
+                {nombre}
+              </button>
+            ))}
+          </div>
+          <small className="nota">Al estudiar se vuelve más lenta y apagada. Se calla sola cuando te distraes o pausas, para que notes el silencio.</small>
+        </div>
+        {musica !== 'apagada' && (
+          <Deslizador
+            etiqueta="Volumen de música"
+            valor={Math.round(volMusica * 100)}
+            min={0}
+            max={100}
+            paso={5}
+            sufijo="%"
+            cambiar={(v) => {
+              setVolMusica(v / 100)
+              fijarVolumenMusica(v / 100)
+            }}
+          />
+        )}
+      </div>
+      <div className="tarjeta">
+        <h2>😱 Screamer</h2>
+        <Deslizador
+          etiqueta="Volumen del screamer"
+          valor={Math.round(valores.volumen_screamer * 100)}
+          min={10}
+          max={100}
+          paso={5}
+          sufijo="%"
+          fabrica={Math.round(datos.de_fabrica.volumen_screamer * 100)}
+          cambiar={(v) => poner('volumen_screamer')(v / 100)}
+        />
+        <small className="nota">Nunca baja de 10 %: el susto es parte del experimento. Se guarda con el botón de abajo.</small>
+      </div>
+    </>
+  )
+}
+
+function Experimento({ valores, poner }) {
+  return (
+    <>
+      <div className="tarjeta">
+        <h2>🧪 Experimento</h2>
+        <div className="campo">
+          <span>Modo</span>
+          <Interruptor
+            encendido={valores.modo === 'completo'}
+            cambiar={(v) => poner('modo')(v ? 'completo' : 'linea_base')}
+            no="Línea base"
+            si="Completo"
+          />
+          <small className="nota">
+            Línea base (días 1 a 3): solo registra, sin monedas, avisos ni screamers. Completo (días 4 a 10): todo el juego.
+          </small>
+        </div>
+        <div className="campo">
+          <span>Datos secretos en la terminal</span>
+          <Interruptor
+            encendido={valores.mostrar_datos_secretos}
+            cambiar={poner('mostrar_datos_secretos')}
+            no="Ocultos"
+            si="Visibles"
+          />
+          <small className="nota">Para probar. Durante el experimento déjalo en Ocultos para no ver cuántos strikes faltan.</small>
+        </div>
+      </div>
+      <div className="tarjeta">
+        <h2>🔔 Avisos</h2>
+        <div className="campo">
+          <span>Avisarme cuando me detecte</span>
+          <Interruptor encendido={valores.avisar_al_detectar} cambiar={poner('avisar_al_detectar')} no="No" si="Sí" />
+          <small className="nota">
+            Si te detecta con el celular, en una página prohibida o fuera de la cámara, te llega una notificación del sistema. No
+            dice cuántos strikes llevas. En la línea base no avisa.
+          </small>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Deteccion({ valores, datos, poner }) {
+  return (
+    <>
+      <div className="tarjeta">
+        <h2>📷 Cámara</h2>
+        <div className="campo">
+          <span>Usar la cámara</span>
+          <Interruptor encendido={valores.usar_camara} cambiar={poner('usar_camara')} no="Apagada" si="Encendida" />
+          <small className="nota">
+            Apagada: solo se vigila la computadora (páginas y juegos prohibidos), sin celular ni presencia. Se aplica desde la
+            siguiente sesión.
+          </small>
+        </div>
+      </div>
+      <div className="tarjeta">
+        <h2>⏱️ Tiempo para dar strike</h2>
+        <p className="nota">Segundos seguidos que debe durar la distracción para contar como strike.</p>
+        {UMBRALES.map(([clave, nombre]) => (
+          <Deslizador
+            key={clave}
+            etiqueta={nombre}
+            valor={valores[clave]}
+            min={datos.limites[clave].min}
+            max={Math.min(datos.limites[clave].max, 180)}
+            fabrica={datos.de_fabrica[clave]}
+            cambiar={poner(clave)}
+          />
+        ))}
+        <Deslizador
+          etiqueta="🧊 Descanso después de un strike"
+          valor={valores.enfriamiento_tras_strike_s}
+          min={datos.limites.enfriamiento_tras_strike_s.min}
+          max={120}
+          fabrica={datos.de_fabrica.enfriamiento_tras_strike_s}
+          cambiar={poner('enfriamiento_tras_strike_s')}
+        />
+      </div>
+      <PruebaCamara />
+    </>
+  )
+}
+
+const PESTAÑAS = [
+  ['imagen', '📺', 'Imagen'],
+  ['sonido', '🔊', 'Sonido'],
+  ['colores', '🎨', 'Colores'],
+  ['experimento', '🧪', 'Experimento'],
+  ['deteccion', '📷', 'Detección'],
+]
+
+export default function Ajustes({ avisar, perfil, irATienda }) {
+  const [datos, setDatos] = useState(null)
+  const [valores, setValores] = useState(null)
+  const [pestaña, setPestaña] = useState(() => sessionStorage.getItem('pestaña_ajustes') || 'imagen')
 
   useEffect(() => {
     obtener('/api/ajustes')
@@ -227,6 +495,11 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
   const hayCambios = JSON.stringify(valores) !== JSON.stringify(datos.valores)
   const poner = (clave) => (v) => setValores({ ...valores, [clave]: v })
 
+  function elegir(id) {
+    setPestaña(id)
+    sessionStorage.setItem('pestaña_ajustes', id)
+  }
+
   async function guardar(ruta, cuerpo) {
     try {
       const d = await enviar(ruta, cuerpo)
@@ -240,170 +513,46 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
     }
   }
 
+  const props = { valores, datos, poner }
   return (
     <div className="ajustes">
       <h1>Ajustes</h1>
 
-      <div className="rejilla-ajustes">
-        <Colores perfil={perfil} irATienda={irATienda} />
-        <div className="tarjeta">
-          <h2>🔊 Sonido y apariencia</h2>
-          <Deslizador
-            etiqueta="Volumen de efectos"
-            valor={Math.round(efectos * 100)}
-            min={0}
-            max={100}
-            paso={5}
-            sufijo="%"
-            cambiar={(v) => {
-              setEfectos(v / 100)
-              fijarVolumenEfectos(v / 100)
-            }}
-          />
-          <div className="campo">
-            <span>Música tranquila</span>
-            <div className="interruptor tres">
-              {[
-                ['apagada', 'Apagada'],
-                ['sesion', 'Al estudiar'],
-                ['siempre', 'Siempre'],
-              ].map(([id, nombre]) => (
-                <button
-                  key={id}
-                  className={musica === id ? 'activo' : ''}
-                  onClick={() => {
-                    setMusica(id)
-                    fijarModoMusica(id)
-                  }}
-                >
-                  {nombre}
-                </button>
-              ))}
-            </div>
-            <small className="nota">Al estudiar se vuelve más lenta y apagada. Se calla sola cuando te distraes o pausas, para que notes el silencio.</small>
-          </div>
-          <div className="campo">
-            <span>Efecto de tele vieja (CRT)</span>
-            <Interruptor
-              encendido={crt}
-              cambiar={(v) => {
-                setCrt(v)
-                localStorage.setItem('crt', v ? '1' : '0')
-                document.body.classList.toggle('sin-crt', !v)
-              }}
-              no="Apagado"
-              si="Encendido"
-            />
-          </div>
-          {musica !== 'apagada' && (
-            <Deslizador
-              etiqueta="Volumen de música"
-              valor={Math.round(volMusica * 100)}
-              min={0}
-              max={100}
-              paso={5}
-              sufijo="%"
-              cambiar={(v) => {
-                setVolMusica(v / 100)
-                fijarVolumenMusica(v / 100)
-              }}
-            />
-          )}
-        </div>
-
-        <div className="tarjeta">
-          <h2>🧪 Experimento</h2>
-          <div className="campo">
-            <span>Modo</span>
-            <Interruptor
-              encendido={valores.modo === 'completo'}
-              cambiar={(v) => poner('modo')(v ? 'completo' : 'linea_base')}
-              no="Línea base"
-              si="Completo"
-            />
-            <small className="nota">
-              Línea base (días 1 a 3): solo registra, sin monedas, avisos ni screamers. Completo (días 4 a 10): todo
-              el juego.
-            </small>
-          </div>
-          <div className="campo">
-            <span>Usar la cámara</span>
-            <Interruptor encendido={valores.usar_camara} cambiar={poner('usar_camara')} no="Apagada" si="Encendida" />
-            <small className="nota">
-              Apagada: solo se vigila la computadora (páginas y juegos prohibidos), sin celular ni presencia. Se aplica
-              desde la siguiente sesión.
-            </small>
-          </div>
-          <div className="campo">
-            <span>Datos secretos en la terminal</span>
-            <Interruptor
-              encendido={valores.mostrar_datos_secretos}
-              cambiar={poner('mostrar_datos_secretos')}
-              no="Ocultos"
-              si="Visibles"
-            />
-            <small className="nota">
-              Para probar. Durante el experimento déjalo en Ocultos para no ver cuántos strikes faltan.
-            </small>
-          </div>
-          <div className="campo">
-            <span>Abrir en pantalla completa</span>
-            <Interruptor encendido={valores.pantalla_completa} cambiar={poner('pantalla_completa')} no="No" si="Sí" />
-            <small className="nota">Se aplica la próxima vez que abras la app. F11 entra y sale cuando quieras.</small>
-          </div>
-          <div className="campo">
-            <span>Avisarme cuando me detecte</span>
-            <Interruptor encendido={valores.avisar_al_detectar} cambiar={poner('avisar_al_detectar')} no="No" si="Sí" />
-            <small className="nota">Si te detecta con el celular, en una página prohibida o fuera de la cámara, te llega una notificación de Windows. No dice cuántos strikes llevas. En la línea base no avisa.</small>
-          </div>
-          <Deslizador
-            etiqueta="Volumen del screamer"
-            valor={Math.round(valores.volumen_screamer * 100)}
-            min={10}
-            max={100}
-            paso={5}
-            sufijo="%"
-            fabrica={Math.round(datos.de_fabrica.volumen_screamer * 100)}
-            cambiar={(v) => poner('volumen_screamer')(v / 100)}
-          />
-        </div>
-
-        <div className="tarjeta">
-          <h2>⏱️ Tiempo para dar strike</h2>
-          <p className="nota">Segundos seguidos que debe durar la distracción para contar como strike.</p>
-          {UMBRALES.map(([clave, nombre]) => (
-            <Deslizador
-              key={clave}
-              etiqueta={nombre}
-              valor={valores[clave]}
-              min={datos.limites[clave].min}
-              max={Math.min(datos.limites[clave].max, 180)}
-              fabrica={datos.de_fabrica[clave]}
-              cambiar={poner(clave)}
-            />
-          ))}
-          <Deslizador
-            etiqueta="🧊 Descanso después de un strike"
-            valor={valores.enfriamiento_tras_strike_s}
-            min={datos.limites.enfriamiento_tras_strike_s.min}
-            max={120}
-            fabrica={datos.de_fabrica.enfriamiento_tras_strike_s}
-            cambiar={poner('enfriamiento_tras_strike_s')}
-          />
-        </div>
-
-        <PruebaCamara />
+      <div className="pestañas-ajustes" role="tablist">
+        {PESTAÑAS.map(([id, icono, nombre]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={pestaña === id}
+            data-sfx="tab"
+            className={pestaña === id ? 'activo' : ''}
+            onClick={() => elegir(id)}
+          >
+            <span aria-hidden="true">{icono}</span> {nombre}
+          </button>
+        ))}
       </div>
 
-      <div className="acciones">
-        <button className="primario" disabled={!hayCambios} onClick={() => guardar('/api/ajustes', valores)}>
-          Guardar cambios
-        </button>
-        <button disabled={!hayCambios} onClick={() => setValores(datos.valores)}>
-          Deshacer
-        </button>
-        <button onClick={() => guardar('/api/ajustes/restablecer')}>Volver a los de fábrica</button>
+      <div className="rejilla-ajustes" key={pestaña}>
+        {pestaña === 'imagen' && <Imagen {...props} />}
+        {pestaña === 'sonido' && <Sonido {...props} />}
+        {pestaña === 'colores' && <Colores perfil={perfil} irATienda={irATienda} />}
+        {pestaña === 'experimento' && <Experimento {...props} />}
+        {pestaña === 'deteccion' && <Deteccion {...props} />}
       </div>
+
+      {(pestaña !== 'colores' || hayCambios) && (
+        <div className={`acciones barra-guardar ${hayCambios ? 'fija' : ''}`}>
+          {hayCambios && <span className="nota">Tienes cambios sin guardar</span>}
+          <button className="primario" disabled={!hayCambios} onClick={() => guardar('/api/ajustes', valores)}>
+            Guardar cambios
+          </button>
+          <button disabled={!hayCambios} onClick={() => setValores(datos.valores)}>
+            Deshacer
+          </button>
+          <button onClick={() => guardar('/api/ajustes/restablecer')}>Volver a los de fábrica</button>
+        </div>
+      )}
     </div>
   )
 }

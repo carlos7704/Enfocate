@@ -235,7 +235,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
                   title={a.motivo || a.efecto}
                   onClick={(e) => comprar(a.id, e.currentTarget)}
                 >
-                  <span className="icono-art">{ARTICULOS[a.id]?.icono}</span>
+                  <span className="icono-art"><Icono nombre={ARTICULOS[a.id]?.svg} tamano={34} /></span>
                   <span>{ARTICULOS[a.id]?.nombre}</span>
                   <small>{a.disponible ? `${a.precio} 🪙` : a.motivo}</small>
                 </button>

@@ -215,6 +215,11 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
       <div className="tienda-propia-cabeza">
         <h2>🏪 Tu tienda</h2>
         <p className="nota">Premios reales que tú eliges. Canjéalos con tus monedas cuando no estés en sesión.</p>
+        {datos.espacio && (
+          <span className="espacio-tienda">
+            Espacio {datos.recompensas.length}/{datos.espacio}
+          </span>
+        )}
       </div>
       <div className="rejilla cupones">
         {datos.recompensas.map((r, i) => (
@@ -251,10 +256,18 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
             {r.motivo && <small className="motivo">{r.motivo}</small>}
           </div>
         ))}
-        <button className="cupon cupon-nuevo carta" data-sfx="abrir" onClick={() => setEditando({})}>
-          <span className="cupon-mas">+</span>
-          Crear recompensa
-        </button>
+        {!datos.espacio || datos.recompensas.length < datos.espacio ? (
+          <button className="cupon cupon-nuevo carta" data-sfx="abrir" onClick={() => setEditando({})}>
+            <span className="cupon-mas">+</span>
+            Crear recompensa
+          </button>
+        ) : (
+          <div className="cupon cupon-nuevo cupon-lleno">
+            <Icono nombre="candado" tamano={40} />
+            Tu tienda está llena
+            <small>Mejora la Tienda personalizada (arriba) para tener más espacio.</small>
+          </div>
+        )}
       </div>
       {editando && (
         <Editor

@@ -94,9 +94,24 @@
     {
       "id": "congelador_racha",
       "precio": 100,
-      "limite": "maximo_2_guardados",
+      "limite": "guardados",
       "nivel": 2,
-      "efecto": "Salva la racha si fallas un día"
+      "efecto": "Salva la racha si fallas un día",
+      "capacidad": 1,
+      "mejoras": [
+        {
+          "precio": 80,
+          "nivel": 3,
+          "capacidad": 2,
+          "efecto": "Guarda hasta 2 congeladores"
+        },
+        {
+          "precio": 150,
+          "nivel": 5,
+          "capacidad": 3,
+          "efecto": "Guarda hasta 3 congeladores"
+        }
+      ]
     },
     {
       "id": "escudo",
@@ -110,14 +125,42 @@
       "precio": 100,
       "limite": "permanente",
       "nivel": 1,
-      "efecto": "Abre tu propia tienda: crea recompensas reales con icono, imagen, precio y límites"
+      "efecto": "Abre tu propia tienda: crea recompensas reales con icono, imagen, precio y límites",
+      "capacidad": 1,
+      "mejoras": [
+        {
+          "precio": 60,
+          "nivel": 1,
+          "capacidad": 3,
+          "efecto": "Espacio para 3 recompensas"
+        },
+        {
+          "precio": 120,
+          "nivel": 3,
+          "capacidad": 5,
+          "efecto": "Espacio para 5 recompensas"
+        },
+        {
+          "precio": 200,
+          "nivel": 5,
+          "capacidad": 8,
+          "efecto": "Espacio para 8 recompensas"
+        }
+      ]
     },
     {
       "id": "skin",
       "precio": 300,
       "limite": "permanente",
       "nivel": 4,
-      "efecto": "Desbloquea la categoría Colores en Ajustes: 7 paletas o la tuya propia"
+      "efecto": "Desbloquea la sección Colores en Ajustes con 7 paletas",
+      "mejoras": [
+        {
+          "precio": 200,
+          "nivel": 5,
+          "efecto": "Colores a tu gusto: edita cada color de tu paleta"
+        }
+      ]
     }
   ],
   "misiones_diarias": {
@@ -252,5 +295,9 @@
     "costo_crear": 20,
     "dias_candado": 7,
     "costo_cambio_limite": 20
+  },
+  "oferta_del_dia": {
+    "_nota": "Cada día un artículo sale con descuento (no aplica a mejoras).",
+    "descuento": 0.2
   }
 }

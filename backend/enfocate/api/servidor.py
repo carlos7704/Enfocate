@@ -149,6 +149,10 @@ def crear_app(
     def comprar(datos: Compra):
         return accion(c.comprar, datos.articulo)
 
+    @app.post("/api/tienda/mejorar")
+    def mejorar(datos: Compra):
+        return accion(c.mejorar, datos.articulo)
+
     @app.post("/api/jefe-semanal")
     def jefe(datos: Meta):
         accion(c.fijar_meta_semanal, datos.horas)

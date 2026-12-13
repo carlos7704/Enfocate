@@ -7,10 +7,12 @@ import '@fontsource/nunito/900.css'
 import App from './App.jsx'
 import { activarRespuestasGlobales } from './efectos.js'
 import { activarCartas } from './cartas.js'
+import { aplicarApariencia } from './apariencia.js'
 import './estilos.css'
 
 activarRespuestasGlobales()
 activarCartas()
+aplicarApariencia()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

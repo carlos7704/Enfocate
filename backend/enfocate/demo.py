@@ -69,6 +69,10 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
     # Tienda personalizada abierta con recompensas que inventó el usuario.
     db.agregar_movimiento(ahora - timedelta(days=20), -100, 0, "compra:tienda_personalizada")
     db.agregar_articulo("tienda_personalizada", ahora - timedelta(days=20), None)
+    # Dos mejoras de la tienda propia (espacio para 5) y una del congelador (guarda 2).
+    for dias, articulo, precio in [(20, "tienda_personalizada", 60), (12, "tienda_personalizada", 120), (10, "congelador_racha", 80)]:
+        db.agregar_movimiento(ahora - timedelta(days=dias), -precio, 0, f"mejora:{articulo}")
+        db.agregar_articulo(f"mejora:{articulo}", ahora - timedelta(days=dias), None, usado=True)
     for datos in [
         {"nombre": "Un episodio de mi serie", "descripcion": "Solo uno, ¡de verdad!", "icono": "📺", "precio": 120, "limite": 1, "periodo": "dia"},
         {"nombre": "30 min de videojuegos", "descripcion": "Después de terminar la tarea del día", "icono": "🎮", "precio": 150, "limite": 2, "periodo": "semana"},

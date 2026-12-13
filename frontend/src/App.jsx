@@ -5,7 +5,7 @@ import { desbloquearAudio, sfx } from './sonido.js'
 import { musicaEscena } from './musica.js'
 import { destello, letrero, sacudir } from './efectos.js'
 import { conTransicion } from './transiciones.js'
-import { aplicarPaleta, CLASICO, leerPaleta } from './temas.js'
+import { aplicarPaleta, CLASICO, esPredefinida, leerPaleta } from './temas.js'
 import { empezar, propuestaRapida, ultimoArranque } from './arranque.js'
 import Inicio from './vistas/Inicio.jsx'
 import Sesion from './vistas/Sesion.jsx'
@@ -140,10 +140,11 @@ export default function App() {
   useEffect(recargarPerfil, [recargarPerfil])
 
   useEffect(() => {
-    // La paleta personalizada solo se usa si compraste "Paleta de colores" en la tienda.
-    aplicarPaleta(perfil?.skin ? leerPaleta() : CLASICO)
-    if (localStorage.getItem('crt') === '0') document.body.classList.add('sin-crt')
-  }, [perfil?.skin])
+    // Con "Paleta de colores" se usan las 7 paletas; tus propios colores piden la mejora
+    // "Colores a tu gusto" (nivel 2 del artículo).
+    const p = leerPaleta()
+    aplicarPaleta(perfil?.skin && (perfil.colores_libres || esPredefinida(p)) ? p : CLASICO)
+  }, [perfil?.skin, perfil?.colores_libres])
 
   // Acción genérica: llama al servidor y muestra el error de las reglas si lo hay.
   const accion = useCallback(

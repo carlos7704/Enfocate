@@ -27,6 +27,11 @@ const aRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 const aHex = (rgb) => '#' + rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 const mezcla = (a, b, k) => aHex(aRgb(a).map((v, i) => v + (aRgb(b)[i] - v) * k))
 
+// ¿Es una de las 7 paletas de fábrica? (las personalizadas piden la mejora de nivel 2)
+export function esPredefinida(p) {
+  return Object.values(PALETAS).some((q) => CAMPOS.every(([c]) => q[c].toLowerCase() === (p[c] || '').toLowerCase()))
+}
+
 export function leerPaleta() {
   try {
     const p = JSON.parse(localStorage.getItem('paleta') || 'null')
