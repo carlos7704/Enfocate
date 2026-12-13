@@ -51,7 +51,7 @@ function BotonCompra({ precio, original, disabled, caro, onComprar, className = 
       <span className="boton-compra-texto">
         {original && original !== precio && <s>{original}</s>}
         {precio} <Icono nombre="moneda" tamano={18} />
-        {mantener && !disabled && <small>{llenando ? 'mantén…' : 'mantén presionado'}</small>}
+        {mantener && !disabled && <small>{llenando ? '…' : 'mantén'}</small>}
       </span>
     </button>
   )
@@ -83,11 +83,13 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
       {a.oferta && <span className="cinta-oferta">−{Math.round(a.descuento * 100)}%</span>}
       <div className="articulo-cabeza">
         <div className="icono">
-          {a.desbloqueado ? <Icono nombre={info.svg} tamano={46} /> : <Icono nombre="candado" tamano={40} />}
+          {a.desbloqueado ? <Icono nombre={info.svg} tamano={34} /> : <Icono nombre="candado" tamano={30} />}
         </div>
-        <Niveles hechas={a.nivel_mejora} total={a.mejoras_total} />
+        <div className="articulo-titulo">
+          <h3>{info.nombre || a.id}</h3>
+          <Niveles hechas={a.nivel_mejora} total={a.mejoras_total} />
+        </div>
       </div>
-      <h3>{info.nombre || a.id}</h3>
       <p>{a.efecto}</p>
 
       {a.guardados !== null && a.guardados !== undefined && (
@@ -136,8 +138,9 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
         <div className="mejora">
           {sig ? (
             <>
+              <div className="mejora-fila">
               <span className="mejora-titulo">
-                <Icono nombre="arriba" tamano={16} /> Nivel {a.nivel_mejora + 2}: {sig.efecto}
+                <Icono nombre="arriba" tamano={16} /> Nv {a.nivel_mejora + 2}: {sig.efecto}
               </span>
               <BotonCompra
                 className="azul"
@@ -146,6 +149,7 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
                 caro={sigCara}
                 onComprar={(b) => mejorar(a.id, b)}
               />
+              </div>
               {sig.motivo && <small className={`motivo ${sigCara ? 'falta' : ''}`}>{sig.motivo}</small>}
             </>
           ) : (
