@@ -96,8 +96,9 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   }
 
   async function terminar(forzar = false) {
-    const r = await accion('/api/sesion/terminar', { forzar })
-    if (r) setConfirmarSalida(false)
+    // Si sale bien, el aviso se queda hasta que cambia la pantalla (cerrarlo antes
+    // dejaba ver la sesión un instante: ese era el parpadeo).
+    await accion('/api/sesion/terminar', { forzar })
   }
 
   return (

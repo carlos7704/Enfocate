@@ -875,10 +875,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .vista-animada > * > :nth-child(n+5) { animation-delay: 240ms; }
 
 /* Cambio de pantalla con fundido (View Transitions): sale rápido, entra suave. */
-::view-transition-old(root) { animation: vt-sale 160ms ease-in both; }
-::view-transition-new(root) { animation: vt-entra 300ms cubic-bezier(.16, 1, .3, 1) both; }
+/* Solo el contenido central se funde. El fondo, el encabezado y la barra lateral NO
+   (antes se fundía toda la pantalla y se veía un "bajón" oscuro, como parpadeo). */
+.vista-animada { view-transition-name: vista; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-group(vista) { animation-duration: 0s; }
+/* Cada foto conserva su tamaño real (si no, se estira y parece zoom). */
+::view-transition-old(vista), ::view-transition-new(vista) { width: auto; height: auto; overflow: clip; }
+::view-transition-old(vista) { animation: vt-sale 140ms ease-in both; }
+::view-transition-new(vista) { animation: vt-entra 280ms 40ms cubic-bezier(.16, 1, .3, 1) both; }
 @keyframes vt-sale { to { opacity: 0; } }
-@keyframes vt-entra { from { opacity: 0; } }
+@keyframes vt-entra { from { opacity: 0; transform: translateY(6px); } }
 
 /* CRT suave (se puede apagar en Ajustes). */
 .crt-lineas { background: repeating-linear-gradient(to bottom, transparent 0 2px, #00000038 2px 3px); mix-blend-mode: normal; opacity: .35; }
