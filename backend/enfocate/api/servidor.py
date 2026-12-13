@@ -11,7 +11,7 @@ import asyncio
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -64,6 +64,7 @@ def crear_app(
     simulador=None,
     al_terminar_screamer=None,
     fuente=None,
+    vista_previa=None,
 ) -> FastAPI:
     app = FastAPI(title="Enfocate")
     c = controlador
@@ -148,6 +149,44 @@ def crear_app(
     @app.post("/api/listas/restablecer")
     def restablecer_listas():
         return accion(c.restablecer_listas_pc)
+
+    @app.get("/api/ajustes")
+    def ajustes():
+        return c.ajustes()
+
+    @app.post("/api/ajustes")
+    def guardar_ajustes(datos: dict):
+        return accion(c.guardar_ajustes, datos)
+
+    @app.post("/api/ajustes/restablecer")
+    def restablecer_ajustes():
+        return accion(c.restablecer_ajustes)
+
+    def _revisar_prueba_camara():
+        if vista_previa is None:
+            raise HTTPException(status_code=409, detail="En modo --simulado no se usa la cámara.")
+        if c.fase != "inicio":
+            vista_previa.detener()
+            raise HTTPException(status_code=409, detail="La prueba de cámara solo funciona fuera de una sesión.")
+
+    @app.get("/api/camara/prueba")
+    def prueba_camara():
+        _revisar_prueba_camara()
+        return vista_previa.pedir()
+
+    @app.get("/api/camara/cuadro")
+    def cuadro_camara():
+        _revisar_prueba_camara()
+        vista_previa.pedir()
+        if not vista_previa.jpeg:
+            return Response(status_code=204)
+        return Response(vista_previa.jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/camara/prueba/detener")
+    def detener_prueba_camara():
+        if vista_previa:
+            vista_previa.detener()
+        return {"ok": True}
 
     @app.post("/api/screamer/terminado")
     def screamer_terminado():

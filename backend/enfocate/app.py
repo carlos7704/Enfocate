@@ -26,6 +26,7 @@ from enfocate.config import MEDIA_DIR, cargar
 from enfocate.db.base import RUTA_POR_DEFECTO, BaseDatos
 from enfocate.motor.depuracion import linea_depuracion
 from enfocate.servicio.controlador import Controlador
+from enfocate.detector.vista_previa import VistaPrevia
 from enfocate.servicio.fuentes import FuenteReal, FuenteSimuladaConPC
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -60,13 +61,15 @@ class Ventana:
             pass
 
 
-def ciclo(controlador: Controlador, fuente, parar: threading.Event, depurar: bool) -> None:
+def ciclo(controlador: Controlador, fuente, parar: threading.Event, vista_previa=None) -> None:
     """Varias veces por segundo: lee las distracciones y se las pasa al controlador."""
     corriendo = False
     ultimo_debug = 0.0
     while not parar.is_set():
         en_sesion = controlador.fase in ("activa", "pausada")
         if en_sesion and not corriendo:
+            if vista_previa:
+                vista_previa.detener(esperar=3)  # la cámara no se puede usar dos veces a la vez
             fuente.iniciar()
             corriendo = True
         elif not en_sesion and corriendo:
@@ -75,6 +78,8 @@ def ciclo(controlador: Controlador, fuente, parar: threading.Event, depurar: boo
         controlador.tick(fuente.activas() if controlador.fase == "activa" else set())
 
         ahora = time.monotonic()
+        # Se lee cada vez porque se puede cambiar desde la pantalla Ajustes.
+        depurar = controlador.reglas["depuracion"]["mostrar_datos_secretos"]
         if depurar and controlador.motor and controlador.fase == "activa" and ahora - ultimo_debug >= 5:
             ultimo_debug = ahora
             print(linea_depuracion(controlador.motor, ahora), "| distracciones:", sorted(fuente.activas()) or "ninguna")
@@ -96,7 +101,6 @@ def main() -> None:
     reglas = cargar("reglas")
     economia = cargar("economia")
     puerto = reglas["servidor"]["puerto"]
-    depurar = reglas["depuracion"]["mostrar_datos_secretos"]
 
     ruta_db = Path(args.db) if args.db else (
         RUTA_POR_DEFECTO.with_name("enfocate_simulado.db") if args.simulado else RUTA_POR_DEFECTO
@@ -116,12 +120,13 @@ def main() -> None:
 
     from enfocate.api.servidor import crear_app
 
-    app = crear_app(controlador, MEDIA_DIR, FRONTEND_DIST, simulador, ventana.fin_screamer, fuente)
+    vista_previa = None if args.simulado else VistaPrevia(reglas)
+    app = crear_app(controlador, MEDIA_DIR, FRONTEND_DIST, simulador, ventana.fin_screamer, fuente, vista_previa)
     servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning"))
     threading.Thread(target=servidor.run, daemon=True).start()
 
     parar = threading.Event()
-    threading.Thread(target=ciclo, args=(controlador, fuente, parar, depurar), daemon=True).start()
+    threading.Thread(target=ciclo, args=(controlador, fuente, parar, vista_previa), daemon=True).start()
 
     url = f"http://127.0.0.1:{puerto}"
     print(f"Enfocate corriendo en {url}  (base de datos: {ruta_db})")

@@ -784,3 +784,31 @@ main { max-width: min(1500px, 94vw); }
 @media (prefers-reduced-motion: reduce) {
   .vista-animada, .tutorial-extras span, .tutorial-mascota { animation: none; }
 }
+
+/* ---------- Paquete 3: Ajustes y prueba de cámara ---------- */
+.ajustes { display: flex; flex-direction: column; gap: 16px; }
+.ajustes > h1 { margin-bottom: 0; }
+.rejilla-ajustes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.rejilla-ajustes .tarjeta { display: flex; flex-direction: column; gap: 16px; }
+.rejilla-ajustes h2, .rejilla-ajustes p { margin: 0; }
+.campo { display: flex; flex-direction: column; gap: 8px; }
+.campo > span, .deslizador-cabeza { font-weight: 700; }
+.deslizador { display: flex; flex-direction: column; gap: 6px; }
+.deslizador-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.deslizador-cabeza b { font-family: var(--pixel); font-size: .65rem; color: var(--acento); white-space: nowrap; }
+.deslizador input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; padding: 0; background: #0009; border: 2px solid var(--borde); cursor: pointer; }
+.deslizador input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 22px; background: var(--acento); border: 2px solid #000; box-shadow: 0 0 10px var(--acento); }
+.deslizador input[type=range]::-moz-range-thumb { width: 18px; height: 22px; background: var(--acento); border: 2px solid #000; border-radius: 0; box-shadow: 0 0 10px var(--acento); }
+.interruptor { display: flex; }
+.interruptor button { flex: 1; border-radius: 0; }
+.interruptor button + button { border-left: none; }
+.interruptor button.activo { background: var(--acento); color: #04121a; border-color: var(--acento); box-shadow: 0 0 12px color-mix(in srgb, var(--acento) 60%, transparent); }
+.prueba-camara { grid-column: 1 / -1; }
+.pantalla-camara { position: relative; aspect-ratio: 4 / 3; max-width: 640px; width: 100%; margin: 0 auto; background: #000; border: 3px solid var(--borde); overflow: hidden; }
+.pantalla-camara img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+.pantalla-camara::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0003 0 2px, transparent 2px 4px); }
+.pantalla-mensaje { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--suave); animation: parpadeo 1.4s steps(2) infinite; }
+.prueba-camara .chips { justify-content: center; }
+.chip-estado { padding: 6px 10px; border: 2px solid var(--borde); color: var(--suave); font-weight: 600; transition: all .2s; }
+.chip-estado.bueno { border-color: var(--bueno); color: var(--bueno); box-shadow: 0 0 10px color-mix(in srgb, var(--bueno) 40%, transparent); }
+.chip-estado.malo { border-color: var(--malo); color: var(--malo); box-shadow: 0 0 10px color-mix(in srgb, var(--malo) 40%, transparent); animation: parpadeo .6s steps(2) infinite; }

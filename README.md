@@ -46,6 +46,10 @@ cd ..
 
 ## Usar la app
 
+**Lo más fácil (Windows):** doble clic en `Iniciar Enfocate.bat`. La primera vez instala todo solo. Para probar sin cámara usa `Iniciar Enfocate (simulado).bat`. Con `Crear acceso directo.bat` te queda un icono en el escritorio. En macOS o Linux: `./iniciar_enfocate.sh`.
+
+A mano, desde la terminal:
+
 ```
 cd backend
 python -m enfocate.app               # con cámara y PC reales
@@ -55,8 +59,7 @@ python -m enfocate.app --navegador   # en tu navegador en vez de una ventana pro
 
 - La base de datos vive en `~/.enfocate/enfocate.db` (el modo simulado usa `enfocate_simulado.db`, aparte).
 - Pon tus screamers (mp4, webm, mkv, mov o avi) en `media/screamers/`. Sin videos, el screamer es un destello rojo con sonido.
-- `depuracion.mostrar_datos_secretos` en `config/reglas.json` muestra en la terminal el contador y el límite secretos. Ponlo en `false` durante el experimento.
-- `modo_experimento.modo` en `config/reglas.json`: `linea_base` para los días 1 a 3 (registra en silencio, sin monedas ni screamers) y `completo` para los días 4 a 10.
+- En la pestaña **Ajustes** cambias, sin tocar archivos: el modo del experimento (`linea_base` para los días 1 a 3, `completo` para los días 4 a 10), si se ven los datos secretos en la terminal (déjalo en Ocultos durante el experimento), los segundos para dar strike, el volumen y la música. También tiene una prueba de cámara en vivo. Lo que cambies ahí se guarda en la base de datos y tiene prioridad sobre `config/reglas.json`.
 
 ## Correr las pruebas
 

@@ -41,6 +41,8 @@ Pasos 1 a 8 hechos (estructura, cámara, motor de strikes, PC, SQLite, servidor 
 
 - App completa: `python -m enfocate.app` (desde `backend`). `--simulado` usa botones en vez de cámara (la PC sí se vigila de verdad). La interfaz se compila con `npm run build` en `frontend`.
 - `servicio/controlador.py` es el único dueño del estado del juego; `api/servidor.py` lo expone a React; `app.py` lo arranca todo.
+- Ajustes editables desde la app (umbrales, modo del experimento, datos secretos, volumen del screamer) se guardan en la DB (ajuste `ajustes`) y se aplican encima de `config/reglas.json` en `Controlador._aplicar_ajustes`.
+- Para abrir con doble clic: `Iniciar Enfocate.bat` (Windows) e `iniciar_enfocate.sh` (macOS/Linux).
 - `depuracion.mostrar_datos_secretos` en `config/reglas.json` muestra el contador y el límite secretos en la terminal. Debe ir en `false` durante el experimento y nunca llegar a React.
 - Commits con autor `carlos7704 <210426814+carlos7704@users.noreply.github.com>` para que cuenten como contribuciones de Carlos.
 

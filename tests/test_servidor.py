@@ -88,3 +88,19 @@ def test_listas_por_api(cliente):
     r = cliente.post("/api/listas", json={"sitios_prohibidos": []})
     assert r.status_code == 400
     assert cliente.get("/api/listas").json()["sitios_prohibidos"] == ["youtube"]
+
+
+def test_ajustes_por_api(cliente):
+    r = cliente.get("/api/ajustes").json()
+    assert r["valores"]["pagina_o_juego_prohibido"] == r["de_fabrica"]["pagina_o_juego_prohibido"]
+    r = cliente.post("/api/ajustes", json={"pagina_o_juego_prohibido": 4, "modo": "linea_base"}).json()
+    assert r["valores"]["pagina_o_juego_prohibido"] == 4
+    assert cliente.get("/api/estado").json()["modo"] == "linea_base"
+    assert cliente.post("/api/ajustes", json={"camara_tapada": 9999}).status_code == 400
+    assert cliente.post("/api/ajustes", json={"inventado": 1}).status_code == 400
+    r = cliente.post("/api/ajustes/restablecer").json()
+    assert r["valores"] == r["de_fabrica"]
+
+
+def test_prueba_camara_en_simulado_avisa(cliente):
+    assert cliente.get("/api/camara/prueba").status_code == 409

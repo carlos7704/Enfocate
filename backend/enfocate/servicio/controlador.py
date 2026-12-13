@@ -8,6 +8,7 @@ Fases: inicio -> activa <-> pausada -> por_cerrar -> inicio
 - por_cerrar: se acabó el tiempo o terminaste antes; falta decir si cumpliste la misión.
 """
 
+import copy
 import json
 import random
 import threading
@@ -35,6 +36,21 @@ ARTICULOS_DE_SESION = {"1_por_sesion", "1_por_dia"}
 
 # Listas de distracciones de la computadora que Carlos puede editar desde la app.
 # Los valores de config/reglas.json son los de fábrica; los cambios se guardan en la base de datos.
+# Ajustes que Carlos puede cambiar desde la pantalla Ajustes: (ruta en reglas, mínimo, máximo).
+AJUSTES_NUMERICOS = {
+    "celular_en_mano": (("segundos_para_contar", "celular_en_mano"), 2, 300),
+    "pagina_o_juego_prohibido": (("segundos_para_contar", "pagina_o_juego_prohibido"), 2, 300),
+    "mirada_fuera": (("segundos_para_contar", "mirada_fuera"), 2, 300),
+    "nadie_frente_a_camara": (("segundos_para_contar", "nadie_frente_a_camara"), 5, 600),
+    "camara_tapada": (("segundos_para_contar", "camara_tapada"), 2, 300),
+    "enfriamiento_tras_strike_s": (("enfriamiento_tras_strike_s",), 5, 300),
+    "volumen_screamer": (("screamer", "volumen_maximo"), 0.1, 1.0),
+}
+AJUSTES_OTROS = {
+    "modo": (("modo_experimento", "modo"), ("linea_base", "completo")),
+    "mostrar_datos_secretos": (("depuracion", "mostrar_datos_secretos"), (True, False)),
+}
+
 LISTAS_PC = ("lista_negra_procesos", "sitios_prohibidos", "sitios_permitidos")
 MAXIMO_POR_LISTA = 200
 
@@ -54,9 +70,13 @@ class Controlador:
         reloj=time.monotonic,
         ahora_dt=datetime.now,
     ):
+        # Las reglas de fábrica (config/reglas.json) más lo que Carlos cambió en Ajustes.
+        # self.reglas se actualiza "en su lugar" para que quien la tenga guardada vea los cambios.
+        self._reglas_base = copy.deepcopy(reglas)
         self.reglas = reglas
         self.economia = economia
         self.db = db
+        self._aplicar_ajustes()
         self._carpeta_screamers = carpeta_screamers
         self._rng = rng or random.Random()
         self._reloj = reloj
@@ -443,6 +463,81 @@ class Controlador:
             self._requiere("inicio")
             self.db.guardar_ajuste("listas_pc", "{}")
             return self.listas_pc()
+
+    # ------------------------------------------------------------------ ajustes
+
+    @staticmethod
+    def _leer(reglas: dict, ruta: tuple):
+        valor = reglas
+        for clave in ruta:
+            valor = valor[clave]
+        return valor
+
+    @staticmethod
+    def _escribir(reglas: dict, ruta: tuple, valor) -> None:
+        for clave in ruta[:-1]:
+            reglas = reglas[clave]
+        reglas[ruta[-1]] = valor
+
+    def _ajustes_guardados(self) -> dict:
+        try:
+            return json.loads(self.db.ajuste("ajustes", "{}") or "{}")
+        except ValueError:
+            return {}
+
+    def _aplicar_ajustes(self) -> None:
+        nuevas = copy.deepcopy(self._reglas_base)
+        rutas = {k: v[0] for k, v in {**AJUSTES_NUMERICOS, **AJUSTES_OTROS}.items()}
+        for clave, valor in self._ajustes_guardados().items():
+            if clave in rutas:
+                self._escribir(nuevas, rutas[clave], valor)
+        self.reglas.clear()
+        self.reglas.update(nuevas)
+
+    def ajustes(self) -> dict:
+        """Valores actuales, los de fábrica y los límites de cada ajuste."""
+        todos = {**AJUSTES_NUMERICOS, **AJUSTES_OTROS}
+        return {
+            "valores": {k: self._leer(self.reglas, v[0]) for k, v in todos.items()},
+            "de_fabrica": {k: self._leer(self._reglas_base, v[0]) for k, v in todos.items()},
+            "limites": {k: {"min": v[1], "max": v[2]} for k, v in AJUSTES_NUMERICOS.items()},
+            "opciones": {k: list(v[1]) for k, v in AJUSTES_OTROS.items()},
+        }
+
+    def guardar_ajustes(self, cambios: dict) -> dict:
+        with self._lock:
+            # Igual que las listas: no se cambian las reglas a mitad de una sesión.
+            self._requiere("inicio")
+            guardados = self._ajustes_guardados()
+            for clave, valor in cambios.items():
+                if clave in AJUSTES_NUMERICOS:
+                    _, minimo, maximo = AJUSTES_NUMERICOS[clave]
+                    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+                        raise ErrorJuego(f"El ajuste '{clave}' debe ser un número.")
+                    if not minimo <= valor <= maximo:
+                        raise ErrorJuego(f"El ajuste '{clave}' debe estar entre {minimo} y {maximo}.")
+                    guardados[clave] = valor
+                elif clave in AJUSTES_OTROS:
+                    if valor not in AJUSTES_OTROS[clave][1]:
+                        raise ErrorJuego(f"Valor no válido para '{clave}'.")
+                    guardados[clave] = valor
+                else:
+                    raise ErrorJuego(f"No existe el ajuste '{clave}'.")
+            # Solo se guarda lo que es distinto de fábrica.
+            todos = {**AJUSTES_NUMERICOS, **AJUSTES_OTROS}
+            guardados = {
+                k: v for k, v in guardados.items() if k in todos and v != self._leer(self._reglas_base, todos[k][0])
+            }
+            self.db.guardar_ajuste("ajustes", json.dumps(guardados))
+            self._aplicar_ajustes()
+            return self.ajustes()
+
+    def restablecer_ajustes(self) -> dict:
+        with self._lock:
+            self._requiere("inicio")
+            self.db.guardar_ajuste("ajustes", "{}")
+            self._aplicar_ajustes()
+            return self.ajustes()
 
     # ------------------------------------------------------------------ logros y misiones
 

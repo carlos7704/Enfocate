@@ -3,6 +3,28 @@
 // Se "desbloquea" con el primer clic para que el screamer pueda sonar después.
 let contexto = null
 let silencio = localStorage.getItem('silencio') === '1'
+let volumen = Number(localStorage.getItem('volumen_efectos') ?? 1)
+const oyentes = new Set()
+
+// Para que la música se entere cuando silencias todo.
+export function alCambiarSilencio(funcion) {
+  oyentes.add(funcion)
+  return () => oyentes.delete(funcion)
+}
+
+export function contextoAudio() {
+  if (!contexto) desbloquearAudio()
+  return contexto
+}
+
+export function volumenEfectos() {
+  return volumen
+}
+
+export function fijarVolumenEfectos(valor) {
+  volumen = Math.min(1, Math.max(0, valor))
+  localStorage.setItem('volumen_efectos', String(volumen))
+}
 
 export function desbloquearAudio() {
   try {
@@ -20,11 +42,13 @@ export function estaSilenciado() {
 export function fijarSilencio(valor) {
   silencio = valor
   localStorage.setItem('silencio', valor ? '1' : '0')
+  oyentes.forEach((f) => f(valor))
 }
 
 // Una nota: forma de onda, frecuencia inicial y final, duración y volumen.
 function nota({ tipo = 'square', de, a = de, dur = 0.08, vol = 0.08, retraso = 0 }) {
-  if (!contexto) return
+  if (!contexto || volumen <= 0) return
+  vol *= volumen
   const t = contexto.currentTime + retraso
   const osc = contexto.createOscillator()
   const ganancia = contexto.createGain()

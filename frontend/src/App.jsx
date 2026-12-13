@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
 import { sfx } from './sonido.js'
+import { musicaEscena } from './musica.js'
 import { destello, letrero, sacudir } from './efectos.js'
 import Inicio from './vistas/Inicio.jsx'
 import Sesion from './vistas/Sesion.jsx'
@@ -12,6 +13,7 @@ import Historial from './vistas/Historial.jsx'
 import Metricas from './vistas/Metricas.jsx'
 import Bloqueos from './vistas/Bloqueos.jsx'
 import Logros from './vistas/Logros.jsx'
+import Ajustes from './vistas/Ajustes.jsx'
 import Screamer from './vistas/Screamer.jsx'
 import Simulador from './vistas/Simulador.jsx'
 import Encabezado from './vistas/Encabezado.jsx'
@@ -154,6 +156,8 @@ export default function App() {
     contenido = <Metricas />
   } else if (vista === 'logros') {
     contenido = <Logros />
+  } else if (vista === 'ajustes') {
+    contenido = <Ajustes avisar={avisar} accion={accion} />
   } else if (vista === 'bloqueos') {
     contenido = <Bloqueos avisar={avisar} />
   } else {
@@ -180,6 +184,8 @@ export default function App() {
     : vista === 'menu' && !resumen && fase !== 'por_cerrar'
       ? 'menu'
       : 'juego'
+
+  useEffect(() => musicaEscena(screamer ? 'susto' : escena), [escena, screamer])
 
   return (
     <div className={`app escena-${escena}`}>

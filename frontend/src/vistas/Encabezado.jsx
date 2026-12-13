@@ -11,6 +11,7 @@ const SECCIONES = [
   ['metricas', 'Métricas'],
   ['logros', 'Logros'],
   ['bloqueos', 'Prohibidos'],
+  ['ajustes', 'Ajustes'],
 ]
 
 export default function Encabezado({ perfil, vista, setVista, enSesion, conectado, tema, setTema }) {

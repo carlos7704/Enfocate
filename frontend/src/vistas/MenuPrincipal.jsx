@@ -10,6 +10,7 @@ const OPCIONES = [
   ['metricas', 'Métricas'],
   ['logros', 'Logros'],
   ['bloqueos', 'Prohibidos'],
+  ['ajustes', 'Ajustes'],
   ['tutorial', '¿Cómo se juega?'],
 ]
 
