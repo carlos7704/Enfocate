@@ -3,6 +3,7 @@ import { DESGLOSE, nivelParaXp, reloj, xpParaNivel } from '../api.js'
 import { confeti, estallido, letrero } from '../efectos.js'
 import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
+import Icono from '../Icono.jsx'
 
 const RESULTADOS = { completa: 'Completa', antes: 'Terminada antes', abandonada: 'Abandonada' }
 
@@ -127,7 +128,7 @@ export default function Resumen({ resumen, alCerrar }) {
 
       {!lineaBase && etapa >= ETAPAS.monedas && (
         <div ref={totalRef} className="total-monedas aparece">
-          +{monedas} 🪙
+          +{monedas} <Icono nombre="moneda" tamano={52} />
         </div>
       )}
 
@@ -145,7 +146,7 @@ export default function Resumen({ resumen, alCerrar }) {
 
       {etapa >= ETAPAS.racha && (
         <div className={`bloque-racha aparece ${racha > (resumen.racha_antes ?? racha) ? 'subio' : ''}`}>
-          <span className="flama-grande">🔥</span> Racha de <b>{racha}</b> día(s)
+          <span className="flama-grande"><Icono nombre="llama" tamano={34} /></span> Racha de <b>{racha}</b> día(s)
           {racha > (resumen.racha_antes ?? racha) && <span className="mas-uno">+1</span>}
         </div>
       )}

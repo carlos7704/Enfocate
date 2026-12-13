@@ -1,56 +1,61 @@
 import { useEffect, useState } from 'react'
 
-// "Foco": la mascota de Enfócate. Un foquito-robot en pixel art (16x16) que
-// reacciona a lo que pasa. Cada letra del dibujo es un color; los ojos y la boca
-// se dibujan encima según el ánimo.
-const CUERPO = [
-  '.......AA.......',
-  '.......DD.......',
-  '....DDDDDDDD....',
-  '...DBBBBBBBBD...',
-  '..DBLLBBBBBBBD..',
-  '..DBLBBBBBBBBD..',
-  '..DBBBBBBBBBBD..',
-  '..DBBBBBBBBBBD..',
-  '..DBBBBBBBBBBD..',
-  '..DBBBBBBBBBBD..',
-  '...DBBBBBBBBD...',
-  '....DDDDDDDD....',
-  '.....DGGGGD.....',
-  '.....DGGGGD.....',
-  '......DDDD......',
-  '................',
-]
-
-const p = (fila, col, c = 'E', ojo = false) => ({ fila, col, c, ojo })
-const OJOS = [p(6, 5, 'E', true), p(7, 5, 'E', true), p(6, 10, 'E', true), p(7, 10, 'E', true)]
-
-const CARAS = {
-  concentrado: [...OJOS, p(9, 7), p(9, 8)],
-  feliz: [...OJOS, p(8, 5), p(9, 6), p(9, 7), p(9, 8), p(9, 9), p(8, 10), p(8, 4, 'C'), p(8, 11, 'C')],
-  preocupado: [...OJOS, p(9, 5), p(8, 6), p(8, 7), p(8, 8), p(8, 9), p(9, 10), p(5, 4), p(5, 11), p(6, 14, 'W'), p(7, 14, 'W')],
-  dormido: [p(7, 4), p(7, 5), p(7, 10), p(7, 11), p(9, 7)],
-  celebrando: [
-    p(7, 4), p(6, 5), p(7, 6), p(7, 9), p(6, 10), p(7, 11),
-    p(8, 6), p(8, 7), p(8, 8), p(8, 9), p(9, 6, 'M'), p(9, 7, 'M'), p(9, 8, 'M'), p(9, 9, 'M'),
-    p(8, 4, 'C'), p(8, 11, 'C'),
-  ],
-  asustado: [
-    p(5, 4), p(5, 5), p(6, 4), p(6, 5), p(5, 10), p(5, 11), p(6, 10), p(6, 11),
-    p(8, 7), p(8, 8), p(9, 7), p(9, 8),
-  ],
-  triste: [...OJOS, p(9, 5), p(8, 6), p(8, 7), p(8, 8), p(8, 9), p(9, 10), p(8, 4, 'W')],
+// "Foco": la mascota de Enfócate. Un foquito dibujado en vector (formas redondas,
+// ojos grandes y brillo), que cambia de color y de cara según cómo vas.
+const COLOR = {
+  feliz: ['#ffc800', '#e0a800'],
+  concentrado: ['#ffc800', '#e0a800'],
+  celebrando: ['#ffd84d', '#e0a800'],
+  preocupado: ['#ff9600', '#cc7700'],
+  asustado: ['#ff6b6b', '#e02e2e'],
+  dormido: ['#8aa0ab', '#6b808a'],
+  triste: ['#8aa0ab', '#6b808a'],
 }
 
-const COLORES = {
-  A: 'var(--oro)',
-  D: '#0a0919',
-  L: '#ffffffcc',
-  E: '#0a0919',
-  G: '#8e8ac4',
-  C: '#ff7aa8',
-  W: '#7fd3ff',
-  M: '#ff3d81',
+const TINTA = '#2b3a40'
+
+function Ojo({ x, animo }) {
+  if (animo === 'dormido') {
+    return <path d={`M${x - 6} 45 q6 5 12 0`} stroke={TINTA} strokeWidth="3.2" fill="none" strokeLinecap="round" />
+  }
+  if (animo === 'celebrando') {
+    return <path d={`M${x - 6} 47 q6 -8 12 0`} stroke={TINTA} strokeWidth="3.6" fill="none" strokeLinecap="round" />
+  }
+  const grande = animo === 'asustado'
+  return (
+    <g className="ojo">
+      <ellipse cx={x} cy="44" rx={grande ? 8 : 7} ry={grande ? 10 : 8.5} fill="#fff" />
+      <circle cx={x + (animo === 'preocupado' ? -1 : 1)} cy={grande ? 44 : 46} r={grande ? 3 : 4.6} fill={TINTA} />
+      <circle cx={x + 2.5} cy={grande ? 41 : 43} r="1.7" fill="#fff" />
+      {animo === 'concentrado' && <path d={`M${x - 8} 37.5 h16`} stroke={TINTA} strokeWidth="3" strokeLinecap="round" />}
+      {animo === 'preocupado' && (
+        <path d={x < 50 ? `M${x - 7} 35 l12 -3` : `M${x - 5} 32 l12 3`} stroke={TINTA} strokeWidth="3" strokeLinecap="round" />
+      )}
+      {animo === 'triste' && (
+        <path d={x < 50 ? `M${x - 7} 34 l12 3` : `M${x - 5} 37 l12 -3`} stroke={TINTA} strokeWidth="3" strokeLinecap="round" />
+      )}
+    </g>
+  )
+}
+
+const BOCAS = {
+  feliz: <path d="M41 56 q9 9 18 0" stroke={TINTA} strokeWidth="3.4" fill="none" strokeLinecap="round" />,
+  concentrado: <path d="M44 58 q6 3 12 0" stroke={TINTA} strokeWidth="3.2" fill="none" strokeLinecap="round" />,
+  preocupado: <path d="M42 60 q4 -4 8 0 q4 4 8 0" stroke={TINTA} strokeWidth="3" fill="none" strokeLinecap="round" />,
+  asustado: <ellipse cx="50" cy="60" rx="5" ry="6.5" fill={TINTA} />,
+  dormido: <circle cx="50" cy="58" r="2.6" fill={TINTA} />,
+  celebrando: (
+    <>
+      <path d="M39 54 h22 q-2 13 -11 13 q-9 0 -11 -13z" fill={TINTA} />
+      <path d="M44 63 q6 -5 12 0 q-2 4 -6 4 q-4 0 -6 -4z" fill="#ff7b9c" />
+    </>
+  ),
+  triste: (
+    <>
+      <path d="M42 61 q8 -7 16 0" stroke={TINTA} strokeWidth="3.2" fill="none" strokeLinecap="round" />
+      <path className="lagrima" d="M33 52 q-3 5 0 7 q3 -2 0 -7z" fill="#84d8ff" />
+    </>
+  ),
 }
 
 const FRASES = {
@@ -72,7 +77,7 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
   }, [animo])
 
   const frase = mensaje || FRASES[animo][indice % FRASES[animo].length]
-  const cara = CARAS[animo] || CARAS.feliz
+  const [base, sombra] = COLOR[animo] || COLOR.feliz
   return (
     <div className={`mascota mascota-${animo}`}>
       {!sinGlobo && (
@@ -80,24 +85,28 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
           {frase}
         </div>
       )}
-      <svg
-        width={tamano}
-        height={tamano}
-        viewBox="0 0 16 16"
-        shapeRendering="crispEdges"
-        role="img"
-        aria-label={`Foco, la mascota: ${frase}`}
-      >
-        {CUERPO.flatMap((fila, y) =>
-          [...fila].map((c, x) =>
-            c === '.' ? null : (
-              <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={c === 'B' ? 'var(--color-mascota)' : COLORES[c]} />
-            ),
-          ),
-        )}
-        {cara.map(({ fila, col, c, ojo }) => (
-          <rect key={`c${fila}-${col}`} className={ojo ? 'ojo' : ''} x={col} y={fila} width="1" height="1" fill={COLORES[c]} />
-        ))}
+      <svg width={tamano} height={tamano} viewBox="0 0 100 100" role="img" aria-label={`Foco, la mascota: ${frase}`}>
+        <circle className="mascota-halo" cx="50" cy="42" r="44" fill={base} />
+        <g className="mascota-cuerpo">
+          {/* Vidrio del foco */}
+          <path d="M50 9a33 33 0 0 1 23 56.5c-3 3-4.5 6-4.5 9.5H31.5c0-3.5-1.5-6.5-4.5-9.5A33 33 0 0 1 50 9z" fill={base} />
+          <path d="M71 21a33 33 0 0 1 2 44.5c-3 3-4.5 6-4.5 9.5H58c0-4 2-7 5-10a30 30 0 0 0 8-44z" fill={sombra} opacity=".55" />
+          <ellipse cx="35" cy="24" rx="7" ry="4.5" transform="rotate(-35 35 24)" fill="#fff" opacity=".75" />
+          {/* Rosca */}
+          <rect x="33" y="74" width="34" height="8" rx="4" fill="#c7d2d6" />
+          <rect x="35" y="81" width="30" height="8" rx="4" fill="#a3b1b6" />
+          <path d="M42 89h16l-3 6h-10z" fill="#52656d" />
+          {/* Cara */}
+          {['feliz', 'celebrando', 'concentrado'].includes(animo) && (
+            <>
+              <ellipse cx="31" cy="55" rx="5" ry="3" fill="#ff7b9c" opacity=".55" />
+              <ellipse cx="69" cy="55" rx="5" ry="3" fill="#ff7b9c" opacity=".55" />
+            </>
+          )}
+          <Ojo x={39} animo={animo} />
+          <Ojo x={61} animo={animo} />
+          {BOCAS[animo] || BOCAS.feliz}
+        </g>
       </svg>
       {animo === 'dormido' && <span className="zzz">z z z</span>}
     </div>

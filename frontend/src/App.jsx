@@ -113,7 +113,7 @@ export default function App() {
 
   useEffect(() => {
     document.body.className = tema === 'neon' && perfil?.skin ? 'tema-neon' : ''
-    if (localStorage.getItem('crt') === '0') document.body.classList.add('sin-crt')
+    if (localStorage.getItem('crt') !== '1') document.body.classList.add('sin-crt')
     localStorage.setItem('tema', tema)
   }, [tema, perfil])
 
@@ -192,7 +192,7 @@ export default function App() {
   useEffect(() => musicaEscena(screamer ? 'susto' : escena), [escena, screamer])
 
   return (
-    <div className={`app escena-${escena}`}>
+    <div className={`app escena-${escena} ${!enSesion && fase !== 'por_cerrar' && vista !== 'menu' ? 'con-lateral' : ''}`}>
       <Fondo escena={escena} warp={warp} />
       <Encabezado
         perfil={perfil}

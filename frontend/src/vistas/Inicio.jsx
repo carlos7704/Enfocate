@@ -4,6 +4,7 @@ import Mascota from './Mascota.jsx'
 import Racha from './Racha.jsx'
 import Misiones from './Misiones.jsx'
 import { PendientesCompacto } from './Pendientes.jsx'
+import Icono from '../Icono.jsx'
 
 export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [mision, setMision] = useState('')
@@ -22,7 +23,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
       <div className="columna-principal">
       <form className="tarjeta nueva-sesion" onSubmit={iniciar}>
         <div className="nueva-cabeza">
-          <h1>▶ Nueva misión</h1>
+          <h1>Nueva misión</h1>
           <Mascota animo="feliz" tamano={72} />
         </div>
         <label>
@@ -47,7 +48,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
           </div>
         </label>
         <button className="primario grande boton-empezar" type="submit" data-sfx="ninguno">
-          ▶ Empezar a estudiar
+          <Icono nombre="play" tamano={18} /> Empezar a estudiar
         </button>
         <p className="nota">
           Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.

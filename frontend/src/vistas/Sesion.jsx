@@ -5,6 +5,7 @@ import { sfx } from '../sonido.js'
 import { Pixel } from '../pixel.jsx'
 import Mascota from './Mascota.jsx'
 import Contador from '../Contador.jsx'
+import Icono from '../Icono.jsx'
 
 const HITOS = [25, 50, 75]
 const ESCALONES_COMBO = [1, 1.25, 1.5, 1.75]
@@ -153,7 +154,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
         {estado.modo !== 'linea_base' && (
           <>
             <div ref={comboRef} className={`tarjeta indicador combo ${rebota === 'combo' ? 'sube' : ''}`}>
-              <div className="valor">x{estado.multiplicador}</div>
+              <div className="valor"><Icono nombre="rayo" tamano={28} />x{estado.multiplicador}</div>
               <div className="medidor-combo" title="Se llena mientras sigues enfocado sin strikes">
                 {ESCALONES_COMBO.map((m) => (
                   <span key={m} className={estado.multiplicador >= m ? 'lleno' : ''}>
@@ -171,7 +172,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
               </div>
             </div>
             <div ref={monedasRef} className={`tarjeta indicador monedas ${rebota === 'monedas' ? 'sube' : ''}`}>
-              <div className="valor">🪙 <Contador valor={estado.monedas_sesion} /></div>
+              <div className="valor"><Icono nombre="moneda" tamano={28} /><Contador valor={estado.monedas_sesion} /></div>
               <div className="etiqueta">Monedas de esta sesión</div>
             </div>
           </>
@@ -221,7 +222,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
 
       {estado.modo !== 'linea_base' && perfil && (
         <div className="tarjeta tienda-sesion">
-          <h3>Tienda de sesión · 🪙 {perfil.saldo}</h3>
+          <h3>Tienda de sesión · <Icono nombre="moneda" tamano={20} /> {perfil.saldo}</h3>
           <div className="articulos-sesion">
             {perfil.tienda
               .filter((a) => DE_SESION.includes(a.id))

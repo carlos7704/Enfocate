@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Pixel } from '../pixel.jsx'
 import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
+import Icono from '../Icono.jsx'
 
 const OPCIONES = [
   ['inicio', 'Iniciar'],
@@ -41,10 +42,10 @@ export default function MenuPrincipal({ perfil, elegir }) {
   return (
     <div className="menu-principal">
       <h1 className="titulo-juego">
-        <Pixel>ENFÓCATE</Pixel>
+        <Pixel>enfócate</Pixel>
       </h1>
       <div className="menu-mascota">
-        <Mascota animo="feliz" tamano={88} />
+        <Mascota animo="feliz" tamano={120} />
       </div>
       <p className="subtitulo-juego">Estudia. No te distraigas. No sabes cuándo viene el susto.</p>
       <nav className="menu-opciones">
@@ -56,7 +57,7 @@ export default function MenuPrincipal({ perfil, elegir }) {
             onMouseEnter={() => setMarcada(i)}
             onClick={() => elegir(id)}
           >
-            <span className="flecha">{marcada === i ? '►' : ''}</span>
+            <span className="flecha">{marcada === i ? '▶' : ''}</span>
             {nombre}
           </button>
         ))}
@@ -66,7 +67,15 @@ export default function MenuPrincipal({ perfil, elegir }) {
       )}
       {perfil && (
         <p className="menu-perfil">
-          Nivel {perfil.nivel} · 🪙 {perfil.saldo} · 🔥 racha de {perfil.racha} día(s)
+          <span style={{ color: 'var(--naranja)' }}>
+            <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} /> {perfil.racha}
+          </span>
+          <span style={{ color: 'var(--oro)' }}>
+            <Icono nombre="moneda" /> {perfil.saldo}
+          </span>
+          <span style={{ color: 'var(--azul)' }}>
+            <Icono nombre="rayo" /> Nivel {perfil.nivel}
+          </span>
         </p>
       )}
       <p className="menu-ayuda">↑ ↓ para moverte · Enter para elegir</p>

@@ -146,6 +146,7 @@ export default function Ajustes({ avisar }) {
   const [efectos, setEfectos] = useState(volumenEfectos())
   const [musica, setMusica] = useState(modoMusica())
   const [volMusica, setVolMusica] = useState(volumenMusica())
+  const [crt, setCrt] = useState(localStorage.getItem('crt') === '1')
 
   useEffect(() => {
     obtener('/api/ajustes')
@@ -179,7 +180,7 @@ export default function Ajustes({ avisar }) {
 
       <div className="rejilla-ajustes">
         <div className="tarjeta">
-          <h2>🔊 Sonido y música</h2>
+          <h2>🔊 Sonido y apariencia</h2>
           <Deslizador
             etiqueta="Volumen de efectos"
             valor={Math.round(efectos * 100)}
@@ -213,6 +214,19 @@ export default function Ajustes({ avisar }) {
               ))}
             </div>
             <small className="nota">Se calla sola cuando te distraes o pausas, para que notes el silencio.</small>
+          </div>
+          <div className="campo">
+            <span>Efecto de tele vieja (CRT)</span>
+            <Interruptor
+              encendido={crt}
+              cambiar={(v) => {
+                setCrt(v)
+                localStorage.setItem('crt', v ? '1' : '0')
+                document.body.classList.toggle('sin-crt', !v)
+              }}
+              no="Apagado"
+              si="Encendido"
+            />
           </div>
           {musica !== 'apagada' && (
             <Deslizador

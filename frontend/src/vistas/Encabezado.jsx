@@ -3,16 +3,17 @@ import { estaSilenciado, fijarSilencio, sfx } from '../sonido.js'
 import { textoFlotante } from '../efectos.js'
 import { Pixel } from '../pixel.jsx'
 import Contador from '../Contador.jsx'
+import Icono from '../Icono.jsx'
 
 const SECCIONES = [
-  ['inicio', 'Inicio'],
-  ['pendientes', 'Pendientes'],
-  ['tienda', 'Tienda'],
-  ['historial', 'Historial'],
-  ['metricas', 'Métricas'],
-  ['logros', 'Logros'],
-  ['bloqueos', 'Prohibidos'],
-  ['ajustes', 'Ajustes'],
+  ['inicio', 'Estudiar', 'inicio'],
+  ['pendientes', 'Pendientes', 'lista'],
+  ['logros', 'Logros', 'logros'],
+  ['tienda', 'Tienda', 'tienda'],
+  ['metricas', 'Métricas', 'grafica'],
+  ['historial', 'Historial', 'historial'],
+  ['bloqueos', 'Prohibidos', 'prohibido'],
+  ['ajustes', 'Ajustes', 'engrane'],
 ]
 
 export default function Encabezado({ perfil, vista, setVista, enSesion, conectado, tema, setTema }) {
@@ -45,58 +46,70 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
     if (!nuevo) sfx('ok')
   }
 
+  const conLateral = !enSesion && vista !== 'menu'
   return (
-    <header className="encabezado">
-      <button
-        className="marca"
-        data-sfx="tab"
-        disabled={enSesion}
-        title={enSesion ? undefined : 'Volver al menú principal'}
-        onClick={() => setVista('menu')}
-      >
-        <Pixel>ENFÓCATE</Pixel>
-      </button>
-      {!enSesion && vista !== 'menu' && (
-        <nav>
-          {SECCIONES.map(([id, nombre]) => (
-            <button key={id} data-sfx="tab" className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
-              {nombre}
-            </button>
-          ))}
-        </nav>
-      )}
-      {perfil && (
-        <div className="stats">
-          <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title="Monedas">
-            🪙 <Contador valor={perfil.saldo} duracion={900} />
-          </span>
-          <span className="stat" title={`${perfil.xp} XP`}>
-            NV {perfil.nivel}
-            <span className="barra-xp">
-              <span style={{ width: `${progreso}%` }} />
-            </span>
-          </span>
-          <span className="stat racha" title={`Racha de días. Bono: +${Math.round(perfil.bono_racha * 100)}%`}>
-            🔥 <Contador valor={perfil.racha} />
-          </span>
-          {perfil.skin && (
-            <button className="chico" onClick={() => setTema(tema === 'neon' ? 'normal' : 'neon')}>
-              🎨 {tema === 'neon' ? 'Normal' : 'Neón'}
-            </button>
-          )}
-          <button
-            className="chico"
-            data-sfx="ninguno"
-            onClick={alternarSonido}
-            title={silencio ? 'Activar sonidos' : 'Silenciar sonidos (el screamer sigue sonando)'}
-          >
-            {silencio ? '🔇' : '🔊'}
+    <>
+      {conLateral && (
+        <aside className="lateral">
+          <button className="marca" data-sfx="tab" title="Volver al menú principal" onClick={() => setVista('menu')}>
+            <Pixel>enfócate</Pixel>
           </button>
-        </div>
+          <nav>
+            {SECCIONES.map(([id, nombre, icono]) => (
+              <button key={id} data-sfx="tab" className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
+                <Icono nombre={icono} tamano={30} />
+                <span>{nombre}</span>
+              </button>
+            ))}
+          </nav>
+        </aside>
       )}
-      {!conectado && <span className="desconectado">
-          <Pixel>SIN CONEXIÓN</Pixel>
-        </span>}
-    </header>
+      <header className="encabezado">
+        {!conLateral && vista !== 'menu' && (
+          <button
+            className="marca"
+            data-sfx="tab"
+            disabled={enSesion}
+            title={enSesion ? undefined : 'Volver al menú principal'}
+            onClick={() => setVista('menu')}
+          >
+            <Pixel>enfócate</Pixel>
+          </button>
+        )}
+        {!conectado && <span className="desconectado">Sin conexión</span>}
+        {perfil && (
+          <div className="stats">
+            <span className={`stat racha ${perfil.racha > 0 ? 'viva' : ''}`} title={`Racha de días. Bono: +${Math.round(perfil.bono_racha * 100)}%`}>
+              <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} tamano={26} />
+              <Contador valor={perfil.racha} />
+            </span>
+            <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title="Monedas">
+              <Icono nombre="moneda" tamano={26} />
+              <Contador valor={perfil.saldo} duracion={900} />
+            </span>
+            <span className="stat nivel" title={`${perfil.xp} XP`}>
+              <Icono nombre="rayo" tamano={26} />
+              <span className="nivel-texto">Nv {perfil.nivel}</span>
+              <span className="barra-xp">
+                <span style={{ width: `${progreso}%` }} />
+              </span>
+            </span>
+            {perfil.skin && (
+              <button className="chico" onClick={() => setTema(tema === 'neon' ? 'normal' : 'neon')}>
+                {tema === 'neon' ? 'Normal' : 'Neón'}
+              </button>
+            )}
+            <button
+              className="boton-icono"
+              data-sfx="ninguno"
+              onClick={alternarSonido}
+              title={silencio ? 'Activar sonidos' : 'Silenciar sonidos (el screamer sigue sonando)'}
+            >
+              <Icono nombre={silencio ? 'silencio' : 'sonido'} tamano={22} />
+            </button>
+          </div>
+        )}
+      </header>
+    </>
   )
 }

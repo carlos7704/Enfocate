@@ -1,3 +1,5 @@
+import Icono from '../Icono.jsx'
+
 const LETRAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
 // Calendario de los últimos 7 días con una flama por cada día que estudiaste.
@@ -5,7 +7,9 @@ export default function Racha({ perfil }) {
   return (
     <div className={`tarjeta racha-tarjeta ${perfil.racha_en_peligro ? 'en-peligro' : ''}`}>
       <div className="racha-cabeza">
-        <span className={`racha-flama ${perfil.racha > 0 ? 'viva' : ''}`}>🔥</span>
+        <span className={`racha-flama ${perfil.racha > 0 ? 'viva' : ''}`}>
+          <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} tamano={46} />
+        </span>
         <div>
           <h2 style={{ margin: 0 }}>Racha de {perfil.racha} día(s)</h2>
           <p className="nota" style={{ margin: '4px 0 0' }}>
@@ -24,7 +28,9 @@ export default function Racha({ perfil }) {
             className={`dia ${d.estudiado ? 'estudiado' : ''} ${d.congelado ? 'congelado' : ''} ${d.hoy ? 'hoy' : ''}`}
             title={`${d.dia}: ${d.minutos} min enfocado`}
           >
-            <span className="dia-icono">{d.estudiado ? '🔥' : d.congelado ? '🧊' : ''}</span>
+            <span className="dia-icono">
+              {d.estudiado ? <Icono nombre="llama" tamano={22} /> : d.congelado ? <Icono nombre="hielo" tamano={20} /> : null}
+            </span>
             <span className="dia-letra">{LETRAS[d.semana]}</span>
           </div>
         ))}

@@ -1,6 +1,7 @@
 import { ARTICULOS } from '../api.js'
 import { estallido } from '../efectos.js'
 import { sfx } from '../sonido.js'
+import Icono from '../Icono.jsx'
 
 export default function Tienda({ perfil, accion, avisar }) {
   if (!perfil) return null
@@ -14,7 +15,7 @@ export default function Tienda({ perfil, accion, avisar }) {
   }
   return (
     <div>
-      <h1>Tienda · <span className="saldo-grande">🪙 {perfil.saldo}</span></h1>
+      <h1>Tienda · <span className="saldo-grande"><Icono nombre="moneda" tamano={30} /> {perfil.saldo}</span></h1>
       <p className="nota">Los artículos de sesión (radar, escudo, potenciador, pausa extra) se compran durante una sesión.</p>
       <div className="rejilla">
         {perfil.tienda.map((a) => (

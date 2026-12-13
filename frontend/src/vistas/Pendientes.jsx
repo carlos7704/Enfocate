@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { desbloquearAudio, sfx } from '../sonido.js'
 import { estallido } from '../efectos.js'
+import Icono from '../Icono.jsx'
 
 const MINUTOS = [15, 25, 50, 90]
 
@@ -56,8 +57,8 @@ function FormNueva({ listaId, cambiar, compacto }) {
           </option>
         ))}
       </select>
-      <button type="submit" disabled={!texto.trim()}>
-        +
+      <button type="submit" className="azul" disabled={!texto.trim()} title="Agregar">
+        <Icono nombre="mas" tamano={20} />
       </button>
     </form>
   )
@@ -82,7 +83,7 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto }) {
   return (
     <li className={`tarea ${t.hecha ? 'hecha' : ''} ${t.en_curso ? 'en-curso' : ''}`}>
       <button className="casilla" data-sfx="ninguno" onClick={marcar} title={t.hecha ? 'Desmarcar' : 'Marcar como hecha'}>
-        {t.hecha ? '✔' : ''}
+        {t.hecha ? <Icono nombre="check" tamano={18} /> : null}
       </button>
       {editando ? (
         <form
@@ -106,19 +107,19 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto }) {
       {!compacto && (
         <>
           <button className="chico icono" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: -1 })} disabled={primera} title="Subir">
-            ▲
+            <Icono nombre="arriba" tamano={16} />
           </button>
           <button className="chico icono" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: 1 })} disabled={ultima} title="Bajar">
-            ▼
+            <Icono nombre="abajo" tamano={16} />
           </button>
           <button className="chico icono peligro-suave" onClick={() => cambiar(`/api/tareas/${t.id}/borrar`)} title="Borrar">
-            ✕
+            <Icono nombre="cruz" tamano={14} />
           </button>
         </>
       )}
       {!t.hecha && (
         <button className="primario chico tarea-jugar" data-sfx="ninguno" onClick={() => empezar(t)} title="Empezar una sesión con esta tarea">
-          ▶
+          <Icono nombre="play" tamano={16} />
         </button>
       )}
     </li>
@@ -143,7 +144,7 @@ export function PendientesCompacto({ avisar, accion, verTodo }) {
   return (
     <div className="tarjeta pendientes compacto">
       <div className="pendientes-cabeza">
-        <h2>📋 Pendientes</h2>
+        <h2><Icono nombre="lista" tamano={28} /> Pendientes</h2>
         {listas.length > 1 && (
           <select value={lista.id} onChange={(e) => setListaId(Number(e.target.value))}>
             {listas.map((l) => (
@@ -216,8 +217,8 @@ export default function Pendientes({ avisar, accion }) {
           }}
         >
           <input value={nombreNueva} maxLength={60} placeholder="Nueva lista" onChange={(e) => setNombreNueva(e.target.value)} />
-          <button type="submit" disabled={!nombreNueva.trim()}>
-            +
+          <button type="submit" disabled={!nombreNueva.trim()} title="Crear lista">
+            <Icono nombre="mas" tamano={18} />
           </button>
         </form>
       </aside>

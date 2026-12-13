@@ -116,7 +116,7 @@ export function activarRespuestasGlobales() {
 export function confeti(cantidad = 90) {
   if (sinMovimiento()) return
   const c = capa()
-  const colores = ['#ffd23f', '#3ee0ff', '#ff3d81', '#4dff91', '#b47aff']
+  const colores = ['#ffc800', '#1cb0f6', '#ff4b4b', '#58cc02', '#ce82ff', '#ff9600']
   for (let i = 0; i < cantidad; i++) {
     const p = document.createElement('span')
     p.className = 'confeti'

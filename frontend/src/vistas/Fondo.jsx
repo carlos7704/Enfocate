@@ -1,18 +1,14 @@
-// Fondo animado: estrellas, un sol en el horizonte y un suelo de cuadrícula que avanza.
-// Cambia según la escena: menú (atardecer), juego (azul), sesión (avanza más rápido),
-// distraído (rojo) y pausa (ámbar, quieto).
+// Fondo limpio: azul noche con manchas de color suaves que se mueven despacio y
+// chispas de pixel (el toque retro). El color cambia según la escena: menú,
+// juego, sesión, distraído (rojo) y pausa (naranja).
 export default function Fondo({ escena, warp }) {
   return (
     <div className={`fondo fondo-${escena} ${warp ? 'warp' : ''}`} aria-hidden="true">
-      <div className="fondo-cielo" />
-      <div className="fondo-estrellas capa-1" />
-      <div className="fondo-estrellas capa-2" />
-      <div className="fondo-sol" />
-      <div className="fondo-horizonte" />
-      <div className="fondo-suelo">
-        <div className="fondo-rejilla" />
-      </div>
-      <div className="fondo-viñeta" />
+      <div className="mancha m1" />
+      <div className="mancha m2" />
+      <div className="mancha m3" />
+      <div className="chispas" />
+      <div className="chispas lentas" />
     </div>
   )
 }
