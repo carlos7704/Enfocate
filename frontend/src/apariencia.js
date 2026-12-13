@@ -9,7 +9,7 @@ export const DEFECTO = {
   crt_lineas: 50,
   crt_sombra: 50,
   crt_curva: 50,
-  crt_barril: 50,
+  crt_barril: 10,
   crt_resplandor: 50,
   fondo_velocidad: 100,
   fondo_intensidad: 100,
@@ -29,6 +29,14 @@ function leer() {
   const datos = { ...DEFECTO }
   for (const clave of Object.keys(DEFECTO)) {
     if (Number.isFinite(guardado[clave])) datos[clave] = guardado[clave]
+  }
+  // La pantalla curva salió primero con 50 % de fábrica; se baja una vez a los 10 % nuevos.
+  if (!localStorage.getItem('barril_fabrica_10')) {
+    localStorage.setItem('barril_fabrica_10', '1')
+    if (guardado.crt_barril === 50) {
+      datos.crt_barril = DEFECTO.crt_barril
+      localStorage.setItem('apariencia', JSON.stringify(datos))
+    }
   }
   // Antes el CRT solo se prendía o apagaba: si estaba apagado, queda en 0.
   if (!localStorage.getItem('apariencia') && localStorage.getItem('crt') === '0') {
