@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { sfx } from './sonido.js'
 
 // Número que "corre" hasta su nuevo valor en vez de cambiar de golpe,
 // como los marcadores de los videojuegos. Cuando sube, da un golpe: crece,
@@ -13,7 +14,10 @@ export default function Contador({ valor, duracion = 600, decimales = 0, formato
 
   useEffect(() => {
     if (typeof valor !== 'number' || Number.isNaN(valor)) return
-    if (golpe && typeof previo.current === 'number' && valor > previo.current) setGolpes((g) => g + 1)
+    if (golpe && typeof previo.current === 'number' && valor > previo.current) {
+      setGolpes((g) => g + 1)
+      sfx('golpe')
+    }
     previo.current = valor
     desde.current = actual.current
     const inicio = performance.now()

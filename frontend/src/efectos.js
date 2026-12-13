@@ -106,11 +106,40 @@ export function activarRespuestasGlobales() {
     if (nombre !== 'ninguno') sfx(nombre)
   })
   document.addEventListener('keydown', (e) => {
-    if (e.target.matches?.('input') && e.key.length === 1) sfx('escribir')
+    if (e.target.matches?.('input, textarea') && e.key.length === 1) sfx('escribir')
+    else if (e.target.matches?.('input, textarea') && e.key === 'Backspace') sfx('borrar')
   })
   document.addEventListener('focusin', (e) => {
-    if (e.target.matches?.('input')) sfx('hover')
+    if (e.target.matches?.('input:not([type=range]), select, textarea')) sfx('enfoque')
   })
+  // Deslizadores: un "tic" que sube de tono con el valor (sin saturar).
+  let ultimoTic = 0
+  document.addEventListener('input', (e) => {
+    const r = e.target
+    if (!r.matches?.('input[type=range]')) return
+    const ahora = performance.now()
+    if (ahora - ultimoTic < 45) return
+    ultimoTic = ahora
+    const min = Number(r.min || 0)
+    const max = Number(r.max || 100)
+    sfx('deslizar', (Number(r.value) - min) / (max - min || 1))
+  })
+  document.addEventListener('change', (e) => {
+    if (e.target.matches?.('select')) sfx('tab')
+  })
+  // Ventanas y avisos que aparecen: suenan solos, sin tocar cada pantalla.
+  new MutationObserver((cambios) => {
+    for (const c of cambios) {
+      for (const n of c.addedNodes) {
+        if (!(n instanceof Element)) continue
+        if (n.matches('.modal-fondo') || n.querySelector?.('.modal')) sfx('abrir')
+        else if (n.matches('.aviso-bueno, .aviso-info')) sfx('aviso')
+      }
+      for (const n of c.removedNodes) {
+        if (n instanceof Element && n.matches('.modal-fondo')) sfx('cerrar')
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true })
 }
 
 // Confeti que cae desde arriba (para subir de nivel o logros grandes).

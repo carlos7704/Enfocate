@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { conTransicion } from './transiciones.js'
 
 // Se conecta al WebSocket de Python y se reconecta solo si se cae.
 export function useServidor(alEvento) {
@@ -6,6 +7,7 @@ export function useServidor(alEvento) {
   const [conectado, setConectado] = useState(false)
   const alEventoRef = useRef(alEvento)
   alEventoRef.current = alEvento
+  const faseRef = useRef(undefined)
 
   useEffect(() => {
     let socket
@@ -18,7 +20,13 @@ export function useServidor(alEvento) {
       socket.onopen = () => setConectado(true)
       socket.onmessage = (mensaje) => {
         const datos = JSON.parse(mensaje.data)
-        if (datos.tipo === 'estado') setEstado(datos.estado)
+        if (datos.tipo === 'estado') {
+          // Si cambia la fase (empieza, termina, pausa), el cambio de pantalla va con fundido.
+          const nueva = datos.estado
+          if (faseRef.current !== undefined && nueva?.fase !== faseRef.current) conTransicion(() => setEstado(nueva))
+          else setEstado(nueva)
+          faseRef.current = nueva?.fase
+        }
         else if (datos.tipo === 'evento') alEventoRef.current?.(datos.evento)
       }
       socket.onclose = () => {

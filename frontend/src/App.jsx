@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
 import { sfx } from './sonido.js'
 import { musicaEscena } from './musica.js'
 import { destello, letrero, sacudir } from './efectos.js'
+import { conTransicion } from './transiciones.js'
 import Inicio from './vistas/Inicio.jsx'
 import Sesion from './vistas/Sesion.jsx'
 import Cierre from './vistas/Cierre.jsx'
@@ -24,7 +25,11 @@ import Tutorial, { CLAVE_TUTORIAL } from './vistas/Tutorial.jsx'
 
 export default function App() {
   const [perfil, setPerfil] = useState(null)
-  const [vista, setVista] = useState('menu')
+  const [vista, setVistaDirecta] = useState('menu')
+  const setVista = useCallback((v) => {
+    sfx('pantalla')
+    conTransicion(() => setVistaDirecta(v))
+  }, [])
   const [warp, setWarp] = useState(false)
   const [avisos, setAvisos] = useState([])
   const [screamer, setScreamer] = useState(null)
@@ -91,7 +96,7 @@ export default function App() {
           break
         case 'sesion_cerrada':
           // El resumen se encarga de la celebración por etapas.
-          setResumen(evento.resumen)
+          conTransicion(() => setResumen(evento.resumen))
           recargarPerfil()
           break
         case 'sesion_iniciada':
@@ -169,7 +174,7 @@ export default function App() {
   } else if (enCierre) {
     contenido = <Cierre estado={fase === 'por_cerrar' ? estado : ultimoCierre.current} accion={accion} enviando={fase !== 'por_cerrar'} />
   } else if (resumen) {
-    contenido = <Resumen resumen={resumen} alCerrar={() => setResumen(null)} />
+    contenido = <Resumen resumen={resumen} alCerrar={() => conTransicion(() => setResumen(null))} />
   } else if (vista === 'menu') {
     contenido = <MenuPrincipal perfil={perfil} elegir={elegirDelMenu} />
   } else if (vista === 'tienda') {
@@ -213,14 +218,19 @@ export default function App() {
 
   useEffect(() => musicaEscena(screamer ? 'susto' : escena), [escena, screamer])
 
+  // Cada pantalla nueva empieza desde arriba (antes heredaba el scroll de la anterior).
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [claveVista])
+
   return (
-    <div className={`app escena-${escena} ${!enSesion && !enCierre && vista !== 'menu' ? 'con-lateral' : ''}`}>
+    <div className={`app escena-${escena} ${!enSesion && !enCierre && !resumen && vista !== 'menu' ? 'con-lateral' : ''}`}>
       <Fondo escena={escena} warp={warp} />
       <Encabezado
         perfil={perfil}
         vista={vista}
         setVista={setVista}
-        enSesion={enSesion || Boolean(enCierre)}
+        enSesion={enSesion || Boolean(enCierre) || Boolean(resumen)}
         conectado={conectado}
         tema={tema}
         setTema={setTema}

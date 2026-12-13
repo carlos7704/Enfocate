@@ -70,7 +70,7 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto }) {
 
   async function marcar(e) {
     const boton = e.currentTarget
-    if (await cambiar(`/api/tareas/${t.id}`, { hecha: !t.hecha }, t.hecha ? 'click' : 'logro')) {
+    if (await cambiar(`/api/tareas/${t.id}`, { hecha: !t.hecha }, t.hecha ? 'desmarcar' : 'marcar')) {
       if (!t.hecha) estallido(boton, { simbolo: '✔', cantidad: 8 })
     }
   }
@@ -101,18 +101,18 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto }) {
           {t.sesiones > 0 && <small> · {Math.round(t.minutos_estudiados)} min estudiados</small>}
         </span>
       )}
-      <button className="chico tarea-minutos" onClick={siguienteDuracion} disabled={t.hecha} title="Cambiar duración">
+      <button className="chico tarea-minutos" data-sfx="tab" onClick={siguienteDuracion} disabled={t.hecha} title="Cambiar duración">
         {t.minutos} min
       </button>
       {!compacto && (
         <>
-          <button className="chico icono" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: -1 })} disabled={primera} title="Subir">
+          <button className="chico icono" data-sfx="mover" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: -1 })} disabled={primera} title="Subir">
             <Icono nombre="arriba" tamano={16} />
           </button>
-          <button className="chico icono" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: 1 })} disabled={ultima} title="Bajar">
+          <button className="chico icono" data-sfx="mover" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: 1 })} disabled={ultima} title="Bajar">
             <Icono nombre="abajo" tamano={16} />
           </button>
-          <button className="chico icono peligro-suave" onClick={() => cambiar(`/api/tareas/${t.id}/borrar`)} title="Borrar">
+          <button className="chico icono peligro-suave" data-sfx="borrar" onClick={() => cambiar(`/api/tareas/${t.id}/borrar`)} title="Borrar">
             <Icono nombre="cruz" tamano={14} />
           </button>
         </>

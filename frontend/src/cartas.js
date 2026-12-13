@@ -1,3 +1,5 @@
+import { sfx } from './sonido.js'
+
 // Cartas que se inclinan hacia el mouse y tienen un brillo que lo sigue.
 // Funciona con cualquier elemento que tenga la clase "carta": no hay que tocar
 // cada pantalla. Solo con mouse (en pantallas táctiles no se inclinan).
@@ -36,7 +38,10 @@ export function activarCartas() {
     if (carta !== actual) {
       if (actual) soltar(actual)
       actual = carta
-      if (carta) carta.classList.add('inclinada')
+      if (carta) {
+        carta.classList.add('inclinada')
+        sfx('carta')
+      }
     }
     ultimo = e
     if (actual && !marco) marco = requestAnimationFrame(aplicar)

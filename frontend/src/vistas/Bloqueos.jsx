@@ -44,7 +44,7 @@ function Lista({ lista, valores, cambiar }) {
         {valores.map((v) => (
           <span key={v} className="chip">
             {v}
-            <button title="Quitar" onClick={() => cambiar(valores.filter((x) => x !== v))}>
+            <button title="Quitar" data-sfx="borrar" onClick={() => cambiar(valores.filter((x) => x !== v))}>
               ×
             </button>
           </span>

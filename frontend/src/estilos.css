@@ -143,7 +143,6 @@ label { display: flex; flex-direction: column; gap: 8px; color: var(--suave); fo
 .app { min-height: 100vh; position: relative; isolation: isolate; }
 .app > header, .app > main, .app > .banda-linea-base { position: relative; z-index: 1; }
 main { max-width: min(1240px, 94vw); margin: 0 auto; padding: 18px 24px 60px; }
-.app > header, .app > main, .app > .banda-linea-base { transition: margin-left .5s var(--m-entra), padding .5s var(--m-entra); }
 .app.con-lateral > header, .app.con-lateral > main, .app.con-lateral > .banda-linea-base { margin-left: var(--lateral); }
 .app.con-lateral > main { max-width: none; padding-left: max(24px, calc((100vw - var(--lateral) - 1240px) / 2)); padding-right: max(24px, calc((100vw - var(--lateral) - 1240px) / 2)); }
 
@@ -273,7 +272,7 @@ main { max-width: min(1240px, 94vw); margin: 0 auto; padding: 18px 24px 60px; }
 .medidor-combo span i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--azul) 55%, var(--borde)); border-radius: 99px; transition: width 1s linear; }
 
 /* ---------- Cierre y resumen ---------- */
-.cierre, .resumen { max-width: 600px; margin: 24px auto; text-align: center; display: flex; flex-direction: column; gap: 16px; animation: entra-panel .45s var(--rebote); }
+.cierre, .resumen { max-width: 600px; margin: 24px auto; text-align: center; display: flex; flex-direction: column; gap: 16px; }
 .cierre h1, .resumen h1 { font-size: 2rem; margin: 0; }
 .titulo-victoria { color: var(--oro) !important; }
 .cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0; }
@@ -317,7 +316,7 @@ main { max-width: min(1240px, 94vw); margin: 0 auto; padding: 18px 24px 60px; }
 .premio small { display: block; color: var(--suave); font-size: .72rem; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
 .premio-monedas { margin-left: auto; color: var(--oro); font-weight: 900; }
 .detalles-resumen { display: flex; flex-direction: column; gap: 12px; }
-.saltar { margin: 0; animation: parpadeo 1.6s ease-in-out infinite; }
+.saltar { margin: 0; opacity: .7; }
 .tarea-tachada { color: var(--verde); font-weight: 900; margin: 0; }
 
 /* ---------- Tienda ---------- */
@@ -710,7 +709,7 @@ button.azul { --b-fondo: var(--azul); --b-sombra: var(--azul-osc); }
 button.peligro { --b-fondo: var(--rojo); --b-sombra: var(--rojo-osc); }
 button.activo { --b-fondo: var(--azul); --b-borde: var(--contorno); --b-sombra: var(--azul-osc); --b-texto: #fff; }
 @media (hover: hover) and (pointer: fine) {
-  button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 7px 0 var(--b-sombra), inset 0 2px 0 #ffffff33; filter: brightness(1.08); transition-duration: var(--m-in); }
+  button:hover:not(:disabled) { box-shadow: 0 5px 0 var(--b-sombra), inset 0 2px 0 #ffffff40, 0 0 0 2px #ffffff22; filter: brightness(1.1); transition-duration: var(--m-in); }
 }
 button:active:not(:disabled) { transform: translateY(5px) scale(.985); box-shadow: 0 0 0 var(--b-sombra), inset 0 2px 0 #0003; transition-duration: var(--m-press); }
 button.chico { font-size: .95rem; padding: 5px 11px 6px; box-shadow: 0 3px 0 var(--b-sombra), inset 0 2px 0 #ffffff26; }
@@ -727,7 +726,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .lateral { background: color-mix(in srgb, var(--panel-2) 96%, transparent); border-right: 3px solid var(--contorno); box-shadow: 4px 0 0 #0004; }
 .lateral nav button { font-size: 1.2rem; white-space: nowrap; text-shadow: 0 2px 0 #0007; }
 .lateral nav button.activo { --b-fondo: var(--rojo); --b-borde: var(--contorno); --b-sombra: var(--rojo-osc); --b-texto: #fff; box-shadow: 0 4px 0 var(--b-sombra); }
-.lateral nav button:hover:not(:disabled):not(.activo) { transform: translateX(3px); box-shadow: none; }
+.lateral nav button:hover:not(:disabled):not(.activo) { box-shadow: none; }
+.lateral nav button:hover:not(:disabled):not(.activo) span { translate: 3px 0; }
+.lateral nav button span { transition: translate var(--m-in) var(--m-entra); }
 .marca { --b-fondo: transparent; --b-borde: transparent; --b-sombra: transparent; padding: 4px 6px 10px; align-self: center; box-shadow: none; text-shadow: none; }
 .marca:hover:not(:disabled) { transform: none; box-shadow: none; filter: none; }
 .marca-carta {
@@ -764,6 +765,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   animation-delay: calc(var(--i, 0) * -0.9s);
 }
 .carta.inclinada { will-change: transform; }
+.carta::before { content: ''; position: absolute; inset: -4px -4px -14px; }
 .carta::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background:
@@ -834,6 +836,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .vista-animada > * > :nth-child(3) { animation-delay: 120ms; }
 .vista-animada > * > :nth-child(4) { animation-delay: 180ms; }
 .vista-animada > * > :nth-child(n+5) { animation-delay: 240ms; }
+
+/* Cambio de pantalla con fundido (View Transitions): sale rápido, entra suave. */
+::view-transition-old(root) { animation: vt-sale 160ms ease-in both; }
+::view-transition-new(root) { animation: vt-entra 300ms cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes vt-sale { to { opacity: 0; } }
+@keyframes vt-entra { from { opacity: 0; } }
 
 /* CRT suave (se puede apagar en Ajustes). */
 .crt-lineas { background: repeating-linear-gradient(to bottom, transparent 0 2px, #00000038 2px 3px); mix-blend-mode: normal; opacity: .35; }
