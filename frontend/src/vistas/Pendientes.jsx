@@ -84,22 +84,22 @@ function Etiquetas({ t, pomodoro }) {
   return (
     <span className="tarea-etiquetas">
       {t.pasos.length > 0 && (
-        <span className="etiqueta" title="Pasos hechos">
+        <span className="chip-tarea" title="Pasos hechos">
           ☰ {pasosHechos}/{t.pasos.length}
         </span>
       )}
       {limite && !t.hecha && (
-        <span className={`etiqueta ${limite.clase}`} title={`Fecha límite: ${t.fecha_limite}`}>
+        <span className={`chip-tarea ${limite.clase}`} title={`Fecha límite: ${t.fecha_limite}`}>
           📅 {limite.texto}
         </span>
       )}
       {t.repetir && (
-        <span className="etiqueta" title={REPETIR[t.repetir]}>
+        <span className="chip-tarea" title={REPETIR[t.repetir]}>
           ↻
         </span>
       )}
       {pomodoro ? (
-        <span className={`etiqueta ${t.tomates >= t.tomates_estimados ? 'lleno' : ''}`} title="Pomodoros hechos / estimados">
+        <span className={`chip-tarea ${t.tomates >= t.tomates_estimados ? 'lleno' : ''}`} title="Pomodoros hechos / estimados">
           🍅 {t.tomates}/{t.tomates_estimados}
         </span>
       ) : (
@@ -406,7 +406,7 @@ function VistaHoy({ listas, cambiar, accion }) {
           <ul className="lista-tareas">
             {sugeridas.map((t) => (
               <li key={t.id} className="tarea sugerida">
-                <span className={`etiqueta ${t.sugerida === 'quedó pendiente' ? '' : 'vencida'}`}>{t.sugerida}</span>
+                <span className={`chip-tarea ${t.sugerida === 'quedó pendiente' ? '' : 'vencida'}`}>{t.sugerida}</span>
                 <span className="tarea-texto">
                   {t.texto}
                   <small className="tarea-lista"> · {t.lista}</small>
