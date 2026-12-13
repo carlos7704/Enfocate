@@ -84,6 +84,7 @@
     "auto_iniciar_descansos": true,
     "auto_iniciar_pomodoros": false,
     "minutos_maximos_esperando": 10,
+    "pausas_por_bloque": 1,
     "maximo_bloques": 12,
     "tachar_tareas_solas": true,
     "hechas_al_final": true

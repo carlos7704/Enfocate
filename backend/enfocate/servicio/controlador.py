@@ -204,6 +204,8 @@ class Controlador:
                     "descanso_fin": 0.0,
                     "espera": None,  # "descanso" o "enfoque": lo que empieza con tu clic
                     "espera_desde": 0.0,
+                    "pausas_por_bloque": cfg.get("pausas_por_bloque", 1),
+                    "pausas_bloque": 0,  # pausas usadas en el bloque actual
                 }
             if not 1 <= minutos <= 600:
                 raise ErrorJuego("La sesión debe durar entre 1 y 600 minutos.")
@@ -224,10 +226,15 @@ class Controlador:
         with self._lock:
             self._requiere("activa")
             if self._pomo:
-                raise ErrorJuego("En modo Pomodoro no hay pausas: descansas entre bloques.")
-            maximo = self.reglas["pausa"]["maximo_por_sesion"]
-            if self.sesion.pausas >= maximo:
-                raise ErrorJuego(f"Ya usaste tus {maximo} pausas de esta sesión.")
+                # Pomodoro: una pausa corta por bloque, para emergencias (el bloque no avanza mientras tanto).
+                maximo = self._pomo["pausas_por_bloque"]
+                if self._pomo["pausas_bloque"] >= maximo:
+                    raise ErrorJuego("Ya usaste la pausa de este bloque. Descansas al terminarlo.")
+                self._pomo["pausas_bloque"] += 1
+            else:
+                maximo = self.reglas["pausa"]["maximo_por_sesion"]
+                if self.sesion.pausas >= maximo:
+                    raise ErrorJuego(f"Ya usaste tus {maximo} pausas de esta sesión.")
             t = self._reloj()
             self.tick_interno(t, self._activas)  # suma el tiempo hasta este instante
             self.sesion.pausar(t)
@@ -362,6 +369,7 @@ class Controlador:
         self.motor.reanudar()
         self._ultimo_tick = t
         p["strikes_al_empezar"] = self.sesion.strikes
+        p["pausas_bloque"] = 0
         p["espera"] = None
         self.fase = "activa"
         self._emitir("bloque", bloque=p["bloque"], solo=solo)
@@ -1505,7 +1513,8 @@ class Controlador:
                 "potenciador_restante_s": round(potenciador),
                 "escudo_activo": self.motor.escudo_activo(),
                 "distracciones": [] if self.linea_base else sorted(self._activas),
-                "pausas_restantes": 0 if self._pomo else self.reglas["pausa"]["maximo_por_sesion"] - r.pausas,
+                "pausas_restantes": (self._pomo["pausas_por_bloque"] - self._pomo["pausas_bloque"]) if self._pomo
+                else self.reglas["pausa"]["maximo_por_sesion"] - r.pausas,
                 "pausa_restante_s": round(max(0.0, self._pausa_limite_s - (t - self._pausa_inicio)))
                 if self.fase == "pausada" else 0,
                 "puede_terminar_antes": r.segundos_enfocados / 60 >= self.economia["terminar_antes"]["min_enfocados"],
@@ -1523,7 +1532,7 @@ class Controlador:
             "bloques": p["bloques"],
             "limpios": p["limpios"],
             "segundos_enfoque": p["enfoque_s"],
-            "segundos_bloque_restantes": round(max(0.0, fin_bloque - activos)) if self.fase == "activa" else 0,
+            "segundos_bloque_restantes": round(max(0.0, fin_bloque - activos)) if self.fase in ("activa", "pausada") else 0,
             "descanso_largo": p["descanso_largo"],
             "segundos_descanso": p["largo_s"] if p["descanso_largo"] else p["corto_s"],
             "descanso_restante_s": round(max(0.0, p["descanso_fin"] - t)) if self.fase == "descanso" else 0,

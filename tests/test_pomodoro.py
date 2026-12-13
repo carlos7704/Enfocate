@@ -22,7 +22,7 @@ def test_bloque_descanso_y_vuelta_sola():
     pomodoro(c, auto_pomodoros=True)
     c.iniciar("Mate", pomodoros=2)
     e = c.estado_publico()
-    assert e["minutos_planeados"] == 50 and e["pomodoro"]["bloque"] == 1 and e["pausas_restantes"] == 0
+    assert e["minutos_planeados"] == 50 and e["pomodoro"]["bloque"] == 1 and e["pausas_restantes"] == 1
     avanzar(c, reloj, 25 * 60)
     assert c.fase == "descanso"
     assert c.estado_publico()["pomodoro"]["bloque"] == 2
@@ -76,16 +76,25 @@ def test_esperar_clic_para_descanso_y_para_volver():
     assert c.fase == "activa"
 
 
-def test_saltar_descanso_y_sin_pausas():
+def test_una_pausa_por_bloque_y_saltar_descanso():
     c, reloj = crear()
     pomodoro(c, enfoque=1)
     c.iniciar("", pomodoros=2)
-    with pytest.raises(ErrorJuego):
+    assert c.estado_publico()["pausas_restantes"] == 1
+    c.pausar()
+    avanzar(c, reloj, 30)
+    assert c.fase == "pausada" and c.estado_publico()["pomodoro"]["segundos_bloque_restantes"] == 60  # el reloj se queda quieto
+    c.reanudar()
+    with pytest.raises(ErrorJuego, match="pausa de este bloque"):
         c.pausar()
-    avanzar(c, reloj, 60)
+    avanzar(c, reloj, 60)  # la pausa no se comió el bloque: termina tras 60 s activos
     assert c.fase == "descanso"
     c.continuar()
-    assert c.fase == "activa"
+    assert c.fase == "activa" and c.estado_publico()["pausas_restantes"] == 1  # bloque nuevo, pausa nueva
+    c.pausar()
+    c.reanudar()
+    avanzar(c, reloj, 60)
+    assert c.fase == "por_cerrar"  # era el último bloque
 
 
 def test_esperar_demasiado_termina_la_sesion():

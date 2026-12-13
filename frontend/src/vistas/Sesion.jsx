@@ -246,7 +246,15 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
             <button data-sfx="reanudar" onClick={() => accion('/api/sesion/continuar')}>
               Saltar descanso
             </button>
-          ) : null
+          ) : pausada ? (
+            <button className="primario" data-sfx="reanudar" onClick={() => accion('/api/sesion/reanudar')}>
+              Reanudar
+            </button>
+          ) : (
+            <button data-sfx="pausa" onClick={() => accion('/api/sesion/pausar')} disabled={estado.pausas_restantes <= 0}>
+              {estado.pausas_restantes > 0 ? 'Pausa (1 por bloque)' : 'Pausa usada en este bloque'}
+            </button>
+          )
         ) : pausada ? (
           <button className="primario" data-sfx="reanudar" onClick={() => accion('/api/sesion/reanudar')}>
             Reanudar
