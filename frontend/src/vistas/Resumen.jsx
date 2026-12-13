@@ -92,19 +92,30 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
 
     // 1. Minutos enfocados: el número corre y aparece la comparación.
     despues(ms, () => setEtapa(ETAPAS.enfoque))
-    despues(ms + 150, () => setEnfocados(resumen.segundos_enfocados))
-    // Tic-tic mientras el número corre (sube de tono) y un acorde al salir la comparación.
-    for (let i = 0; i < 10; i++) despues(ms + 150 + i * 105, () => sfx('tic', i / 9))
-    if (resumen.comparacion && !resumen.comparacion.es_record) despues(ms + 1250, () => sfx('comparar'))
+    // El número sube a saltos y cada salto suena una vez: lo que ves y lo que
+    // oyes van juntos. Con pocos minutos es un tic por minuto; con muchos, a lo
+    // más 24 saltos. Empieza rápido y frena al final, como un marcador.
+    const totalMin = Math.floor((resumen.segundos_enfocados || 0) / 60)
+    const saltos = Math.max(1, Math.min(totalMin, 24))
+    const duracionConteo = Math.min(1500, 250 + saltos * 70)
+    let finConteo = ms + 150
+    for (let i = 1; i <= saltos; i++) {
+      const cuando = ms + 150 + Math.round(duracionConteo * (1 - Math.sqrt(1 - i / saltos)))
+      finConteo = cuando
+      despues(cuando, () => {
+        setEnfocados(Math.round((totalMin * i) / saltos) * 60)
+        sfx('tic', i / saltos)
+      })
+    }
+    if (resumen.comparacion && !resumen.comparacion.es_record) despues(finConteo + 150, () => sfx('comparar'))
     if (resumen.comparacion?.es_record) {
-      despues(ms + 1100, () => {
+      despues(finConteo + 150, () => {
         sfx('nivel')
         estallido(heroeRef.current, { cantidad: 22 })
         letrero(t('¡RÉCORD!'), 'bueno')
       })
-      ms += 600
     }
-    ms += 1300
+    ms = finConteo + (resumen.comparacion?.es_record ? 1050 : 450)
 
     // 2. Tomates: se voltean uno por uno.
     if (tomates.length) {
@@ -301,7 +312,7 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
             <div ref={heroeRef} className={`heroe-enfoque carta repartida ${comparacion?.clase || ''}`}>
               <span className="heroe-etiqueta">{t('Tiempo enfocado')}</span>
               <b className="heroe-valor">
-                <Contador valor={enfocados} duracion={1100} formato={minutos} golpe={false} />
+                <span key={enfocados} className={`contador ${enfocados ? "golpe" : ""}`}>{minutos(enfocados)}</span>
               </b>
               {comparacion && (
                 <span className={`comparacion-chip ${comparacion.clase}`}>
