@@ -1309,3 +1309,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .barra-patron b { font-family: var(--pixel); font-weight: 400; font-size: 1.1rem; text-align: right; }
 .barra-patron.mejor b { color: var(--oro); }
 .estilo-carta:not(:hover) .screamer-mini.estilo-clasico { animation: none; background: #b00000; }
+
+/* Fin de sesión: la pregunta de la misión y el resumen quedan centrados en la pantalla. */
+.vista-animada:has(> .resumen, > .cierre) { min-height: calc(100dvh - 78px); display: grid; place-items: center; }
+.vista-animada > .resumen, .vista-animada > .cierre { width: 100%; margin: 0 auto; }
+/* "Ver detalle": su contenido también va al centro (vertical y horizontal). */
+.detalle-flotante { align-content: center; justify-items: center; }
+.detalle-flotante > * { width: 100%; }
+.detalle-flotante > button { width: auto; }
+.detalle-flotante:not(:has(.desglose)) > .cifras-chicas { grid-column: 1 / -1; max-width: 520px; }

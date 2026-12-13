@@ -33,6 +33,9 @@ function BotonCompra({ precio, original, disabled, caro, onComprar, className = 
       onPointerDown={(e) => {
         if (!mantener || disabled || e.button !== 0) return
         const boton = e.currentTarget
+        // La carta se inclina hacia el mouse y el botón se mueve un poco: sin "capturar" el
+        // puntero, el botón creía que te saliste de él y cancelaba la compra.
+        boton.setPointerCapture?.(e.pointerId)
         setLlenando(true)
         sfx('carta')
         reloj.current = setTimeout(() => {

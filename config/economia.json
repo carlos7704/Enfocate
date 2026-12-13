@@ -176,12 +176,12 @@
         {
           "precio": 150,
           "nivel": 3,
-          "efecto": "Sonido propio: sube tu audio (MP3, WAV, OGG o M4A, hasta 5 MB)"
+          "efecto": "Sonido propio: sube tu audio (hasta 5 MB)"
         },
         {
           "precio": 250,
           "nivel": 5,
-          "efecto": "Video propio: sube tu video (MP4 o WEBM, hasta 50 MB); si trae sonido, suena el del video"
+          "efecto": "Video propio: si trae sonido, suena el del video"
         }
       ]
     },
