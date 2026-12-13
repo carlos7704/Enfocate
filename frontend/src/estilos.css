@@ -1311,8 +1311,33 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .estilo-carta:not(:hover) .screamer-mini.estilo-clasico { animation: none; background: #b00000; }
 
 /* Fin de sesión: la pregunta de la misión y el resumen quedan centrados en la pantalla. */
-.vista-animada:has(> .resumen, > .cierre) { min-height: calc(100dvh - 78px); display: grid; place-items: center; }
+/* Pantallas sin barra lateral (menú, sesión, fin de sesión): la app ocupa justo el alto de la
+   ventana y lo que sobra lo llena la vista. Así no aparece scroll de más. */
+.app:not(.con-lateral) { display: flex; flex-direction: column; min-height: 100dvh; }
+.app:not(.con-lateral) > main { flex: 1 0 auto; width: 100%; display: flex; flex-direction: column; }
+.app:not(.con-lateral) > main > .vista-animada { flex: 1 0 auto; }
+main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vista-animada > .cierre) { padding-bottom: 18px; }
+/* El menú y el final de sesión quedan centrados en ese espacio. */
+.vista-animada:has(> .menu-principal, > .resumen, > .cierre) { display: grid; place-items: center; }
+.vista-animada > .menu-principal { min-height: 0; padding-bottom: 0; width: 100%; }
 .vista-animada > .resumen, .vista-animada > .cierre { width: 100%; margin: 0 auto; }
+/* Pantallas bajitas (laptops): el menú se compacta para caber sin scroll. */
+/* En el menú la barra de arriba solo tiene el botón de sonido: flota encima y no ocupa alto. */
+.escena-menu > header.encabezado { position: absolute; top: 0; left: 0; right: 0; }
+@media (max-height: 900px) {
+  .menu-principal { gap: 8px; }
+  .menu-principal .titulo-juego { font-size: clamp(3rem, 13vh, 7rem) !important; }
+  .menu-principal .mascota svg { width: 64px; height: 64px; }
+  .menu-principal .menu-ayuda { display: none; }
+  .menu-principal .opcion-iniciar { padding-block: 10px; }
+  .menu-principal .opcion-menu { padding-block: 9px; }
+  .menu-principal .aviso-racha { padding: 6px 14px; }
+  .menu-principal .menu-perfil { margin-top: 0; }
+}
+@media (max-height: 740px) {
+  .menu-principal .titulo-juego { font-size: clamp(2.6rem, 11vh, 6rem) !important; }
+  .menu-principal .mascota-globo { display: none; }
+}
 /* "Ver detalle": su contenido también va al centro (vertical y horizontal). */
 .detalle-flotante { align-content: center; justify-items: center; }
 .detalle-flotante > * { width: 100%; }
