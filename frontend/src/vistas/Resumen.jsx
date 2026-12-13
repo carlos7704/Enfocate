@@ -77,6 +77,7 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
   const totalRef = useRef(null)
   const heroeRef = useRef(null)
   const saltar = useRef(false)
+  const relojes = useRef([])
 
   const premios = [
     ...(resumen.misiones_cumplidas || []).map((m) => ({ ...m, tipo: 'mision' })),
@@ -84,7 +85,7 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
   ]
 
   useEffect(() => {
-    const timers = []
+    const timers = relojes.current
     const despues = (ms, fn) => timers.push(setTimeout(fn, ms))
     let ms = 300
     sfx(bien ? 'victoria' : 'derrota')
@@ -92,6 +93,9 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
     // 1. Minutos enfocados: el número corre y aparece la comparación.
     despues(ms, () => setEtapa(ETAPAS.enfoque))
     despues(ms + 150, () => setEnfocados(resumen.segundos_enfocados))
+    // Tic-tic mientras el número corre (sube de tono) y un acorde al salir la comparación.
+    for (let i = 0; i < 10; i++) despues(ms + 150 + i * 105, () => sfx('tic', i / 9))
+    if (resumen.comparacion && !resumen.comparacion.es_record) despues(ms + 1250, () => sfx('comparar'))
     if (resumen.comparacion?.es_record) {
       despues(ms + 1100, () => {
         sfx('nivel')
@@ -117,8 +121,9 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
     // 3. Cartas: mejor tramo, hoy y racha.
     despues(ms, () => {
       setEtapa(ETAPAS.cartas)
-      sfx('carta')
     })
+    // Una carta por sonido, al ritmo en que se reparten.
+    ;[0, 1, 2].forEach((i) => despues(ms + i * 140, () => sfx('repartir', i)))
     if (subioRacha) {
       despues(ms + 700, () => {
         setRacha(resumen.racha)
@@ -130,19 +135,25 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
 
     // 4. Lo que más te distrajo (solo si hubo algo).
     if (resumen.distractor) {
-      despues(ms, () => setEtapa(ETAPAS.distractor))
+      despues(ms, () => {
+        setEtapa(ETAPAS.distractor)
+        sfx('distraccion')
+      })
       ms += 700
     }
 
     // 5. Monedas y XP, al final y más chicos.
     if (!lineaBase) {
-      despues(ms, () => setEtapa(ETAPAS.recompensa))
+      despues(ms, () => {
+        setEtapa(ETAPAS.recompensa)
+        sfx('abrir')
+      })
       if (resumen.monedas > 0) {
         const pasos = Math.min(20, resumen.monedas)
         for (let i = 1; i <= pasos; i++) {
           despues(ms + 200 + i * 40, () => {
             setMonedas(Math.round((resumen.monedas * i) / pasos))
-            if (i % 3 === 0) sfx('moneda')
+            if (i % 3 === 0 || i === pasos) sfx('moneda')
           })
         }
         despues(ms + 250 + pasos * 40, () => estallido(totalRef.current, { cantidad: 12 }))
@@ -150,7 +161,10 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
       }
       if (resumen.xp_despues > resumen.xp_antes) {
         if (resumen.nivel_despues > resumen.nivel_antes) {
-          despues(ms + 100, () => setBarra({ nivel: resumen.nivel_antes, porcentaje: 100 }))
+          despues(ms + 100, () => {
+            setBarra({ nivel: resumen.nivel_antes, porcentaje: 100 })
+            sfx('xp')
+          })
           despues(ms + 1000, () => {
             sfx('nivel')
             confeti()
@@ -183,7 +197,10 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
     }
 
     // 7. Detalle y botones.
-    despues(ms, () => setEtapa(ETAPAS.final))
+    despues(ms, () => {
+      setEtapa(ETAPAS.final)
+      sfx('pagina')
+    })
     return () => timers.forEach(clearTimeout)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -191,6 +208,9 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
   function saltarAnimacion() {
     if (saltar.current || etapa >= ETAPAS.final) return
     saltar.current = true
+    // Al saltar se cancelan los pasos que faltaban (y sus sonidos) y suena uno solo.
+    relojes.current.forEach(clearTimeout)
+    sfx('pagina')
     setEnfocados(resumen.segundos_enfocados)
     setTomatesVisibles(tomates.length)
     setMonedas(resumen.monedas)

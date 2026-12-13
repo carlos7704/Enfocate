@@ -48,7 +48,7 @@ export function cambiarIdioma(codigo) {
 }
 
 const rellenar = (texto, datos) =>
-  datos ? texto.replace(/\{(\w+)\}/g, (todo, k) => (datos[k] ?? datos[k] === 0 ? String(datos[k]) : todo)) : texto
+  datos ? texto.replace(/\{(\w+)\}/g, (todo, k) => (datos[k] != null ? String(datos[k]) : todo)) : texto
 
 // Traduce un texto escrito en español.
 export function t(texto, datos) {

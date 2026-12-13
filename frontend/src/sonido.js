@@ -190,6 +190,11 @@ const EFECTOS = {
   borrar: () => nota({ tipo: 'triangle', de: 420, a: 260, dur: 0.1, vol: 0.03 }),
   mover: () => nota({ tipo: 'triangle', de: 900, dur: 0.04, vol: 0.015 }),
   enfoque: () => nota({ de: 1400, dur: 0.03, vol: 0.01 }),
+  // Pantalla final: cada cosa que aparece suena.
+  tic: (tono = 0) => nota({ tipo: 'triangle', de: 900 + tono * 700, dur: 0.03, vol: 0.014 }),
+  repartir: (i = 0) => nota({ tipo: 'triangle', de: 1050 + i * 160, a: 1350 + i * 160, dur: 0.06, vol: 0.03 }),
+  comparar: () => arpegio([880, 1175], { dur: 0.1, vol: 0.025, paso: 0.06, brillo: 0.2 }),
+  distraccion: () => arpegio([587, 523], { tipo: 'triangle', dur: 0.12, vol: 0.025, paso: 0.09 }),
 }
 
 export function sfx(nombre, dato) {
