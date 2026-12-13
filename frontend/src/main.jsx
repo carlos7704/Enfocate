@@ -8,12 +8,10 @@ import App from './App.jsx'
 import { activarRespuestasGlobales } from './efectos.js'
 import { activarCartas } from './cartas.js'
 import { aplicarApariencia } from './apariencia.js'
-import { iniciarBarril } from './barril.js'
 import './estilos.css'
 
 activarRespuestasGlobales()
 activarCartas()
-iniciarBarril()
 aplicarApariencia()
 
 createRoot(document.getElementById('root')).render(

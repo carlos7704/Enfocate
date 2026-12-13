@@ -312,7 +312,7 @@ export default function App() {
 
   // Cada pantalla nueva empieza desde arriba (antes heredaba el scroll de la anterior).
   useLayoutEffect(() => {
-    document.getElementById('root')?.scrollTo(0, 0) // #root es el que se desplaza (ver estilos.css)
+    window.scrollTo(0, 0)
   }, [claveVista])
 
   return (
