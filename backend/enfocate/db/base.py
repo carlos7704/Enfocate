@@ -102,6 +102,11 @@ CREATE TABLE IF NOT EXISTS recompensas (
 CREATE TABLE IF NOT EXISTS congelados (
     fecha TEXT PRIMARY KEY        -- días salvados con un congelador de racha
 );
+CREATE TABLE IF NOT EXISTS hitos (
+    clave TEXT PRIMARY KEY,       -- p. ej. tarea:12:2026-12-13 (cuenta una sola vez aunque marques y desmarques)
+    tipo TEXT NOT NULL,           -- tarea, paso, hoy_completo
+    momento TEXT NOT NULL
+);
 """
 
 
@@ -312,6 +317,56 @@ class BaseDatos:
             parametros,
         )[0]
         return {k: (fila[k] or 0) for k in fila.keys()}
+
+    def estadisticas_logros(self) -> dict:
+        """Conteos extra para los logros con niveles."""
+        fila = self._consultar(
+            "SELECT "
+            "SUM(CASE WHEN resultado = 'completa' AND strikes > 0 AND minutos_planeados >= 20 THEN 1 ELSE 0 END) AS remontadas, "
+            "SUM(CASE WHEN resultado = 'completa' AND minutos_planeados >= 20 "
+            "AND substr(inicio, 12, 2) >= '05' AND substr(inicio, 12, 2) < '09' THEN 1 ELSE 0 END) AS madrugadas "
+            "FROM sesiones WHERE fin IS NOT NULL"
+        )[0]
+        # Cadena limpia: la mejor serie de sesiones terminadas seguidas sin strikes.
+        mejor = actual = 0
+        for f in self._consultar(
+            "SELECT resultado, strikes, minutos_planeados FROM sesiones "
+            "WHERE fin IS NOT NULL AND resultado IN ('completa', 'antes') ORDER BY id"
+        ):
+            if f["resultado"] == "completa" and not f["strikes"] and (f["minutos_planeados"] or 0) >= 20:
+                actual += 1
+                mejor = max(mejor, actual)
+            else:
+                actual = 0
+        tomates = self._consultar(
+            "SELECT COUNT(*) AS n FROM eventos WHERE tipo = 'pomodoro' AND detalle = 'limpio'"
+        )[0]["n"]
+        return {
+            "remontadas": fila["remontadas"] or 0,
+            "madrugadas": fila["madrugadas"] or 0,
+            "cadena_limpia": mejor,
+            "tomates_limpios": tomates,
+            "tareas_hechas": self.contar_hitos("tarea"),
+            "pasos_hechos": self.contar_hitos("paso"),
+            "dias_hoy_completo": self.contar_hitos("hoy_completo"),
+        }
+
+    def anotar_hito(self, clave: str, tipo: str, momento: datetime) -> None:
+        self._ejecutar(
+            "INSERT OR IGNORE INTO hitos (clave, tipo, momento) VALUES (?, ?, ?)",
+            (clave, tipo, momento.isoformat(timespec="seconds")),
+        )
+
+    def tareas_de_hoy(self, dia: date) -> tuple[int, int]:
+        """(cuántos pendientes hay en Hoy, cuántos de ellos están hechos)."""
+        fila = self._consultar(
+            "SELECT COUNT(*) AS total, COALESCE(SUM(hecha), 0) AS hechas FROM tareas WHERE hoy = ?",
+            (dia.isoformat(),),
+        )[0]
+        return fila["total"], fila["hechas"]
+
+    def contar_hitos(self, tipo: str) -> int:
+        return self._consultar("SELECT COUNT(*) AS n FROM hitos WHERE tipo = ?", (tipo,))[0]["n"]
 
     def contar_compras(self) -> int:
         return self._consultar("SELECT COUNT(*) AS n FROM inventario WHERE origen = 'tienda'")[0]["n"]

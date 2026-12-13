@@ -229,103 +229,31 @@
       }
     ]
   },
+  "niveles_logros": [
+    { "id": "bronce", "nombre": "Bronce", "icono": "🥉", "monedas": 5 },
+    { "id": "plata", "nombre": "Plata", "icono": "🥈", "monedas": 15 },
+    { "id": "oro", "nombre": "Oro", "icono": "🥇", "monedas": 40 },
+    { "id": "diamante", "nombre": "Diamante", "icono": "💎", "monedas": 100 }
+  ],
   "logros": [
-    {
-      "id": "primera_sesion",
-      "nombre": "Primer paso",
-      "descripcion": "Termina tu primera sesión",
-      "icono": "👣",
-      "estadistica": "sesiones_terminadas",
-      "meta": 1
-    },
-    {
-      "id": "limpia",
-      "nombre": "Mente limpia",
-      "descripcion": "Una sesión de 20 min o más sin strikes",
-      "icono": "✨",
-      "estadistica": "sesiones_limpias",
-      "meta": 1
-    },
-    {
-      "id": "limpias_10",
-      "nombre": "Monje del enfoque",
-      "descripcion": "10 sesiones limpias",
-      "icono": "🧘",
-      "estadistica": "sesiones_limpias",
-      "meta": 10
-    },
-    {
-      "id": "maraton",
-      "nombre": "Maratón",
-      "descripcion": "Completa una sesión de 90 minutos o más",
-      "icono": "🏃",
-      "estadistica": "maratones",
-      "meta": 1
-    },
-    {
-      "id": "horas_10",
-      "nombre": "10 horas",
-      "descripcion": "Acumula 10 horas de estudio",
-      "icono": "📚",
-      "estadistica": "horas_totales",
-      "meta": 10
-    },
-    {
-      "id": "horas_50",
-      "nombre": "50 horas",
-      "descripcion": "Acumula 50 horas de estudio",
-      "icono": "🏛️",
-      "estadistica": "horas_totales",
-      "meta": 50
-    },
-    {
-      "id": "racha_3",
-      "nombre": "En llamas",
-      "descripcion": "Racha de 3 días",
-      "icono": "🔥",
-      "estadistica": "racha",
-      "meta": 3
-    },
-    {
-      "id": "racha_7",
-      "nombre": "Semana perfecta",
-      "descripcion": "Racha de 7 días",
-      "icono": "🌋",
-      "estadistica": "racha",
-      "meta": 7
-    },
-    {
-      "id": "sobreviviente",
-      "nombre": "Sobreviviente",
-      "descripcion": "Recibe tu primer screamer (y sigue estudiando)",
-      "icono": "😱",
-      "estadistica": "screamers",
-      "meta": 1
-    },
-    {
-      "id": "comprador",
-      "nombre": "Cliente frecuente",
-      "descripcion": "Compra algo en la tienda",
-      "icono": "🛒",
-      "estadistica": "compras",
-      "meta": 1
-    },
-    {
-      "id": "jefe",
-      "nombre": "Cazajefes",
-      "descripcion": "Derrota al jefe semanal",
-      "icono": "👾",
-      "estadistica": "jefes",
-      "meta": 1
-    },
-    {
-      "id": "nivel_5",
-      "nombre": "Veterano",
-      "descripcion": "Llega al nivel 5",
-      "icono": "⭐",
-      "estadistica": "nivel",
-      "meta": 5
-    }
+    { "id": "primera_sesion", "nombre": "Primer paso", "descripcion": "Termina tu primera sesión", "icono": "👣", "estadistica": "sesiones_terminadas", "metas": [1] },
+    { "id": "limpia", "nombre": "Mente limpia", "descripcion": "Sesiones de 20 min o más sin strikes", "icono": "✨", "estadistica": "sesiones_limpias", "metas": [1, 10, 30, 100], "antes": ["limpia", "limpias_10"] },
+    { "id": "tomate_limpio", "nombre": "Tomate limpio", "descripcion": "Pomodoros terminados sin strikes", "icono": "🍅", "estadistica": "tomates_limpios", "metas": [5, 25, 100, 300] },
+    { "id": "cadena_limpia", "nombre": "Cadena limpia", "descripcion": "Sesiones limpias seguidas", "icono": "🔗", "estadistica": "cadena_limpia", "metas": [3, 5, 10, 20] },
+    { "id": "vuelve_al_enfoque", "nombre": "Vuelve al enfoque", "descripcion": "Termina completa una sesión aunque hayas tenido un strike", "icono": "🔁", "estadistica": "remontadas", "metas": [1, 5, 20, 50] },
+    { "id": "mision_cumplida", "nombre": "Misión cumplida", "descripcion": "Pendientes tachados", "icono": "✅", "estadistica": "tareas_hechas", "metas": [5, 25, 100, 300] },
+    { "id": "paso_a_paso", "nombre": "Paso a paso", "descripcion": "Pasos pequeños de tus pendientes hechos", "icono": "🪜", "estadistica": "pasos_hechos", "metas": [10, 50, 200, 500] },
+    { "id": "hoy_completo", "nombre": "Hoy completo", "descripcion": "Días en que terminas todo lo de Hoy", "icono": "🎯", "estadistica": "dias_hoy_completo", "metas": [1, 10, 30, 75] },
+    { "id": "horas", "nombre": "Horas de estudio", "descripcion": "Horas estudiadas en total", "icono": "📚", "estadistica": "horas_totales", "metas": [10, 50, 150, 500], "antes": ["horas_10", "horas_50"] },
+    { "id": "maraton", "nombre": "Maratón", "descripcion": "Sesiones completas de 90 minutos o más", "icono": "🏃", "estadistica": "maratones", "metas": [1, 5, 15, 40], "antes": ["maraton"] },
+    { "id": "racha", "nombre": "En llamas", "descripcion": "Días seguidos estudiando (tu mejor racha)", "icono": "🔥", "estadistica": "racha", "metas": [3, 7, 14, 30], "antes": ["racha_3", "racha_7"] },
+    { "id": "constancia", "nombre": "Constancia", "descripcion": "Días distintos en que estudiaste", "icono": "📅", "estadistica": "dias_estudio", "metas": [7, 30, 90, 200] },
+    { "id": "semana_solida", "nombre": "Semana sólida", "descripcion": "Semanas con 5 días o más de estudio", "icono": "🗓️", "estadistica": "semanas_solidas", "metas": [1, 4, 12, 26] },
+    { "id": "madrugador", "nombre": "Madrugador", "descripcion": "Sesiones completas que empiezan entre las 5 y las 9 de la mañana", "icono": "🌅", "estadistica": "madrugadas", "metas": [1, 10, 30, 75] },
+    { "id": "jefe", "nombre": "Cazajefes", "descripcion": "Jefes semanales derrotados", "icono": "👾", "estadistica": "jefes", "metas": [1, 4, 10, 26], "antes": ["jefe"] },
+    { "id": "veterano", "nombre": "Veterano", "descripcion": "Sube de nivel", "icono": "⭐", "estadistica": "nivel", "metas": [5, 10, 20, 35], "antes": ["nivel_5"] },
+    { "id": "comprador", "nombre": "Cliente frecuente", "descripcion": "Compras en la tienda", "icono": "🛒", "estadistica": "compras", "metas": [1, 5, 15, 40], "antes": ["comprador"] },
+    { "id": "sobreviviente", "nombre": "Sobreviviente", "descripcion": "Recibe tu primer screamer (y sigue estudiando)", "icono": "😱", "estadistica": "screamers", "metas": [1] }
   ],
   "tienda_propia": {
     "precio_minimo": 30,

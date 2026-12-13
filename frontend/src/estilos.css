@@ -602,6 +602,28 @@ main.sacudida-suave { animation: sacudida-suave .3s; }
 .medalla .barra span { background: var(--oro); }
 .medalla small { color: var(--suave); font-size: .8rem; font-weight: 700; }
 .medalla-fecha { color: var(--oro) !important; }
+/* Niveles de cada logro: bronce, plata, oro y diamante. */
+.medalla { --medalla: var(--oro); --medalla-oscuro: var(--oro-oscuro); }
+.medalla-bronce { --medalla: #d68a4f; --medalla-oscuro: #8a4f24; }
+.medalla-plata { --medalla: #c9d3de; --medalla-oscuro: #7b8794; }
+.medalla-diamante { --medalla: #7fe3ff; --medalla-oscuro: #2b8fb3; }
+.medalla.obtenida { border-color: color-mix(in srgb, var(--medalla) 70%, var(--borde)); }
+.medalla.obtenida .medalla-icono { background: var(--medalla); box-shadow: 0 5px 0 var(--medalla-oscuro); }
+.medalla-diamante.obtenida .medalla-icono { box-shadow: 0 5px 0 var(--medalla-oscuro), 0 0 18px color-mix(in srgb, var(--medalla) 60%, transparent); }
+.medalla .barra span { background: var(--medalla); }
+.medalla-niveles { display: flex; gap: 6px; }
+.medalla-niveles .punto { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--borde); background: var(--panel-2); }
+.medalla-niveles .punto.lleno.punto-bronce { background: #d68a4f; }
+.medalla-niveles .punto.lleno.punto-plata { background: #c9d3de; }
+.medalla-niveles .punto.lleno.punto-oro { background: var(--oro); }
+.medalla-niveles .punto.lleno.punto-diamante { background: #7fe3ff; }
+.medalla-nombre-nivel { font-family: var(--pixel); font-size: 1.15rem; color: var(--medalla); letter-spacing: .04em; }
+.medalla .medalla-fecha { color: var(--medalla) !important; }
+.medalla-siguiente { opacity: .85; }
+.medalla-siguiente .sin-corte { white-space: nowrap; }
+.premio-logro.premio-bronce { border-color: #d68a4f; }
+.premio-logro.premio-plata { border-color: #c9d3de; }
+.premio-logro.premio-diamante { border-color: #7fe3ff; }
 
 /* ---------- Transiciones, tutorial ---------- */
 .vista-animada { animation: entra-vista .32s var(--suave-curva); }

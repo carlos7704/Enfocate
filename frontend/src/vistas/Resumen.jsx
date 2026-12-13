@@ -392,11 +392,11 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
           {etapa >= ETAPAS.premios && premiosVisibles > 0 && (
             <div className="premios premios-chicos">
               {premios.slice(0, premiosVisibles).map((p) => (
-                <div key={`${p.tipo}-${p.id}`} className={`premio premio-${p.tipo}`} title={p.tipo === 'logro' ? t('¡Logro desbloqueado!') : t('Misión diaria cumplida')}>
+                <div key={`${p.tipo}-${p.id}`} className={`premio premio-${p.tipo} ${p.medalla ? `premio-${p.medalla}` : ''}`} title={p.tipo === 'logro' ? t('¡Logro desbloqueado!') : t('Misión diaria cumplida')}>
                   <span className="premio-icono">{p.icono}</span>
                   <div>
                     <small>{p.tipo === 'logro' ? t('Logro') : t('Misión')}</small>
-                    <b>{t(p.nombre)}</b>
+                    <b>{t(p.nombre)}{p.tipo === 'logro' && p.niveles > 1 && p.nombre_nivel ? ` · ${t(p.nombre_nivel)}` : ''}</b>
                   </div>
                   {p.monedas ? <span className="premio-monedas">+{p.monedas} 🪙</span> : null}
                 </div>

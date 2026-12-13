@@ -33,7 +33,7 @@ from enfocate.economia.reglas import (
     nivel_para_xp,
     xp_para_nivel,
 )
-from enfocate.economia.logros import nuevos, progreso
+from enfocate.economia.logros import nuevos, premio_nivel, progreso
 from enfocate.idioma import IDIOMAS, tr
 from enfocate.motor import screamer_propio
 from enfocate.motor.reproductor import listar_screamers
@@ -572,8 +572,27 @@ class Controlador:
             if misiones_ganadas:
                 ganadas.append(("mision_diaria", sum(m["monedas"] for m in misiones_ganadas)))
 
-        logros_nuevos = nuevos(logros_antes, self.logros())
-        self._guardar_fechas_logros(logros_nuevos, ahora)
+        # Si la sesión salió de una lista de pendientes, se anota ahí (y se tacha si la cumpliste).
+        tarea_completada = None
+        if self._tarea_id is not None and self.db.tarea(self._tarea_id):
+            completada = mision_cumplida and self._resultado != "abandonada"
+            tomates = self._pomodoros_hechos() if self._pomo else 0
+            self.db.sumar_sesion_a_tarea(self._tarea_id, r.segundos_activos / 60, completada, ahora, tomates)
+            if completada:
+                tarea_completada = self.db.tarea(self._tarea_id)["texto"]
+                self._anotar_tarea_hecha(self._tarea_id)
+
+        logros_despues = self.logros()
+        logros_nuevos = nuevos(logros_antes, logros_despues)
+        self._guardar_fechas_logros(logros_despues, ahora)
+        # Los niveles de logros son un bono: solo se cobran al terminar una sesión completa
+        # (terminar antes conserva solo las monedas por tiempo). Lo pendiente se cobra en la siguiente.
+        if not sin_premio and self._resultado == "completa":
+            pagadas = self._pagar_niveles_logros(logros_despues, ahora, xp_por_moneda)
+            for logro in logros_nuevos:
+                logro["monedas"] = pagadas.get(logro["id"], 0)
+            if pagadas:
+                ganadas.append(("logros", sum(pagadas.values())))
         xp_despues = self.db.xp_total()
 
         total = sum(m for _, m in ganadas)
@@ -604,20 +623,13 @@ class Controlador:
             "nivel_despues": nivel_para_xp(xp_despues),
             "logros_nuevos": logros_nuevos,
             "misiones_cumplidas": [{"id": m["id"], "nombre": m["nombre"], "icono": m["icono"], "monedas": m["monedas"]} for m in misiones_ganadas],
-            "tarea_completada": None,
+            "tarea_completada": tarea_completada,
             "pomodoros": {"hechos": self._pomodoros_hechos(), "bloques": self._pomo["bloques"], "limpios": self._pomo["limpios"]}
             if self._pomo else None,
             "tomates": list(self._pomo["tomates"]) if self._pomo else None,
             "segundos_mejor_tramo": round(r.segundos_mejor_tramo),
             **progreso,
         }
-        # Si la sesión salió de una lista de pendientes, se anota ahí (y se tacha si la cumpliste).
-        if self._tarea_id is not None and self.db.tarea(self._tarea_id):
-            completada = mision_cumplida and self._resultado != "abandonada"
-            tomates = self._pomodoros_hechos() if self._pomo else 0
-            self.db.sumar_sesion_a_tarea(self._tarea_id, r.segundos_activos / 60, completada, ahora, tomates)
-            if completada:
-                self.ultimo_resumen["tarea_completada"] = self.db.tarea(self._tarea_id)["texto"]
         self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
         self._limpiar_sesion()
         return self.ultimo_resumen
@@ -944,7 +956,18 @@ class Controlador:
                     raise ErrorJuego("Esa forma de repetir no existe.")
                 campos["repetir"] = cambios["repetir"]
             self.db.actualizar_tarea(tarea_id, **campos)
+            if campos.get("hecha"):
+                self._anotar_tarea_hecha(tarea_id)
             return self.listas_tareas()
+
+    def _anotar_tarea_hecha(self, tarea_id: int) -> None:
+        """Para los logros: cada pendiente cuenta una vez por día, aunque lo marques y desmarques."""
+        ahora = self._ahora_dt()
+        hoy = ahora.date().isoformat()
+        self.db.anotar_hito(f"tarea:{tarea_id}:{hoy}", "tarea", ahora)
+        total, hechas = self.db.tareas_de_hoy(ahora.date())
+        if total and hechas >= total:
+            self.db.anotar_hito(f"hoy:{hoy}", "hoy_completo", ahora)
 
     @staticmethod
     def _fecha(valor) -> str | None:
@@ -983,6 +1006,9 @@ class Controlador:
             if "hecho" in cambios:
                 campos["hecho"] = int(bool(cambios["hecho"]))
             self.db.actualizar_paso(paso_id, **campos)
+            if campos.get("hecho"):
+                ahora = self._ahora_dt()
+                self.db.anotar_hito(f"paso:{paso_id}:{ahora.date().isoformat()}", "paso", ahora)
             return self.listas_tareas()
 
     def borrar_paso(self, paso_id: int) -> list[dict]:
@@ -1117,6 +1143,11 @@ class Controlador:
         hoy = self._ahora_dt().date()
         total = self.db.estadisticas_sesiones()
         de_hoy = self.db.estadisticas_sesiones(hoy)
+        minimo_s = self.economia["racha"]["min_enfocados_por_dia"] * 60
+        dias_estudio = [date.fromisoformat(d) for d, s in self.db.segundos_enfocados_por_dia().items() if s >= minimo_s]
+        por_semana: dict[str, int] = {}
+        for dia in dias_estudio:
+            por_semana[self._semana(dia)] = por_semana.get(self._semana(dia), 0) + 1
         return {
             "sesiones_terminadas": total["terminadas"],
             "sesiones_limpias": total["limpias"],
@@ -1127,24 +1158,74 @@ class Controlador:
             "compras": self.db.contar_compras(),
             "jefes": self.db.contar_movimientos("jefe_semanal:"),
             "nivel": nivel_para_xp(self.db.xp_total()),
+            "dias_estudio": len(dias_estudio),
+            "semanas_solidas": sum(1 for n in por_semana.values() if n >= 5),
+            **self.db.estadisticas_logros(),
             "minutos_hoy": de_hoy["segundos"] / 60,
             "sesiones_completas_hoy": de_hoy["completas"],
             "sesiones_limpias_hoy": de_hoy["limpias"],
         }
 
+    def _fechas_logros(self) -> dict:
+        return json.loads(self.db.ajuste("logros_fechas", "{}") or "{}")
+
+    def _niveles_guardados(self, fechas: dict) -> dict:
+        """Nivel ya ganado de cada logro, también con los ids viejos (antes de que hubiera niveles)."""
+        guardados = {}
+        for d in self.economia.get("logros", []):
+            antes = d.get("antes", [])
+            n = len(d.get("metas") or [d.get("meta")])
+            nivel = 0
+            for k in range(1, n + 1):
+                if f"{d['id']}:{k}" in fechas or (k <= len(antes) and antes[k - 1] in fechas):
+                    nivel = k
+            guardados[d["id"]] = nivel
+        return guardados
+
+    def _fecha_nivel(self, fechas: dict, logro: dict, nivel: int) -> str | None:
+        if f"{logro['id']}:{nivel}" in fechas:
+            return fechas[f"{logro['id']}:{nivel}"]
+        antes = logro.get("antes", [])
+        return fechas.get(antes[nivel - 1]) if nivel <= len(antes) else None
+
     def _guardar_fechas_logros(self, logros: list[dict], ahora: datetime) -> None:
-        if not logros:
-            return
-        fechas = json.loads(self.db.ajuste("logros_fechas", "{}") or "{}")
+        fechas = self._fechas_logros()
+        cambio = False
         for logro in logros:
-            fechas.setdefault(logro["id"], ahora.date().isoformat())
-        self.db.guardar_ajuste("logros_fechas", json.dumps(fechas))
+            for k in range(1, logro["nivel"] + 1):
+                if f"{logro['id']}:{k}" not in fechas:
+                    fechas[f"{logro['id']}:{k}"] = self._fecha_nivel(fechas, logro, k) or ahora.date().isoformat()
+                    cambio = True
+        if cambio:
+            self.db.guardar_ajuste("logros_fechas", json.dumps(fechas))
+
+    def _pagar_niveles_logros(self, logros: list[dict], ahora: datetime, xp_por_moneda: int) -> dict[str, int]:
+        """Cada nivel de cada logro paga una sola vez (movimiento logro:<id>:<nivel>). Devuelve {id: monedas}."""
+        niveles = self.economia.get("niveles_logros", [])
+        pagadas: dict[str, int] = {}
+        for logro in logros:
+            for k in range(1, logro["nivel"] + 1):
+                motivo = f"logro:{logro['id']}:{k}"
+                monedas = premio_nivel(niveles, k)
+                if monedas and not self.db.existe_movimiento(motivo):
+                    self.db.agregar_movimiento(ahora, monedas, monedas * xp_por_moneda, motivo, self.sesion_id)
+                    pagadas[logro["id"]] = pagadas.get(logro["id"], 0) + monedas
+        return pagadas
 
     def logros(self) -> list[dict]:
-        fechas = json.loads(self.db.ajuste("logros_fechas", "{}") or "{}")
-        lista = progreso(self.economia.get("logros", []), self._estadisticas())
+        fechas = self._fechas_logros()
+        niveles = self.economia.get("niveles_logros", [])
+        lista = progreso(self.economia.get("logros", []), self._estadisticas(), self._niveles_guardados(fechas))
         for logro in lista:
-            logro["fecha"] = fechas.get(logro["id"])
+            nivel = logro["nivel"]
+            logro["fecha"] = self._fecha_nivel(fechas, logro, nivel) if nivel else None
+            medalla = niveles[min(nivel, len(niveles)) - 1] if nivel and niveles else None
+            logro["medalla"] = medalla["id"] if medalla else None
+            logro["nombre_nivel"] = medalla["nombre"] if medalla else None
+            siguiente = None if logro["completo"] else niveles[min(nivel, len(niveles) - 1)] if niveles else None
+            logro["siguiente"] = {
+                "medalla": siguiente["id"], "nombre": siguiente["nombre"], "monedas": premio_nivel(niveles, nivel + 1),
+            } if siguiente else None
         return lista
 
     def misiones_diarias(self) -> list[dict]:

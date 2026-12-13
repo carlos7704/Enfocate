@@ -49,6 +49,7 @@ export const DESGLOSE = {
   jefe_semanal: 'Jefe semanal',
   mision_diaria: 'Misiones diarias',
   tomate_limpio: 'Pomodoros sin strikes',
+  logros: 'Medallas de logros',
 }
 
 export function reloj(segundos) {
