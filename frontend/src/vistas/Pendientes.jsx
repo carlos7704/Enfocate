@@ -33,16 +33,28 @@ function useListas(avisar) {
   return [listas, cambiar]
 }
 
+const SIN_OPCIONES = { fecha_limite: '', repetir: '', pasos: '' }
+
 function FormNueva({ listaId, cambiar, compacto, hoy = false }) {
   const [texto, setTexto] = useState('')
   const [minutos, setMinutos] = useState(25)
+  const [abiertas, setAbiertas] = useState(false)
+  const [paraHoy, setParaHoy] = useState(hoy)
+  const [op, setOp] = useState(SIN_OPCIONES)
+  const cuantas = [op.fecha_limite, op.repetir, op.pasos.trim()].filter(Boolean).length + (paraHoy && !hoy ? 1 : 0)
   return (
     <form
       className="nueva-tarea"
       onSubmit={async (e) => {
         e.preventDefault()
         if (!texto.trim()) return
-        if (await cambiar('/api/tareas', { lista_id: listaId, texto, minutos, hoy }, 'ok')) setTexto('')
+        const cuerpo = { lista_id: listaId, texto, minutos, hoy: paraHoy, ...op, fecha_limite: op.fecha_limite || null }
+        if (await cambiar('/api/tareas', cuerpo, 'ok')) {
+          setTexto('')
+          setOp(SIN_OPCIONES)
+          setParaHoy(hoy)
+          setAbiertas(false)
+        }
       }}
     >
       <input
@@ -58,9 +70,51 @@ function FormNueva({ listaId, cambiar, compacto, hoy = false }) {
           </option>
         ))}
       </select>
+      <button
+        type="button"
+        className={`icono opciones-nueva ${abiertas ? 'activo' : ''}`}
+        data-sfx="abrir"
+        onClick={() => setAbiertas(!abiertas)}
+        title="Más opciones: Hoy, fecha límite, repetir y pasos"
+      >
+        <Icono nombre="engrane" tamano={18} />
+        {cuantas > 0 && <b className="cuantas">{cuantas}</b>}
+      </button>
       <button type="submit" className="azul" disabled={!texto.trim()} title="Agregar">
         <Icono nombre="mas" tamano={20} />
       </button>
+      {abiertas && (
+        <div className="nueva-opciones">
+          <label className="check">
+            <input type="checkbox" checked={paraHoy} onChange={(e) => setParaHoy(e.target.checked)} />
+            ☀ Para hoy
+          </label>
+          <label>
+            Fecha límite
+            <input type="date" value={op.fecha_limite} onChange={(e) => setOp({ ...op, fecha_limite: e.target.value })} />
+          </label>
+          <label>
+            Repetir
+            <select value={op.repetir} onChange={(e) => setOp({ ...op, repetir: e.target.value })}>
+              {Object.entries(REPETIR).map(([v, n]) => (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="ancho">
+            Pasos pequeños (uno por línea)
+            <textarea
+              rows={3}
+              maxLength={4000}
+              value={op.pasos}
+              placeholder={'Abrir el libro en la página 40\nLeer 2 páginas\nHacer el ejercicio 1'}
+              onChange={(e) => setOp({ ...op, pasos: e.target.value })}
+            />
+          </label>
+        </div>
+      )}
     </form>
   )
 }

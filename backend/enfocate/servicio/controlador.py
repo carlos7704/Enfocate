@@ -865,16 +865,44 @@ class Controlador:
             self.db.borrar_hechas(lista_id)
             return self.listas_tareas()
 
-    def agregar_tarea(self, lista_id: int, texto: str, minutos: float = 25, hoy: bool = False) -> list[dict]:
+    def agregar_tarea(
+        self,
+        lista_id: int,
+        texto: str,
+        minutos: float = 25,
+        hoy: bool = False,
+        fecha_limite: str | None = None,
+        repetir: str = "",
+        pasos: str = "",
+    ) -> list[dict]:
+        """Crea un pendiente; opcionalmente ya en "Hoy", con fecha límite, repetición y pasos."""
         with self._lock:
             self._lista_existe(lista_id)
             if self.db.contar("tareas", "lista_id = ?", (lista_id,)) >= self.MAX_TAREAS_POR_LISTA:
                 raise ErrorJuego(f"Cada lista admite como máximo {self.MAX_TAREAS_POR_LISTA} tareas.")
+            # Primero se valida todo, para no dejar un pendiente a medias si algo está mal.
+            texto = self._texto(texto, 200, "la tarea")
+            minutos = self._minutos(minutos)
+            limite = self._fecha(fecha_limite)
+            if repetir not in self.REPETICIONES:
+                raise ErrorJuego("Esa forma de repetir no existe.")
+            lineas = self._lineas_pasos(pasos)
             ahora = self._ahora_dt()
-            tid = self.db.agregar_tarea(lista_id, self._texto(texto, 200, "la tarea"), self._minutos(minutos), ahora)
-            if hoy:
-                self.db.actualizar_tarea(tid, hoy=ahora.date().isoformat())
+            tid = self.db.agregar_tarea(lista_id, texto, minutos, ahora)
+            self.db.actualizar_tarea(
+                tid, hoy=ahora.date().isoformat() if hoy else None, fecha_limite=limite, repetir=repetir
+            )
+            for linea in lineas:
+                self.db.agregar_paso(tid, linea)
             return self.listas_tareas()
+
+    def _lineas_pasos(self, texto: str, ya_hay: int = 0) -> list[str]:
+        """Una línea = un paso (quita viñetas como "-" o "•")."""
+        lineas = [l.strip(" -•*\t") for l in str(texto or "").splitlines()]
+        lineas = [self._texto(l, 120, "el paso") for l in lineas if l]
+        if ya_hay + len(lineas) > self.MAX_PASOS:
+            raise ErrorJuego(f"Cada pendiente admite como máximo {self.MAX_PASOS} pasos.")
+        return lineas
 
     def editar_tarea(self, tarea_id: int, cambios: dict) -> list[dict]:
         with self._lock:
@@ -917,14 +945,11 @@ class Controlador:
         """Agrega uno o varios pasos (una línea = un paso)."""
         with self._lock:
             self._tarea_existe(tarea_id)
-            lineas = [l.strip(" -•*\t") for l in str(texto or "").splitlines()]
-            lineas = [l for l in lineas if l]
+            lineas = self._lineas_pasos(texto, len(self.db.pasos(tarea_id)))
             if not lineas:
                 raise ErrorJuego("Escribe el paso.")
-            if len(self.db.pasos(tarea_id)) + len(lineas) > self.MAX_PASOS:
-                raise ErrorJuego(f"Cada pendiente admite como máximo {self.MAX_PASOS} pasos.")
             for linea in lineas:
-                self.db.agregar_paso(tarea_id, self._texto(linea, 120, "el paso"))
+                self.db.agregar_paso(tarea_id, linea)
             return self.listas_tareas()
 
     def _paso_existe(self, paso_id: int) -> dict:

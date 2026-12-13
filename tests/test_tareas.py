@@ -215,3 +215,17 @@ def test_tomates_estimados_y_hechos():
     if c.fase == "por_cerrar":
         c.cerrar(False)
     assert la_tarea(c)["tomates"] == 1
+
+
+def test_agregar_con_todas_las_opciones():
+    c, _, _, lista = con_fecha()
+    c.agregar_tarea(lista, "Examen", 50, hoy=True, fecha_limite="2026-12-20", repetir="semanal", pasos="Repasar tema 1\n- Tema 2")
+    t = la_tarea(c)
+    assert t["en_hoy"] and t["fecha_limite"] == "2026-12-20" and t["repetir"] == "semanal"
+    assert [p["texto"] for p in t["pasos"]] == ["Repasar tema 1", "Tema 2"]
+    # Si algo está mal no se crea nada a medias.
+    with pytest.raises(ErrorJuego):
+        c.agregar_tarea(lista, "Otra", 25, fecha_limite="nunca")
+    with pytest.raises(ErrorJuego):
+        c.agregar_tarea(lista, "Otra", 25, repetir="cada hora")
+    assert len(c.listas_tareas()[0]["tareas"]) == 1

@@ -68,6 +68,9 @@ class NuevaTarea(BaseModel):
     texto: str = Field("", max_length=500)
     minutos: float = 25
     hoy: bool = False
+    fecha_limite: str | None = None
+    repetir: str = ""
+    pasos: str = Field("", max_length=5000)
 
 
 class Direccion(BaseModel):
@@ -232,7 +235,10 @@ def crear_app(
 
     @app.post("/api/tareas")
     def agregar_tarea(datos: NuevaTarea):
-        return accion(c.agregar_tarea, datos.lista_id, datos.texto, datos.minutos, datos.hoy)
+        return accion(
+            c.agregar_tarea, datos.lista_id, datos.texto, datos.minutos, datos.hoy,
+            datos.fecha_limite, datos.repetir, datos.pasos,
+        )
 
     @app.post("/api/tareas/{tarea_id}")
     def editar_tarea(tarea_id: int, datos: dict):
