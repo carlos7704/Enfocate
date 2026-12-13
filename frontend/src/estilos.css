@@ -668,8 +668,43 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .tarea-jugar { min-width: 42px; display: grid; place-items: center; }
 .peligro-suave:hover:not(:disabled) { --b-borde: var(--rojo); --b-texto: var(--rojo); }
 .lista-tareas .vacia { padding: 10px 4px; font-weight: 700; }
+/* Pendientes: etiquetas, detalle (pasos, fecha límite, repetir), "Hoy" y sugerencias */
+.tarea .tarea-texto { flex: 0 1 auto; }
+.tarea-detalle-li { margin-top: -6px; padding: 4px 10px 10px; background: var(--panel-2); border-radius: 0 0 16px 16px; }
+.tarea-etiquetas { flex: 1 0 auto; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.tarea-etiquetas small { color: var(--suave); font-weight: 600; white-space: nowrap; }
+.etiqueta { display: inline-block; padding: 1px 7px; border-radius: 8px; background: var(--panel); border: 2px solid var(--borde-2); color: var(--suave); font-family: var(--pixel); font-size: .95rem; font-weight: 400; line-height: 1.2; white-space: nowrap; text-decoration: none; }
+.etiqueta.pronto { border-color: var(--oro); color: var(--oro); }
+.etiqueta.vencida { border-color: var(--rojo); color: var(--rojo); }
+.etiqueta.lleno { border-color: var(--verde); color: var(--verde); }
+.tarea-lista { color: var(--suave); font-weight: 600; }
+.tarea-hoy { font-family: system-ui, sans-serif; font-size: 1.2rem; line-height: 1; }
+.tarea-hoy.activo, button.icono.activo { --b-borde: var(--oro); --b-texto: var(--oro); }
+.tarea-detalle { display: grid; grid-template-columns: 1fr 220px; gap: 16px; padding: 10px 4px 4px 40px; }
+.tarea-detalle .pasos { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tarea-detalle .pasos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tarea-detalle .pasos li { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.tarea-detalle .pasos li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tarea-detalle .pasos li.hecho span { color: var(--suave); text-decoration: line-through; }
+.tarea-detalle .pasos li.hecho .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); }
+.tarea-detalle .fila { display: flex; gap: 6px; align-items: center; }
+.tarea-detalle .fila input { flex: 1; min-width: 0; width: auto; padding: 6px 10px; }
+.tarea-opciones { display: flex; flex-direction: column; gap: 10px; }
+.tarea-opciones label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; color: var(--suave); }
+.tarea-opciones select { width: 100%; }
+.casilla.mini { width: 24px; height: 24px; min-width: 24px; border-radius: 8px; font-size: .85rem; }
+.boton-hoy b { color: var(--oro) !important; }
+.sugeridas h3 { margin: 4px 0 8px; color: var(--suave); }
+.tarea.sugerida { border-style: dashed; border-color: var(--borde-2); }
+.tarea.sugerida .tarea-texto { flex: 1; }
+.aviso-hoy { margin: 0; }
+.paso-actual { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; font-weight: 700; color: var(--texto, inherit); }
+.paso-actual b { font-family: var(--pixel); font-weight: 400; color: var(--oro); }
+.paso-actual.listo { color: var(--verde); }
+.paso-actual.listo .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); }
+@media (max-width: 900px) { .tarea-detalle { grid-template-columns: 1fr; padding-left: 4px; } }
 .pendientes.compacto .tarea { padding: 7px 8px; }
-.pendientes-vista { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
+.pendientes-vista { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
 .listas-lado { display: flex; flex-direction: column; gap: 12px; }
 .listas-lado h2 { margin: 0; }
 .listas-lado nav { display: flex; flex-direction: column; gap: 8px; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { obtener } from '../api.js'
 import {
+  ordenarPorUrgencia,
   bloquesPara,
   configPomodoro,
   fijarModoSesion,
@@ -44,7 +45,8 @@ export default function ArranqueRapido({ empezar, cerrar }) {
     obtener('/api/tareas')
       .then((listas) => {
         const pendientes = []
-        for (const l of listas) for (const t of l.tareas) if (!t.hecha) pendientes.push({ ...t, lista: l.nombre })
+        for (const l of listas) for (const t of l.tareas) if (!t.hecha) pendientes.push({ ...t, lista: t.en_hoy ? `☀ Hoy · ${l.nombre}` : l.nombre })
+        pendientes.splice(0, pendientes.length, ...ordenarPorUrgencia(pendientes))
         const u = ultimoArranque()
         // Si tu última misión no era un pendiente, también se ofrece.
         if (u?.mision && !u.tarea_id && !pendientes.some((t) => t.texto === u.mision)) {

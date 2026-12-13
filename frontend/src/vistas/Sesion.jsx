@@ -12,6 +12,34 @@ const ESCALONES_COMBO = [1, 1.25, 1.5, 1.75]
 
 const DE_SESION = ['radar', 'escudo', 'potenciador', 'pausa_extra']
 
+// El paso pequeño en el que vas de tu pendiente: se tacha aquí mismo sin salir de la sesión.
+function PasoActual({ pasos, accion }) {
+  const [marcado, setMarcado] = useState(null)
+  const actual = pasos.actual
+  if (!actual) return <div className="paso-actual listo">✓ Todos los pasos listos ({pasos.total}/{pasos.total})</div>
+  const recien = marcado === actual.id
+  return (
+    <div className={`paso-actual ${recien ? 'listo' : ''}`}>
+      <button
+        className="casilla mini"
+        data-sfx="ninguno"
+        disabled={recien}
+        title="Paso hecho"
+        onClick={async () => {
+          setMarcado(actual.id)
+          sfx('tarea', 1)
+          if (!(await accion(`/api/pasos/${actual.id}`, { hecho: true }))) setMarcado(null)
+        }}
+      >
+        {recien ? '✓' : ''}
+      </button>
+      <span>
+        <b>Paso {pasos.hechos + 1}/{pasos.total}:</b> {actual.texto}
+      </span>
+    </div>
+  )
+}
+
 export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike }) {
   const [confirmarSalida, setConfirmarSalida] = useState(false)
   const [ahora, setAhora] = useState(Date.now())
@@ -123,6 +151,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <Mascota animo={animo} tamano={80} />
         </div>
         <div className="mision">🎯 {estado.mision}</div>
+        {estado.pasos && <PasoActual pasos={estado.pasos} accion={accion} />}
         {pomo && (
           <div className="tomates" title={`${hechos} de ${pomo.bloques} pomodoros · ${pomo.limpios} sin strikes`}>
             {Array.from({ length: pomo.bloques }, (_, i) => (

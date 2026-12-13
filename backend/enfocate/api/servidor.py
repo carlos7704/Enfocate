@@ -67,6 +67,7 @@ class NuevaTarea(BaseModel):
     lista_id: int
     texto: str = Field("", max_length=500)
     minutos: float = 25
+    hoy: bool = False
 
 
 class Direccion(BaseModel):
@@ -231,7 +232,7 @@ def crear_app(
 
     @app.post("/api/tareas")
     def agregar_tarea(datos: NuevaTarea):
-        return accion(c.agregar_tarea, datos.lista_id, datos.texto, datos.minutos)
+        return accion(c.agregar_tarea, datos.lista_id, datos.texto, datos.minutos, datos.hoy)
 
     @app.post("/api/tareas/{tarea_id}")
     def editar_tarea(tarea_id: int, datos: dict):
@@ -244,6 +245,18 @@ def crear_app(
     @app.post("/api/tareas/{tarea_id}/mover")
     def mover_tarea(tarea_id: int, datos: Direccion):
         return accion(c.mover_tarea, tarea_id, datos.direccion)
+
+    @app.post("/api/tareas/{tarea_id}/pasos")
+    def agregar_pasos(tarea_id: int, datos: dict):
+        return accion(c.agregar_pasos, tarea_id, datos.get("texto", ""))
+
+    @app.post("/api/pasos/{paso_id}")
+    def editar_paso(paso_id: int, datos: dict):
+        return accion(c.editar_paso, paso_id, datos)
+
+    @app.post("/api/pasos/{paso_id}/borrar")
+    def borrar_paso(paso_id: int):
+        return accion(c.borrar_paso, paso_id)
 
     @app.post("/api/tareas/{tarea_id}/iniciar")
     def iniciar_tarea(tarea_id: int, datos: InicioTarea | None = None):

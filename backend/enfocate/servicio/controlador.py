@@ -607,7 +607,8 @@ class Controlador:
         # Si la sesión salió de una lista de pendientes, se anota ahí (y se tacha si la cumpliste).
         if self._tarea_id is not None and self.db.tarea(self._tarea_id):
             completada = mision_cumplida and self._resultado != "abandonada"
-            self.db.sumar_sesion_a_tarea(self._tarea_id, r.segundos_activos / 60, completada, ahora)
+            tomates = self._pomodoros_hechos() if self._pomo else 0
+            self.db.sumar_sesion_a_tarea(self._tarea_id, r.segundos_activos / 60, completada, ahora, tomates)
             if completada:
                 self.ultimo_resumen["tarea_completada"] = self.db.tarea(self._tarea_id)["texto"]
         self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
@@ -735,6 +736,8 @@ class Controlador:
 
     MAX_LISTAS = 30
     MAX_TAREAS_POR_LISTA = 300
+    MAX_PASOS = 30
+    REPETICIONES = ("", "diario", "laborables", "semanal")
 
     @staticmethod
     def _texto(texto: str, maximo: int, que: str) -> str:
@@ -761,15 +764,74 @@ class Controlador:
             raise ErrorJuego("Esa tarea ya no existe.")
         return t
 
+    @staticmethod
+    def _toca_repetir(repetir: str, hecha_el: date, hoy: date) -> bool:
+        """Si una tarea que se repite y ya hiciste debe volver a aparecer hoy."""
+        if repetir == "diario":
+            return hecha_el < hoy
+        if repetir == "laborables":
+            return hecha_el < hoy and hoy.weekday() < 5
+        if repetir == "semanal":
+            return (hoy - hecha_el).days >= 7
+        return False
+
+    def _renovar_repetidas(self, hoy: date) -> None:
+        """Las tareas que se repiten vuelven a estar pendientes (y en "Hoy") cuando les toca,
+        con sus pasos sin tachar y su fecha límite movida al siguiente turno."""
+        for lista in self.db.listas_tareas():
+            for t in lista["tareas"]:
+                if not (t["repetir"] and t["hecha"] and t["completada_en"]):
+                    continue
+                if t["id"] == self._tarea_id and self.fase != "inicio":
+                    continue
+                hecha_el = datetime.fromisoformat(t["completada_en"]).date()
+                if not self._toca_repetir(t["repetir"], hecha_el, hoy):
+                    continue
+                campos = {"hecha": 0, "completada_en": None, "hoy": hoy.isoformat()}
+                if t["fecha_limite"]:
+                    limite = date.fromisoformat(t["fecha_limite"])
+                    paso = timedelta(days=7 if t["repetir"] == "semanal" else 1)
+                    while limite < hoy or (t["repetir"] == "laborables" and limite.weekday() >= 5):
+                        limite += paso
+                    campos["fecha_limite"] = limite.isoformat()
+                self.db.actualizar_tarea(t["id"], **campos)
+                self.db.reiniciar_pasos(t["id"])
+
+    @staticmethod
+    def _sugerencia(t: dict, hoy: date) -> str | None:
+        """Por qué conviene meter esta tarea en "Hoy" (o None si no hace falta)."""
+        if t["hecha"] or t["hoy"] == hoy.isoformat():
+            return None
+        if t["fecha_limite"]:
+            dias = (date.fromisoformat(t["fecha_limite"]) - hoy).days
+            if dias < 0:
+                return "vencida"
+            if dias == 0:
+                return "vence hoy"
+            if dias == 1:
+                return "vence mañana"
+        if t["hoy"] and t["hoy"] < hoy.isoformat():
+            return "quedó pendiente"
+        return None
+
     def listas_tareas(self) -> list[dict]:
         with self._lock:
             if not self.db.contar("listas_tareas"):
                 self.db.crear_lista("Mis pendientes", self._ahora_dt())
+            hoy = self._ahora_dt().date()
+            self._renovar_repetidas(hoy)
             listas = self.db.listas_tareas()
             al_final = self.reglas["pomodoro"].get("hechas_al_final", False)
             for lista in listas:
                 for t in lista["tareas"]:
                     t["en_curso"] = t["id"] == self._tarea_id and self.fase != "inicio"
+                    t["en_hoy"] = t["hoy"] == hoy.isoformat()
+                    t["sugerida"] = self._sugerencia(t, hoy)
+                    t["dias_para_limite"] = (
+                        (date.fromisoformat(t["fecha_limite"]) - hoy).days if t["fecha_limite"] else None
+                    )
+                    t["tomates"] = t["tomates"] or 0
+                    t["tomates_estimados"] = self.pomodoros_para(t["minutos"])
                 if al_final:  # las tachadas bajan al final (sort estable: el resto conserva su orden)
                     lista["tareas"].sort(key=lambda t: bool(t["hecha"]))
             return listas
@@ -803,12 +865,15 @@ class Controlador:
             self.db.borrar_hechas(lista_id)
             return self.listas_tareas()
 
-    def agregar_tarea(self, lista_id: int, texto: str, minutos: float = 25) -> list[dict]:
+    def agregar_tarea(self, lista_id: int, texto: str, minutos: float = 25, hoy: bool = False) -> list[dict]:
         with self._lock:
             self._lista_existe(lista_id)
             if self.db.contar("tareas", "lista_id = ?", (lista_id,)) >= self.MAX_TAREAS_POR_LISTA:
                 raise ErrorJuego(f"Cada lista admite como máximo {self.MAX_TAREAS_POR_LISTA} tareas.")
-            self.db.agregar_tarea(lista_id, self._texto(texto, 200, "la tarea"), self._minutos(minutos), self._ahora_dt())
+            ahora = self._ahora_dt()
+            tid = self.db.agregar_tarea(lista_id, self._texto(texto, 200, "la tarea"), self._minutos(minutos), ahora)
+            if hoy:
+                self.db.actualizar_tarea(tid, hoy=ahora.date().isoformat())
             return self.listas_tareas()
 
     def editar_tarea(self, tarea_id: int, cambios: dict) -> list[dict]:
@@ -826,8 +891,78 @@ class Controlador:
             if "lista_id" in cambios:
                 self._lista_existe(cambios["lista_id"])
                 campos["lista_id"] = cambios["lista_id"]
+            if "hoy" in cambios:
+                campos["hoy"] = self._ahora_dt().date().isoformat() if cambios["hoy"] else None
+            if "fecha_limite" in cambios:
+                campos["fecha_limite"] = self._fecha(cambios["fecha_limite"])
+            if "repetir" in cambios:
+                if cambios["repetir"] not in self.REPETICIONES:
+                    raise ErrorJuego("Esa forma de repetir no existe.")
+                campos["repetir"] = cambios["repetir"]
             self.db.actualizar_tarea(tarea_id, **campos)
             return self.listas_tareas()
+
+    @staticmethod
+    def _fecha(valor) -> str | None:
+        if valor in (None, ""):
+            return None
+        try:
+            return date.fromisoformat(str(valor)).isoformat()
+        except ValueError:
+            raise ErrorJuego("Esa fecha no es válida.") from None
+
+    # --- pasos pequeños dentro de un pendiente
+
+    def agregar_pasos(self, tarea_id: int, texto: str) -> list[dict]:
+        """Agrega uno o varios pasos (una línea = un paso)."""
+        with self._lock:
+            self._tarea_existe(tarea_id)
+            lineas = [l.strip(" -•*\t") for l in str(texto or "").splitlines()]
+            lineas = [l for l in lineas if l]
+            if not lineas:
+                raise ErrorJuego("Escribe el paso.")
+            if len(self.db.pasos(tarea_id)) + len(lineas) > self.MAX_PASOS:
+                raise ErrorJuego(f"Cada pendiente admite como máximo {self.MAX_PASOS} pasos.")
+            for linea in lineas:
+                self.db.agregar_paso(tarea_id, self._texto(linea, 120, "el paso"))
+            return self.listas_tareas()
+
+    def _paso_existe(self, paso_id: int) -> dict:
+        p = self.db.paso(paso_id)
+        if not p:
+            raise ErrorJuego("Ese paso ya no existe.")
+        return p
+
+    def editar_paso(self, paso_id: int, cambios: dict) -> list[dict]:
+        with self._lock:
+            self._paso_existe(paso_id)
+            campos = {}
+            if "texto" in cambios:
+                campos["texto"] = self._texto(cambios["texto"], 120, "el paso")
+            if "hecho" in cambios:
+                campos["hecho"] = int(bool(cambios["hecho"]))
+            self.db.actualizar_paso(paso_id, **campos)
+            return self.listas_tareas()
+
+    def borrar_paso(self, paso_id: int) -> list[dict]:
+        with self._lock:
+            self._paso_existe(paso_id)
+            self.db.borrar_paso(paso_id)
+            return self.listas_tareas()
+
+    def _pasos_en_curso(self) -> dict | None:
+        """El paso en el que vas de la tarea de esta sesión (para mostrarlo en el reloj)."""
+        if self._tarea_id is None:
+            return None
+        pasos = self.db.pasos(self._tarea_id)
+        if not pasos:
+            return None
+        actual = next((p for p in pasos if not p["hecho"]), None)
+        return {
+            "actual": {"id": actual["id"], "texto": actual["texto"]} if actual else None,
+            "hechos": sum(p["hecho"] for p in pasos),
+            "total": len(pasos),
+        }
 
     def borrar_tarea(self, tarea_id: int) -> list[dict]:
         with self._lock:
@@ -1520,6 +1655,7 @@ class Controlador:
                 "puede_terminar_antes": r.segundos_enfocados / 60 >= self.economia["terminar_antes"]["min_enfocados"],
                 "resultado": self._resultado,
                 "pomodoro": self._estado_pomodoro(t, r.segundos_activos),
+                "pasos": self._pasos_en_curso(),
             }
 
     def _estado_pomodoro(self, t: float, activos: float) -> dict | None:

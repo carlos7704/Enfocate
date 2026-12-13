@@ -73,6 +73,17 @@ CREATE TABLE IF NOT EXISTS tareas (
     completada_en TEXT,
     sesiones INTEGER DEFAULT 0,       -- sesiones de estudio que se hicieron con esta tarea
     minutos_estudiados REAL DEFAULT 0,
+    orden INTEGER DEFAULT 0,
+    hoy TEXT,                         -- fecha (AAAA-MM-DD) en que la pusiste en "Hoy"
+    fecha_limite TEXT,                -- AAAA-MM-DD (opcional)
+    repetir TEXT NOT NULL DEFAULT '', -- '' | diario | laborables | semanal
+    tomates INTEGER DEFAULT 0         -- pomodoros terminados con esta tarea
+);
+CREATE TABLE IF NOT EXISTS pasos_tarea (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- pasos pequeños dentro de un pendiente
+    tarea_id INTEGER NOT NULL,
+    texto TEXT NOT NULL,
+    hecho INTEGER NOT NULL DEFAULT 0,
     orden INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS recompensas (
@@ -108,6 +119,16 @@ class BaseDatos:
             columnas = {f["name"] for f in self._con.execute("PRAGMA table_info(recompensas)")}
             if "precio_cambiado" not in columnas:
                 self._con.execute("ALTER TABLE recompensas ADD COLUMN precio_cambiado TEXT")
+            # Bases creadas antes de "Hoy", fechas límite, repetición y tomates por tarea.
+            columnas = {f["name"] for f in self._con.execute("PRAGMA table_info(tareas)")}
+            for columna, tipo in (
+                ("hoy", "TEXT"),
+                ("fecha_limite", "TEXT"),
+                ("repetir", "TEXT NOT NULL DEFAULT ''"),
+                ("tomates", "INTEGER DEFAULT 0"),
+            ):
+                if columna not in columnas:
+                    self._con.execute(f"ALTER TABLE tareas ADD COLUMN {columna} {tipo}")
             self._con.commit()
 
     def _ejecutar(self, sql: str, parametros: tuple = ()) -> sqlite3.Cursor:
@@ -125,9 +146,14 @@ class BaseDatos:
     def listas_tareas(self) -> list[dict]:
         listas = [dict(f) for f in self._consultar("SELECT * FROM listas_tareas ORDER BY orden, id")]
         tareas = [dict(f) for f in self._consultar("SELECT * FROM tareas ORDER BY orden, id")]
+        pasos: dict[int, list] = {}
+        for f in self._consultar("SELECT * FROM pasos_tarea ORDER BY orden, id"):
+            pasos.setdefault(f["tarea_id"], []).append({"id": f["id"], "texto": f["texto"], "hecho": bool(f["hecho"])})
         for lista in listas:
             lista["tareas"] = [
-                {**t, "hecha": bool(t["hecha"])} for t in tareas if t["lista_id"] == lista["id"]
+                {**t, "hecha": bool(t["hecha"]), "pasos": pasos.get(t["id"], [])}
+                for t in tareas
+                if t["lista_id"] == lista["id"]
             ]
         return listas
 
@@ -142,6 +168,7 @@ class BaseDatos:
         self._ejecutar("UPDATE listas_tareas SET nombre = ? WHERE id = ?", (nombre, lista_id))
 
     def borrar_lista(self, lista_id: int) -> None:
+        self._ejecutar("DELETE FROM pasos_tarea WHERE tarea_id IN (SELECT id FROM tareas WHERE lista_id = ?)", (lista_id,))
         self._ejecutar("DELETE FROM tareas WHERE lista_id = ?", (lista_id,))
         self._ejecutar("DELETE FROM listas_tareas WHERE id = ?", (lista_id,))
 
@@ -168,10 +195,45 @@ class BaseDatos:
         self._ejecutar(f"UPDATE tareas SET {columnas} WHERE id = ?", (*campos.values(), tarea_id))
 
     def borrar_tarea(self, tarea_id: int) -> None:
+        self._ejecutar("DELETE FROM pasos_tarea WHERE tarea_id = ?", (tarea_id,))
         self._ejecutar("DELETE FROM tareas WHERE id = ?", (tarea_id,))
 
     def borrar_hechas(self, lista_id: int) -> None:
+        self._ejecutar(
+            "DELETE FROM pasos_tarea WHERE tarea_id IN (SELECT id FROM tareas WHERE lista_id = ? AND hecha = 1)",
+            (lista_id,),
+        )
         self._ejecutar("DELETE FROM tareas WHERE lista_id = ? AND hecha = 1", (lista_id,))
+
+    # --- Pasos dentro de un pendiente ---
+
+    def pasos(self, tarea_id: int) -> list[dict]:
+        filas = self._consultar("SELECT * FROM pasos_tarea WHERE tarea_id = ? ORDER BY orden, id", (tarea_id,))
+        return [{**dict(f), "hecho": bool(f["hecho"])} for f in filas]
+
+    def paso(self, paso_id: int) -> dict | None:
+        filas = self._consultar("SELECT * FROM pasos_tarea WHERE id = ?", (paso_id,))
+        return dict(filas[0]) if filas else None
+
+    def agregar_paso(self, tarea_id: int, texto: str) -> int:
+        orden = self._consultar(
+            "SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM pasos_tarea WHERE tarea_id = ?", (tarea_id,)
+        )[0]["o"]
+        return self._ejecutar(
+            "INSERT INTO pasos_tarea (tarea_id, texto, orden) VALUES (?, ?, ?)", (tarea_id, texto, orden)
+        ).lastrowid
+
+    def actualizar_paso(self, paso_id: int, **campos) -> None:
+        if not campos:
+            return
+        columnas = ", ".join(f"{k} = ?" for k in campos)
+        self._ejecutar(f"UPDATE pasos_tarea SET {columnas} WHERE id = ?", (*campos.values(), paso_id))
+
+    def borrar_paso(self, paso_id: int) -> None:
+        self._ejecutar("DELETE FROM pasos_tarea WHERE id = ?", (paso_id,))
+
+    def reiniciar_pasos(self, tarea_id: int) -> None:
+        self._ejecutar("UPDATE pasos_tarea SET hecho = 0 WHERE tarea_id = ?", (tarea_id,))
 
     def mover_tarea(self, tarea_id: int, direccion: int) -> None:
         """Sube (-1) o baja (+1) una tarea un lugar dentro de su lista."""
@@ -191,10 +253,13 @@ class BaseDatos:
                 self._con.execute("UPDATE tareas SET orden = ? WHERE id = ?", (orden, ident))
             self._con.commit()
 
-    def sumar_sesion_a_tarea(self, tarea_id: int, minutos: float, completada: bool, momento: datetime) -> None:
+    def sumar_sesion_a_tarea(
+        self, tarea_id: int, minutos: float, completada: bool, momento: datetime, tomates: int = 0
+    ) -> None:
         self._ejecutar(
-            "UPDATE tareas SET sesiones = sesiones + 1, minutos_estudiados = minutos_estudiados + ? WHERE id = ?",
-            (minutos, tarea_id),
+            "UPDATE tareas SET sesiones = sesiones + 1, minutos_estudiados = minutos_estudiados + ?,"
+            " tomates = COALESCE(tomates, 0) + ? WHERE id = ?",
+            (minutos, tomates, tarea_id),
         )
         if completada:
             self._ejecutar(

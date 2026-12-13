@@ -84,15 +84,26 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
         db.crear_recompensa(datos, ahora - timedelta(days=19))
     db.agregar_movimiento(ahora - timedelta(days=2), -120, 0, "recompensa:1")
     escuela = db.crear_lista("Escuela", ahora - timedelta(days=5))
+    ids = []
     for texto, mins, hecha in [
         ("Ejercicios 1-10 de cálculo", 50, True), ("Leer artículo de redes neuronales", 25, False),
         ("Preparar exposición de historia", 50, False), ("Repasar para examen de BDD", 90, False),
     ]:
         tid = db.agregar_tarea(escuela, texto, mins, ahora - timedelta(days=3))
+        ids.append(tid)
         if hecha:
             db.actualizar_tarea(tid, hecha=1, completada_en=(ahora - timedelta(days=1)).isoformat(timespec="seconds"))
+    # "Hoy", pasos, fechas límite y repetición para ver cómo se ven.
+    hoy, ayer = ahora.date(), (ahora - timedelta(days=1)).date()
+    _, articulo, exposicion, examen = ids
+    db.actualizar_tarea(articulo, hoy=hoy.isoformat(), tomates=1)
+    pasos = [db.agregar_paso(articulo, p) for p in ("Abrir el PDF y leer el resumen", "Leer secciones 1 y 2", "Anotar 3 ideas clave")]
+    db.actualizar_paso(pasos[0], hecho=1)
+    db.actualizar_tarea(exposicion, hoy=ayer.isoformat(), fecha_limite=(hoy + timedelta(days=5)).isoformat())
+    db.actualizar_tarea(examen, fecha_limite=(hoy + timedelta(days=1)).isoformat())
     personal = db.crear_lista("Personal", ahora - timedelta(days=5))
-    db.agregar_tarea(personal, "Practicar guitarra", 25, ahora - timedelta(days=2))
+    guitarra = db.agregar_tarea(personal, "Practicar guitarra", 25, ahora - timedelta(days=2))
+    db.actualizar_tarea(guitarra, repetir="diario", hoy=hoy.isoformat())
     # En la demo el experimento ya va en el sistema completo.
     db.guardar_ajuste("ajustes", json.dumps({"modo": "completo"}))
     return True

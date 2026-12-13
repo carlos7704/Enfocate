@@ -75,3 +75,143 @@ def test_iniciar_tarea_y_tacharla_al_cumplir():
     assert t["hecha"] and t["sesiones"] == 1 and t["minutos_estudiados"] >= 1
     with pytest.raises(ErrorJuego):
         c.iniciar_tarea(tid)
+
+
+# --- Pasos, "Hoy", fechas límite, repetición y tomates por tarea --------------
+
+from datetime import datetime, timedelta
+
+
+class Fecha:
+    """Reloj de calendario que la prueba puede adelantar."""
+
+    def __init__(self, inicio=datetime(2026, 12, 14, 10, 0)):  # lunes
+        self.ahora = inicio
+
+    def __call__(self):
+        return self.ahora
+
+
+def con_fecha():
+    reglas = cargar("reglas")
+    reglas["modo_experimento"]["modo"] = "completo"
+    reloj, fecha = Reloj(), Fecha()
+    c = Controlador(
+        reglas, cargar("economia"), BaseDatos(":memory:"), rng=random.Random(1), reloj=reloj, ahora_dt=fecha
+    )
+    lista = c.listas_tareas()[0]["id"]
+    return c, reloj, fecha, lista
+
+
+def la_tarea(c):
+    return c.listas_tareas()[0]["tareas"][0]
+
+
+def test_pasos_se_agregan_por_lineas_y_se_tachan():
+    c, _, _, lista = con_fecha()
+    tid = c.agregar_tarea(lista, "Física", 25)[0]["tareas"][0]["id"]
+    c.agregar_pasos(tid, "Abrir el libro\n- Leer pág. 40\n\n• Hacer el ejercicio 1")
+    pasos = la_tarea(c)["pasos"]
+    assert [p["texto"] for p in pasos] == ["Abrir el libro", "Leer pág. 40", "Hacer el ejercicio 1"]
+    c.editar_paso(pasos[0]["id"], {"hecho": True})
+    assert [p["hecho"] for p in la_tarea(c)["pasos"]] == [True, False, False]
+    c.borrar_paso(pasos[2]["id"])
+    assert len(la_tarea(c)["pasos"]) == 2
+    with pytest.raises(ErrorJuego):
+        c.agregar_pasos(tid, "   ")
+    with pytest.raises(ErrorJuego):
+        c.agregar_pasos(tid, "\n".join(f"paso {i}" for i in range(40)))
+    c.borrar_tarea(tid)
+    assert c.db.pasos(tid) == []
+
+
+def test_la_sesion_muestra_el_paso_en_que_vas():
+    c, _, _, lista = con_fecha()
+    tid = c.agregar_tarea(lista, "Física", 25)[0]["tareas"][0]["id"]
+    c.agregar_pasos(tid, "Abrir el libro\nLeer pág. 40")
+    c.iniciar_tarea(tid)
+    p = c.estado_publico()["pasos"]
+    assert p["actual"]["texto"] == "Abrir el libro" and p["hechos"] == 0 and p["total"] == 2
+    c.editar_paso(p["actual"]["id"], {"hecho": True})
+    assert c.estado_publico()["pasos"]["actual"]["texto"] == "Leer pág. 40"
+
+
+def test_hoy_se_vacia_al_dia_siguiente_y_se_sugiere():
+    c, _, fecha, lista = con_fecha()
+    tid = c.agregar_tarea(lista, "Física", 25)[0]["tareas"][0]["id"]
+    c.editar_tarea(tid, {"hoy": True})
+    t = la_tarea(c)
+    assert t["en_hoy"] and t["sugerida"] is None
+    fecha.ahora += timedelta(days=1)
+    t = la_tarea(c)
+    assert not t["en_hoy"] and t["sugerida"] == "quedó pendiente"
+    c.editar_tarea(tid, {"hoy": False})
+    assert la_tarea(c)["sugerida"] is None
+
+
+def test_fecha_limite_cuenta_dias_y_avisa():
+    c, _, fecha, lista = con_fecha()
+    tid = c.agregar_tarea(lista, "Examen de mate", 50)[0]["tareas"][0]["id"]
+    c.editar_tarea(tid, {"fecha_limite": "2026-12-18"})
+    assert la_tarea(c)["dias_para_limite"] == 4 and la_tarea(c)["sugerida"] is None
+    fecha.ahora = datetime(2026, 12, 17, 9, 0)
+    assert la_tarea(c)["sugerida"] == "vence mañana"
+    fecha.ahora = datetime(2026, 12, 19, 9, 0)
+    assert la_tarea(c)["sugerida"] == "vencida" and la_tarea(c)["dias_para_limite"] == -1
+    with pytest.raises(ErrorJuego):
+        c.editar_tarea(tid, {"fecha_limite": "mañana"})
+    c.editar_tarea(tid, {"fecha_limite": None})
+    assert la_tarea(c)["dias_para_limite"] is None
+
+
+def test_tarea_diaria_vuelve_al_otro_dia_con_pasos_limpios():
+    c, _, fecha, lista = con_fecha()
+    tid = c.agregar_tarea(lista, "Vocabulario", 15)[0]["tareas"][0]["id"]
+    c.agregar_pasos(tid, "10 palabras")
+    c.editar_tarea(tid, {"repetir": "diario"})
+    c.editar_paso(la_tarea(c)["pasos"][0]["id"], {"hecho": True})
+    c.editar_tarea(tid, {"hecha": True})
+    assert la_tarea(c)["hecha"]  # mismo día: sigue hecha
+    fecha.ahora += timedelta(days=1)
+    t = la_tarea(c)
+    assert not t["hecha"] and t["en_hoy"] and not t["pasos"][0]["hecho"]
+    with pytest.raises(ErrorJuego):
+        c.editar_tarea(tid, {"repetir": "cada hora"})
+
+
+def test_laborables_esperan_al_lunes_y_semanal_mueve_la_fecha():
+    c, _, fecha, lista = con_fecha()
+    fecha.ahora = datetime(2026, 12, 18, 18, 0)  # viernes
+    tid = c.agregar_tarea(lista, "Repaso", 15)[0]["tareas"][0]["id"]
+    c.editar_tarea(tid, {"repetir": "laborables", "hecha": True})
+    fecha.ahora = datetime(2026, 12, 19, 10, 0)  # sábado
+    assert la_tarea(c)["hecha"]
+    fecha.ahora = datetime(2026, 12, 21, 10, 0)  # lunes
+    assert not la_tarea(c)["hecha"]
+
+    otra = c.agregar_tarea(lista, "Entregar reporte", 25)[0]["tareas"][-1]["id"]
+    c.editar_tarea(otra, {"repetir": "semanal", "fecha_limite": "2026-12-25", "hecha": True})
+    fecha.ahora = datetime(2026, 12, 27, 10, 0)
+    t = next(t for t in c.listas_tareas()[0]["tareas"] if t["id"] == otra)
+    assert t["hecha"]  # aún no pasa una semana desde que la hiciste
+    fecha.ahora = datetime(2026, 12, 28, 10, 0)
+    t = next(t for t in c.listas_tareas()[0]["tareas"] if t["id"] == otra)
+    assert not t["hecha"] and t["fecha_limite"] == "2027-01-01"
+
+
+def test_tomates_estimados_y_hechos():
+    from test_pomodoro import pomodoro
+    from test_controlador import avanzar
+
+    c, reloj, _, lista = con_fecha()
+    pomodoro(c, auto_pomodoros=True)
+    tid = c.agregar_tarea(lista, "Física", 50)[0]["tareas"][0]["id"]
+    t = la_tarea(c)
+    assert t["tomates_estimados"] == 2 and t["tomates"] == 0
+    c.iniciar_tarea(tid, pomodoro=True)
+    avanzar(c, reloj, 25 * 60)
+    assert c.fase == "descanso"
+    c.terminar(forzar=True)  # terminar antes: el bloque hecho cuenta igual
+    if c.fase == "por_cerrar":
+        c.cerrar(False)
+    assert la_tarea(c)["tomates"] == 1

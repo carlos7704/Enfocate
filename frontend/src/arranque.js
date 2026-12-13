@@ -54,15 +54,19 @@ export const bloquesPara = (minutos, enfoque) => Math.max(1, Math.min(12, Math.c
 // Texto corto de un Pomodoro: "2 × 25 min".
 export const textoPomodoro = (n, cfg) => `${n} × ${cfg?.enfoque ?? 25} min`
 
-// Lo que se empieza con "Empezar ya": el primer pendiente de tu primera lista con
-// pendientes; si no hay, tu última misión; si tampoco, una sesión libre de 25 min.
+// Primero lo que pusiste en "Hoy", luego lo que vence antes; el resto conserva su orden.
+export function ordenarPorUrgencia(tareas) {
+  const peso = (t) => (t.en_hoy ? 0 : t.dias_para_limite !== null && t.dias_para_limite !== undefined && t.dias_para_limite <= 1 ? 1 : 2)
+  return [...tareas].sort((a, b) => peso(a) - peso(b))
+}
+
+// Lo que se empieza con "Empezar ya": tu primer pendiente de "Hoy" (o el que está por
+// vencer, o el primero de tus listas); si no hay, tu última misión; si tampoco, una sesión libre de 25 min.
 export async function propuestaRapida() {
   try {
     const listas = await obtener('/api/tareas')
-    for (const l of listas?.listas || listas || []) {
-      const t = (l.tareas || []).find((x) => !x.hecha)
-      if (t) return { tipo: 'tarea', tarea_id: t.id, mision: t.texto, minutos: t.minutos, pomodoro: modoSesion() === 'pomodoro' }
-    }
+    const t = ordenarPorUrgencia((listas?.listas || listas || []).flatMap((l) => l.tareas || []).filter((x) => !x.hecha))[0]
+    if (t) return { tipo: 'tarea', tarea_id: t.id, mision: t.texto, minutos: t.minutos, pomodoro: modoSesion() === 'pomodoro' }
   } catch {
     /* sin pendientes */
   }
