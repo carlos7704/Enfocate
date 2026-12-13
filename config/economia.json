@@ -43,6 +43,11 @@
       "premio_alterno": "radar",
       "probabilidad_radar": 0.2
     },
+    "tomate_limpio": {
+      "_nota": "Modo Pomodoro: monedas por cada bloque terminado sin strikes, si el bloque dura al menos min_minutos_bloque.",
+      "monedas": 3,
+      "min_minutos_bloque": 15
+    },
     "_nota": "Los bonos de sesion limpia, duracion completa y cofre piden una sesion planeada de al menos duracion_minima_min, para que no se puedan farmear con sesiones de 1 minuto.",
     "duracion_minima_min": 20
   },

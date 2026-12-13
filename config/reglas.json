@@ -75,6 +75,19 @@
     "_nota": "linea_base = dias 1 a 3: registra en silencio, sin screamer ni monedas. completo = dias 4 a 10.",
     "modo": "completo"
   },
+  "pomodoro": {
+    "_nota": "Modo Pomodoro: bloques de enfoque separados por descansos. En los descansos no se vigila nada.",
+    "minutos_enfoque": 25,
+    "minutos_descanso_corto": 5,
+    "minutos_descanso_largo": 15,
+    "descanso_largo_cada": 4,
+    "auto_iniciar_descansos": true,
+    "auto_iniciar_pomodoros": false,
+    "minutos_maximos_esperando": 10,
+    "maximo_bloques": 12,
+    "tachar_tareas_solas": true,
+    "hechas_al_final": true
+  },
   "pausa": {
     "minutos": 5,
     "maximo_por_sesion": 2

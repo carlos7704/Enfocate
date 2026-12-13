@@ -1,6 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { desbloquearAudio } from '../sonido.js'
-import { minutosPreferidos, recordarArranque } from '../arranque.js'
+import {
+  configPomodoro,
+  empezar,
+  fijarModoSesion,
+  minutosPreferidos,
+  modoSesion,
+  pomodorosPreferidos,
+  textoPomodoro,
+} from '../arranque.js'
 import Mascota from './Mascota.jsx'
 import Racha from './Racha.jsx'
 import Misiones from './Misiones.jsx'
@@ -11,12 +19,18 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [mision, setMision] = useState('')
   const [minutos, setMinutos] = useState(minutosPreferidos)
   const [meta, setMeta] = useState('')
+  const [modo, setModo] = useState(modoSesion)
+  const [pomodoros, setPomodoros] = useState(pomodorosPreferidos)
+  const [cfg, setCfg] = useState(null)
+  const esPomodoro = modo === 'pomodoro'
+  useEffect(() => {
+    configPomodoro().then(setCfg)
+  }, [])
 
   function iniciar(e) {
     e.preventDefault()
     desbloquearAudio()
-    recordarArranque({ mision, minutos: Number(minutos) })
-    accion('/api/sesion/iniciar', { mision, minutos: Number(minutos) })
+    empezar(accion, { mision, minutos: Number(minutos), ...(esPomodoro ? { pomodoros } : {}) })
   }
 
   const metaActual = perfil?.meta_semanal_horas || 0
@@ -38,17 +52,57 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
             autoFocus
           />
         </label>
-        <label>
-          Minutos
-          <div className="minutos">
-            <input type="number" min="1" max="600" value={minutos} onChange={(e) => setMinutos(e.target.value)} />
-            {[25, 50, 90].map((m) => (
-              <button type="button" key={m} className={Number(minutos) === m ? 'activo' : ''} onClick={() => setMinutos(m)}>
-                {m}
-              </button>
-            ))}
-          </div>
-        </label>
+        <div className="modo-sesion" role="tablist" aria-label="Modo de sesión">
+          {[
+            ['pomodoro', '🍅 Pomodoro'],
+            ['normal', 'Normal'],
+          ].map(([id, nombre]) => (
+            <button
+              type="button"
+              key={id}
+              data-sfx="tab"
+              className={modo === id ? 'activo' : ''}
+              onClick={() => {
+                setModo(id)
+                fijarModoSesion(id)
+              }}
+            >
+              {nombre}
+            </button>
+          ))}
+        </div>
+        {esPomodoro && (
+          <label>
+            Pomodoros
+            <div className="minutos">
+              <input type="number" min="1" max="12" value={pomodoros} onChange={(e) => setPomodoros(Math.max(1, Math.min(12, Math.round(Number(e.target.value)) || 1)))} />
+              {[1, 2, 3, 4].map((n) => (
+                <button type="button" key={n} className={pomodoros === n ? 'activo' : ''} onClick={() => setPomodoros(n)}>
+                  {n} 🍅
+                </button>
+              ))}
+            </div>
+          </label>
+        )}
+        {esPomodoro && cfg && (
+          <p className="nota pomodoro-detalle">
+            {textoPomodoro(pomodoros, cfg)} con descansos de {cfg.corto} min (largo de {cfg.largo} cada {cfg.cada}).
+            Cámbialo en Ajustes → Pomodoro.
+          </p>
+        )}
+        {!esPomodoro && (
+          <label>
+            Minutos
+            <div className="minutos">
+              <input type="number" min="1" max="600" value={minutos} onChange={(e) => setMinutos(e.target.value)} />
+              {[25, 50, 90].map((m) => (
+                <button type="button" key={m} className={Number(minutos) === m ? 'activo' : ''} onClick={() => setMinutos(m)}>
+                  {m}
+                </button>
+              ))}
+            </div>
+          </label>
+        )}
         <button className="primario grande boton-empezar" type="submit" data-sfx="ninguno">
           <Icono nombre="play" tamano={18} /> Empezar a estudiar
         </button>

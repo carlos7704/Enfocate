@@ -28,7 +28,12 @@ npm run build</pre><p>Luego vuelve a abrir Enfocate.</p></body>"""
 
 class Inicio(BaseModel):
     mision: str = Field("", max_length=200)
-    minutos: float
+    minutos: float = 25
+    pomodoros: int | None = None  # con él, la sesión es un Pomodoro de ese número de bloques
+
+
+class InicioTarea(BaseModel):
+    pomodoro: bool = False
 
 
 class Cierre(BaseModel):
@@ -118,7 +123,12 @@ def crear_app(
 
     @app.post("/api/sesion/iniciar")
     def iniciar(datos: Inicio):
-        accion(c.iniciar, datos.mision, datos.minutos)
+        accion(c.iniciar, datos.mision, datos.minutos, None, datos.pomodoros)
+        return c.estado_publico()
+
+    @app.post("/api/sesion/continuar")
+    def continuar():
+        accion(c.continuar)
         return c.estado_publico()
 
     @app.post("/api/sesion/pausar")
@@ -231,8 +241,8 @@ def crear_app(
         return accion(c.mover_tarea, tarea_id, datos.direccion)
 
     @app.post("/api/tareas/{tarea_id}/iniciar")
-    def iniciar_tarea(tarea_id: int):
-        accion(c.iniciar_tarea, tarea_id)
+    def iniciar_tarea(tarea_id: int, datos: InicioTarea | None = None):
+        accion(c.iniciar_tarea, tarea_id, bool(datos and datos.pomodoro))
         return c.estado_publico()
 
     @app.get("/api/ajustes")
@@ -276,7 +286,7 @@ def crear_app(
     @app.post("/api/salir")
     def salir():
         """Botón "Salir" de la interfaz. No se permite a media sesión (perderías las monedas)."""
-        if c.fase in ("activa", "pausada"):
+        if c.fase in ("activa", "pausada", "descanso", "espera"):
             raise HTTPException(status_code=409, detail="Termina la sesión antes de salir.")
         if not ventana:
             raise HTTPException(status_code=409, detail="Cierra la pestaña del navegador para salir.")

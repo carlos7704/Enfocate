@@ -21,14 +21,29 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   }, [])
 
   const pausada = estado.fase === 'pausada'
-  const total = estado.minutos_planeados * 60
-  const progreso = (100 * (total - estado.segundos_restantes)) / total
-  const distraido = estado.distracciones.length > 0
+  // Modo Pomodoro: el anillo muestra el bloque (o el descanso) en curso, no toda la sesión.
+  const pomo = estado.pomodoro
+  const descanso = estado.fase === 'descanso'
+  const espera = estado.fase === 'espera'
+  const quieto = pausada || descanso || espera // nadie te vigila en este momento
+  let total = estado.minutos_planeados * 60
+  let restante = estado.segundos_restantes
+  if (pomo) {
+    if (descanso) [total, restante] = [pomo.segundos_descanso, pomo.descanso_restante_s]
+    else if (espera) [total, restante] = [1, 0]
+    else [total, restante] = [pomo.segundos_enfoque, pomo.segundos_bloque_restantes]
+  }
+  const progreso = Math.min(100, Math.max(0, (100 * (total - restante)) / total))
+  const distraido = !quieto && estado.distracciones.length > 0
+  // Pomodoros ya terminados: en descanso o espera el bloque anterior ya cuenta.
+  const hechos = pomo ? pomo.bloque - 1 : 0
   const strikeReciente = ahora - ultimoStrike < 30000
   const lineaBase = estado.modo === 'linea_base'
   const animo = pausada
     ? 'dormido'
-    : ahora - ultimoStrike < 3500
+    : descanso || espera
+      ? 'feliz'
+      : ahora - ultimoStrike < 3500
       ? 'asustado'
       : distraido
         ? 'preocupado'
@@ -72,7 +87,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       hitoPasado.current = alcanzado
       return
     }
-    if (alcanzado > hitoPasado.current && !lineaBase) {
+    if (alcanzado > hitoPasado.current && !lineaBase && !pomo) {
       sfx('hito')
       letrero(alcanzado === 50 ? '¡MITAD DEL CAMINO!' : `¡${alcanzado}%!`, 'info')
       estallido(relojRef.current, { simbolo: '★', cantidad: 12 })
@@ -102,12 +117,21 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   }
 
   return (
-    <div className={`sesion ${distraido ? 'distraido' : ''} ${pausada ? 'pausada' : ''}`}>
+    <div className={`sesion ${distraido ? 'distraido' : ''} ${pausada || espera ? 'pausada' : ''} ${descanso ? 'en-descanso' : ''}`}>
       <div className="tarjeta reloj-tarjeta">
         <div className="mascota-sesion">
           <Mascota animo={animo} tamano={80} />
         </div>
         <div className="mision">🎯 {estado.mision}</div>
+        {pomo && (
+          <div className="tomates" title={`${hechos} de ${pomo.bloques} pomodoros · ${pomo.limpios} sin strikes`}>
+            {Array.from({ length: pomo.bloques }, (_, i) => (
+              <span key={i} className={i < hechos ? 'hecho' : i === hechos && estado.fase === 'activa' ? 'actual' : ''}>
+                🍅
+              </span>
+            ))}
+          </div>
+        )}
         <div className="anillo" ref={relojRef}>
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <circle className="anillo-pista" cx="60" cy="60" r="52" pathLength="100" />
@@ -119,7 +143,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
               pathLength="100"
               strokeDasharray={`${progreso} 100`}
             />
-            {HITOS.map((h) => {
+            {!pomo && HITOS.map((h) => {
               const angulo = (h / 100) * 2 * Math.PI // el svg ya está girado para empezar arriba
               return (
                 <circle
@@ -133,20 +157,34 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
             })}
           </svg>
           <div className="anillo-centro">
-            <div className="reloj">{reloj(estado.segundos_restantes)}</div>
-            <div className="anillo-porcentaje">{Math.floor(progreso)}% completado</div>
+            <div className="reloj">{reloj(restante)}</div>
+            <div className="anillo-porcentaje">
+              {!pomo
+                ? `${Math.floor(progreso)}% completado`
+                : descanso
+                  ? `Descanso ${pomo.descanso_largo ? 'largo' : 'corto'}`
+                  : espera
+                    ? `Te espero ${reloj(pomo.espera_restante_s)}`
+                    : `Pomodoro ${pomo.bloque} de ${pomo.bloques}`}
+            </div>
           </div>
         </div>
         <div className="estado-texto">
           <Pixel>
             {pausada
               ? `❚❚ PAUSA · ${reloj(estado.pausa_restante_s)}`
-              : distraido
+              : descanso
+                ? '☕ DESCANSO · AQUÍ NO TE VIGILO'
+                : espera
+                  ? pomo.espera === 'enfoque'
+                    ? '⏰ SE ACABÓ EL DESCANSO'
+                    : '🍅 ¡POMODORO TERMINADO!'
+                  : distraido
                 ? '⚠ DISTRACCIÓN'
                 : '● ENFOCADO'}
           </Pixel>
         </div>
-        {distraido && !pausada && (
+        {distraido && (
           <div className="distracciones">{estado.distracciones.map((m) => MOTIVOS[m] || m).join(' · ')}</div>
         )}
       </div>
@@ -199,7 +237,17 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       </div>
 
       <div className="acciones">
-        {pausada ? (
+        {pomo ? (
+          espera ? (
+            <button className="primario grande" data-sfx="reanudar" onClick={() => accion('/api/sesion/continuar')}>
+              {pomo.espera === 'enfoque' ? `▶ Empezar pomodoro ${pomo.bloque}` : '☕ Empezar descanso'}
+            </button>
+          ) : descanso ? (
+            <button data-sfx="reanudar" onClick={() => accion('/api/sesion/continuar')}>
+              Saltar descanso
+            </button>
+          ) : null
+        ) : pausada ? (
           <button className="primario" data-sfx="reanudar" onClick={() => accion('/api/sesion/reanudar')}>
             Reanudar
           </button>

@@ -39,11 +39,13 @@ class Sesion:
             self.estado = "activa"
             self._ultimo = ahora
 
-    def pausar(self, ahora: float) -> None:
+    def pausar(self, ahora: float, contar: bool = True) -> None:
+        """contar=False: un descanso del Pomodoro, que no gasta las pausas."""
         if self.estado == "activa":
             self.tick(ahora, distraido=False)
             self.estado = "pausada"
-            self.pausas += 1
+            if contar:
+                self.pausas += 1
 
     def reanudar(self, ahora: float) -> None:
         if self.estado == "pausada":

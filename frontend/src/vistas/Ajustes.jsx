@@ -5,6 +5,7 @@ import { aplicarPaleta, CAMPOS, guardarPaleta, leerPaleta, PALETAS } from '../te
 import { apariencia, DEFECTO, fijarApariencia, restablecerApariencia } from '../apariencia.js'
 import Icono from '../Icono.jsx'
 import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
+import { guardarAlarma, leerAlarma, SONIDOS_ALARMA, sonarAlarma } from '../alarma.js'
 
 // Cuánto tiempo seguido tiene que durar cada distracción para dar un strike.
 const UMBRALES = [
@@ -384,6 +385,122 @@ function Sonido({ valores, datos, poner }) {
   )
 }
 
+// Un número pequeño (minutos) con su límite; vacío mientras escribes, se corrige al salir.
+function Numero({ etiqueta, valor, min, max, cambiar }) {
+  const [texto, setTexto] = useState(String(valor))
+  useEffect(() => setTexto(String(valor)), [valor])
+  return (
+    <label className="numero-pomodoro">
+      <span>{etiqueta}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value)
+          const n = Math.round(Number(e.target.value))
+          if (e.target.value !== '' && n >= min && n <= max) cambiar(n)
+        }}
+        onBlur={() => setTexto(String(valor))}
+      />
+    </label>
+  )
+}
+
+function Pomodoro({ valores, datos, poner }) {
+  const [alarma, setAlarma] = useState(leerAlarma)
+  const lim = (clave) => datos.limites[clave]
+  const cambiarAlarma = (cambios) => setAlarma(guardarAlarma(cambios))
+  return (
+    <>
+      <div className="tarjeta">
+        <h2>⏱️ Temporizador</h2>
+        <div className="campo">
+          <span>Tiempo (minutos)</span>
+          <div className="fila-numeros">
+            <Numero etiqueta="Pomodoro" valor={valores.pomodoro_enfoque} {...lim('pomodoro_enfoque')} cambiar={poner('pomodoro_enfoque')} />
+            <Numero etiqueta="Descanso corto" valor={valores.pomodoro_descanso_corto} {...lim('pomodoro_descanso_corto')} cambiar={poner('pomodoro_descanso_corto')} />
+            <Numero etiqueta="Descanso largo" valor={valores.pomodoro_descanso_largo} {...lim('pomodoro_descanso_largo')} cambiar={poner('pomodoro_descanso_largo')} />
+          </div>
+        </div>
+        <div className="campo">
+          <span>Empezar descansos solos</span>
+          <Interruptor encendido={valores.auto_iniciar_descansos} cambiar={poner('auto_iniciar_descansos')} no="No" si="Sí" />
+        </div>
+        <div className="campo">
+          <span>Empezar pomodoros solos</span>
+          <Interruptor encendido={valores.auto_iniciar_pomodoros} cambiar={poner('auto_iniciar_pomodoros')} no="No" si="Sí" />
+          <small className="nota">
+            Si está en No, al acabar el descanso la app te espera hasta que le des clic (máximo 10 min; después la sesión
+            termina como "Terminar antes").
+          </small>
+        </div>
+        <div className="campo">
+          <span>Descanso largo cada</span>
+          <div className="fila-numeros">
+            <Numero etiqueta="pomodoros" valor={valores.pomodoro_largo_cada} {...lim('pomodoro_largo_cada')} cambiar={poner('pomodoro_largo_cada')} />
+          </div>
+        </div>
+        <small className="nota">
+          En los descansos no te vigilo: ni cámara ni PC, sin strikes ni monedas, y el combo se congela. Cada pomodoro sin
+          strikes da monedas extra al final.
+        </small>
+      </div>
+      <div className="tarjeta">
+        <h2>✅ Tareas</h2>
+        <div className="campo">
+          <span>Tachar tareas solas</span>
+          <Interruptor encendido={valores.tachar_tareas_solas} cambiar={poner('tachar_tareas_solas')} no="No" si="Sí" />
+          <small className="nota">Si empiezas un pendiente en Pomodoro y terminas todos sus pomodoros, se tacha sin preguntarte.</small>
+        </div>
+        <div className="campo">
+          <span>Hechas al final</span>
+          <Interruptor encendido={valores.hechas_al_final} cambiar={poner('hechas_al_final')} no="No" si="Sí" />
+          <small className="nota">Las tareas tachadas bajan al final de su lista.</small>
+        </div>
+      </div>
+      <div className="tarjeta">
+        <h2>⏰ Alarma</h2>
+        <div className="campo">
+          <span>Sonido</span>
+          <select value={alarma.sonido} onChange={(e) => {
+            cambiarAlarma({ sonido: e.target.value })
+            sonarAlarma({ ...alarma, sonido: e.target.value, repetir: 1 })
+          }}>
+            {Object.entries(SONIDOS_ALARMA).map(([id, nombre]) => (
+              <option key={id} value={id}>
+                {nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+        {alarma.sonido !== 'ninguna' && (
+          <>
+            <Deslizador
+              etiqueta="Volumen"
+              valor={alarma.volumen}
+              min={0}
+              max={100}
+              paso={5}
+              sufijo="%"
+              cambiar={(v) => cambiarAlarma({ volumen: v })}
+            />
+            <div className="campo">
+              <span>Repetir</span>
+              <div className="fila-numeros">
+                <Numero etiqueta="veces" valor={alarma.repetir} min={1} max={5} cambiar={(v) => cambiarAlarma({ repetir: v })} />
+                <button onClick={() => sonarAlarma(alarma)}>▶ Probar</button>
+              </div>
+            </div>
+          </>
+        )}
+        <small className="nota">Suena al terminar cada pomodoro y cada descanso. La alarma se guarda al momento.</small>
+      </div>
+    </>
+  )
+}
+
 function Experimento({ valores, poner }) {
   return (
     <>
@@ -470,6 +587,7 @@ function Deteccion({ valores, datos, poner }) {
 }
 
 const PESTAÑAS = [
+  ['pomodoro', '🍅', 'Pomodoro'],
   ['imagen', '📺', 'Imagen'],
   ['sonido', '🔊', 'Sonido'],
   ['colores', '🎨', 'Colores'],
@@ -534,6 +652,7 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
       </div>
 
       <div className="rejilla-ajustes" key={pestaña}>
+        {pestaña === 'pomodoro' && <Pomodoro {...props} />}
         {pestaña === 'imagen' && <Imagen {...props} />}
         {pestaña === 'sonido' && <Sonido {...props} />}
         {pestaña === 'colores' && <Colores perfil={perfil} irATienda={irATienda} />}

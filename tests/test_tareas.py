@@ -46,7 +46,9 @@ def test_mover_editar_y_borrar():
     listas = c.mover_tarea(b, -1)
     assert [t["texto"] for t in listas[0]["tareas"]] == ["b", "a"]
     listas = c.editar_tarea(b, {"hecha": True, "minutos": 45})
-    assert listas[0]["tareas"][0]["hecha"] and listas[0]["tareas"][0]["minutos"] == 45
+    # Con "hechas al final" encendido, la tachada baja al final de la lista.
+    assert [t["texto"] for t in listas[0]["tareas"]] == ["a", "b"]
+    assert listas[0]["tareas"][1]["hecha"] and listas[0]["tareas"][1]["minutos"] == 45
     listas = c.borrar_hechas(lista)
     assert [t["texto"] for t in listas[0]["tareas"]] == ["a"]
     otra = c.crear_lista("Escuela")[-1]["id"]

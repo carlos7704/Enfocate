@@ -6,7 +6,13 @@ cámara ni la red, así que se prueba con distracciones inventadas.
 
 Fases: inicio -> activa <-> pausada -> por_cerrar -> inicio
 - por_cerrar: se acabó el tiempo o terminaste antes; falta decir si cumpliste la misión.
+Modo Pomodoro: activa (un bloque de enfoque) -> descanso -> activa ... -> por_cerrar.
+- descanso: no se vigila nada, no hay strikes ni monedas, el combo se congela.
+- espera: terminó un bloque o un descanso y el siguiente espera tu clic
+  (si no está encendido "empezar solo"). Si tardas demasiado, la sesión termina.
 """
+
+import math
 
 import copy
 import json
@@ -46,6 +52,10 @@ AJUSTES_NUMERICOS = {
     "camara_tapada": (("segundos_para_contar", "camara_tapada"), 2, 300),
     "enfriamiento_tras_strike_s": (("enfriamiento_tras_strike_s",), 5, 300),
     "volumen_screamer": (("screamer", "volumen_maximo"), 0.1, 1.0),
+    "pomodoro_enfoque": (("pomodoro", "minutos_enfoque"), 1, 180),
+    "pomodoro_descanso_corto": (("pomodoro", "minutos_descanso_corto"), 1, 60),
+    "pomodoro_descanso_largo": (("pomodoro", "minutos_descanso_largo"), 1, 120),
+    "pomodoro_largo_cada": (("pomodoro", "descanso_largo_cada"), 1, 12),
 }
 AJUSTES_OTROS = {
     "modo": (("modo_experimento", "modo"), ("linea_base", "completo")),
@@ -53,6 +63,10 @@ AJUSTES_OTROS = {
     "pantalla_completa": (("ventana", "pantalla_completa_al_iniciar"), (True, False)),
     "avisar_al_detectar": (("ventana", "avisar_al_detectar"), (True, False)),
     "usar_camara": (("camara", "usar_camara"), (True, False)),
+    "auto_iniciar_descansos": (("pomodoro", "auto_iniciar_descansos"), (True, False)),
+    "auto_iniciar_pomodoros": (("pomodoro", "auto_iniciar_pomodoros"), (True, False)),
+    "tachar_tareas_solas": (("pomodoro", "tachar_tareas_solas"), (True, False)),
+    "hechas_al_final": (("pomodoro", "hechas_al_final"), (True, False)),
 }
 
 LISTAS_PC = ("lista_negra_procesos", "sitios_prohibidos", "sitios_permitidos")
@@ -146,6 +160,7 @@ class Controlador:
         self._ultimo_strike: str | None = None
         self._radar_usado = False
         self._tarea_id: int | None = None
+        self._pomo: dict | None = None  # datos del Pomodoro; None = sesión normal
 
     def _requiere(self, *fases: str) -> None:
         if self.fase not in fases:
@@ -153,9 +168,37 @@ class Controlador:
 
     # ------------------------------------------------------------------ sesión
 
-    def iniciar(self, mision: str, minutos: float, tarea_id: int | None = None) -> None:
+    def iniciar(
+        self, mision: str, minutos: float = 25, tarea_id: int | None = None, pomodoros: int | None = None
+    ) -> None:
+        """pomodoros: cuántos bloques de enfoque (modo Pomodoro). Sin él, sesión normal de `minutos`."""
         with self._lock:
             self._requiere("inicio")
+            pomo = None
+            if pomodoros is not None:
+                cfg = self.reglas["pomodoro"]
+                maximo = cfg.get("maximo_bloques", 12)
+                if isinstance(pomodoros, bool) or not isinstance(pomodoros, int) or not 1 <= pomodoros <= maximo:
+                    raise ErrorJuego(f"Elige entre 1 y {maximo} pomodoros.")
+                minutos = pomodoros * cfg["minutos_enfoque"]
+                pomo = {
+                    "bloques": pomodoros,
+                    "bloque": 1,
+                    "enfoque_s": cfg["minutos_enfoque"] * 60,
+                    "corto_s": cfg["minutos_descanso_corto"] * 60,
+                    "largo_s": cfg["minutos_descanso_largo"] * 60,
+                    "largo_cada": cfg["descanso_largo_cada"],
+                    "auto_descansos": cfg["auto_iniciar_descansos"],
+                    "auto_pomodoros": cfg["auto_iniciar_pomodoros"],
+                    "espera_max_s": cfg.get("minutos_maximos_esperando", 10) * 60,
+                    "tachar": cfg.get("tachar_tareas_solas", True),
+                    "strikes_al_empezar": 0,
+                    "limpios": 0,
+                    "descanso_largo": False,
+                    "descanso_fin": 0.0,
+                    "espera": None,  # "descanso" o "enfoque": lo que empieza con tu clic
+                    "espera_desde": 0.0,
+                }
             if not 1 <= minutos <= 600:
                 raise ErrorJuego("La sesión debe durar entre 1 y 600 minutos.")
             t = self._reloj()
@@ -168,11 +211,14 @@ class Controlador:
             self.fase = "activa"
             self.ultimo_resumen = None
             self._tarea_id = tarea_id
+            self._pomo = pomo
             self._emitir("sesion_iniciada")
 
     def pausar(self) -> None:
         with self._lock:
             self._requiere("activa")
+            if self._pomo:
+                raise ErrorJuego("En modo Pomodoro no hay pausas: descansas entre bloques.")
             maximo = self.reglas["pausa"]["maximo_por_sesion"]
             if self.sesion.pausas >= maximo:
                 raise ErrorJuego(f"Ya usaste tus {maximo} pausas de esta sesión.")
@@ -200,7 +246,7 @@ class Controlador:
     def terminar(self, forzar: bool = False) -> dict | None:
         """Terminar antes de tiempo. Con 10 min enfocados conservas monedas por tiempo."""
         with self._lock:
-            self._requiere("activa", "pausada")
+            self._requiere("activa", "pausada", "descanso", "espera")
             if self.fase == "activa":
                 self.tick_interno(self._reloj(), self._activas)
             minimo = self.economia["terminar_antes"]["min_enfocados"]
@@ -228,7 +274,7 @@ class Controlador:
         with self._lock:
             if self.fase == "por_cerrar":
                 self._cerrar(mision_cumplida=False)
-            elif self.fase in ("activa", "pausada"):
+            elif self.fase in ("activa", "pausada", "descanso", "espera"):
                 self._resultado = "abandonada"
                 self._cerrar(mision_cumplida=False)
 
@@ -240,6 +286,106 @@ class Controlador:
         self.fase = "por_cerrar"
         self._emitir("por_cerrar", resultado=resultado)
 
+    # ------------------------------------------------------------------ pomodoro
+
+    def _notificar(self, titulo: str, mensaje: str) -> None:
+        """Notificación del sistema (por si estás en otra ventana)."""
+        if not self.al_detectar or not self.reglas.get("ventana", {}).get("avisar_al_detectar", True):
+            return
+        try:
+            self.al_detectar(titulo, mensaje)
+        except Exception as error:
+            print("No pude mandar la notificación:", error)
+
+    def _terminar_bloque(self, t: float) -> None:
+        p = self._pomo
+        limpio = self.sesion.strikes == p["strikes_al_empezar"]
+        if limpio:
+            p["limpios"] += 1
+        hecho = p["bloque"]
+        self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "pomodoro", str(hecho), "limpio" if limpio else None)
+        if hecho >= p["bloques"]:
+            self._pasar_a_por_cerrar("completa")
+            if self._tarea_id is not None and p["tachar"]:
+                self._cerrar(mision_cumplida=True)  # la tarea se tacha sola
+            return
+        p["bloque"] = hecho + 1
+        p["descanso_largo"] = hecho % p["largo_cada"] == 0
+        self._emitir("bloque_terminado", bloque=hecho, limpio=limpio)
+        if p["auto_descansos"]:
+            self._empezar_descanso(t)
+        else:
+            self._esperar("descanso", t)
+
+    def _esperar(self, que: str, t: float) -> None:
+        if self.fase == "activa":
+            self.sesion.pausar(t, contar=False)
+            self.motor.pausar()
+        self._activas = set()
+        self._pomo["espera"] = que
+        self._pomo["espera_desde"] = t
+        self.fase = "espera"
+        self._emitir("espera", siguiente=que)
+        if que == "enfoque":
+            self._notificar("Enfócate: se acabó el descanso", "Vuelve y dale clic para empezar el siguiente pomodoro.")
+        else:
+            self._notificar("Enfócate: ¡pomodoro terminado!", "Dale clic para empezar tu descanso.")
+
+    def _empezar_descanso(self, t: float) -> None:
+        p = self._pomo
+        if self.fase == "activa":
+            self.sesion.pausar(t, contar=False)
+            self.motor.pausar()
+        self._activas = set()
+        duracion = (p["largo_s"] if p["descanso_largo"] else p["corto_s"]) + self._extra_pausa_min * 60
+        self._extra_pausa_min = 0.0
+        p["descanso_fin"] = t + duracion
+        p["espera"] = None
+        self.fase = "descanso"
+        self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "descanso", "largo" if p["descanso_largo"] else "corto")
+        self._emitir("descanso", largo=p["descanso_largo"], segundos=round(duracion))
+        self._notificar(
+            "Enfócate: ¡a descansar!",
+            f"Descanso {'largo' if p['descanso_largo'] else 'corto'} de {round(duracion / 60)} min. Aquí no te vigilo.",
+        )
+
+    def _empezar_bloque(self, t: float, solo: bool = False) -> None:
+        p = self._pomo
+        self.sesion.reanudar(t)
+        self.motor.reanudar()
+        self._ultimo_tick = t
+        p["strikes_al_empezar"] = self.sesion.strikes
+        p["espera"] = None
+        self.fase = "activa"
+        self._emitir("bloque", bloque=p["bloque"], solo=solo)
+        self._notificar("Enfócate: a estudiar", f"Pomodoro {p['bloque']} de {p['bloques']}. Ya te estoy vigilando.")
+
+    def continuar(self) -> None:
+        """El botón del Pomodoro: empieza lo que estaba esperando o se salta el descanso."""
+        with self._lock:
+            self._requiere("descanso", "espera")
+            t = self._reloj()
+            if self.fase == "espera" and self._pomo["espera"] == "descanso":
+                self._empezar_descanso(t)
+            else:
+                self._empezar_bloque(t)
+
+    def _tick_pomodoro(self, t: float) -> None:
+        p = self._pomo
+        if self.fase == "descanso" and t >= p["descanso_fin"]:
+            if p["auto_pomodoros"]:
+                self._empezar_bloque(t, solo=True)
+            else:
+                self._esperar("enfoque", t)
+        elif self.fase == "espera" and t - p["espera_desde"] >= p["espera_max_s"]:
+            # Nadie regresó: la sesión termina como si le hubieras dado "Terminar antes".
+            minimo = self.economia["terminar_antes"]["min_enfocados"]
+            if self.sesion.resumen().segundos_enfocados / 60 >= minimo:
+                self._pasar_a_por_cerrar("antes")
+            else:
+                self._resultado = "abandonada"
+                self._cerrar(mision_cumplida=False)
+
     # ------------------------------------------------------------------ ciclo
 
     def tick(self, activas: set[str]) -> None:
@@ -249,6 +395,8 @@ class Controlador:
             if self.fase == "pausada" and t - self._pausa_inicio >= self._pausa_limite_s:
                 self.reanudar()
                 self._emitir("aviso", texto="Se acabó la pausa: la sesión sigue.")
+            if self._pomo and self.fase in ("descanso", "espera"):
+                self._tick_pomodoro(t)
             if self.fase == "activa":
                 self.tick_interno(t, activas)
 
@@ -273,6 +421,10 @@ class Controlador:
         for evento in self.motor.actualizar(t, activas):
             self._manejar_evento(evento)
 
+        if self._pomo and self.fase == "activa":
+            if self.sesion.segundos_activos() >= self._pomo["bloque"] * self._pomo["enfoque_s"]:
+                self._terminar_bloque(t)
+            return
         if self.fase == "activa" and self.sesion.terminada_por_tiempo():
             self._pasar_a_por_cerrar("completa")
 
@@ -364,6 +516,9 @@ class Controlador:
             )
             ganadas += bonos.lista
             radar_cofre = bonos.radar_del_cofre
+            cfg_tomate = self.economia["bonos"].get("tomate_limpio")
+            if self._pomo and cfg_tomate and self._pomo["enfoque_s"] >= cfg_tomate["min_minutos_bloque"] * 60:
+                ganadas.append(("tomate_limpio", self._pomo["limpios"] * cfg_tomate["monedas"]))
 
         # Racha (cuenta todos los días con estudio, también la línea base).
         hoy = ahora.date()
@@ -434,6 +589,8 @@ class Controlador:
             "logros_nuevos": logros_nuevos,
             "misiones_cumplidas": [{"id": m["id"], "nombre": m["nombre"], "icono": m["icono"], "monedas": m["monedas"]} for m in misiones_ganadas],
             "tarea_completada": None,
+            "pomodoros": {"hechos": self._pomodoros_hechos(), "bloques": self._pomo["bloques"], "limpios": self._pomo["limpios"]}
+            if self._pomo else None,
         }
         # Si la sesión salió de una lista de pendientes, se anota ahí (y se tacha si la cumpliste).
         if self._tarea_id is not None and self.db.tarea(self._tarea_id):
@@ -444,6 +601,12 @@ class Controlador:
         self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
         self._limpiar_sesion()
         return self.ultimo_resumen
+
+    def _pomodoros_hechos(self) -> int:
+        p = self._pomo
+        if self._resultado == "completa":
+            return p["bloques"]
+        return p["bloque"] - 1  # el bloque en curso aún no se termina
 
     def _dias_validos(self) -> set[date]:
         minimo_s = self.economia["racha"]["min_enfocados_por_dia"] * 60
@@ -543,9 +706,12 @@ class Controlador:
             if not self.db.contar("listas_tareas"):
                 self.db.crear_lista("Mis pendientes", self._ahora_dt())
             listas = self.db.listas_tareas()
+            al_final = self.reglas["pomodoro"].get("hechas_al_final", False)
             for lista in listas:
                 for t in lista["tareas"]:
                     t["en_curso"] = t["id"] == self._tarea_id and self.fase != "inicio"
+                if al_final:  # las tachadas bajan al final (sort estable: el resto conserva su orden)
+                    lista["tareas"].sort(key=lambda t: bool(t["hecha"]))
             return listas
 
     def crear_lista(self, nombre: str) -> list[dict]:
@@ -617,13 +783,22 @@ class Controlador:
             self.db.mover_tarea(tarea_id, -1 if direccion < 0 else 1)
             return self.listas_tareas()
 
-    def iniciar_tarea(self, tarea_id: int) -> None:
-        """Empieza una sesión de estudio con la tarea como misión y sus minutos."""
+    def pomodoros_para(self, minutos: float) -> int:
+        """Cuántos pomodoros cubren esos minutos (60 min de tarea con bloques de 25 = 3)."""
+        cfg = self.reglas["pomodoro"]
+        return max(1, min(cfg.get("maximo_bloques", 12), math.ceil(minutos / cfg["minutos_enfoque"] - 1e-9)))
+
+    def iniciar_tarea(self, tarea_id: int, pomodoro: bool = False) -> None:
+        """Empieza una sesión de estudio con la tarea como misión y sus minutos
+        (en modo Pomodoro, sus minutos se convierten en bloques)."""
         with self._lock:
             t = self._tarea_existe(tarea_id)
             if t["hecha"]:
                 raise ErrorJuego("Esa tarea ya está hecha. Desmárcala si quieres repetirla.")
-            self.iniciar(t["texto"], t["minutos"], tarea_id=tarea_id)
+            if pomodoro:
+                self.iniciar(t["texto"], tarea_id=tarea_id, pomodoros=self.pomodoros_para(t["minutos"]))
+            else:
+                self.iniciar(t["texto"], t["minutos"], tarea_id=tarea_id)
 
     # ------------------------------------------------------------------ ajustes
 
@@ -827,7 +1002,7 @@ class Controlador:
         if nivel < articulo["nivel"]:
             return f"Se desbloquea en nivel {articulo['nivel']}"
         limite = articulo["limite"]
-        en_sesion = self.fase in ("activa", "pausada")
+        en_sesion = self.fase in ("activa", "pausada", "descanso", "espera")
         if limite in ARTICULOS_DE_SESION and not en_sesion:
             return "Solo durante una sesión"
         if limite == "1_por_sesion" and self.db.compras(articulo["id"], sesion_id=self.sesion_id) >= 1:
@@ -889,6 +1064,8 @@ class Controlador:
             elif articulo_id == "pausa_extra":
                 if self.fase == "pausada":
                     self._pausa_limite_s += articulo["minutos"] * 60
+                elif self.fase == "descanso":
+                    self._pomo["descanso_fin"] += articulo["minutos"] * 60
                 else:
                     self._extra_pausa_min += articulo["minutos"]
                 respuesta["mensaje"] = f"+{articulo['minutos']} min de pausa."
@@ -1115,12 +1292,31 @@ class Controlador:
                 "potenciador_restante_s": round(potenciador),
                 "escudo_activo": self.motor.escudo_activo(),
                 "distracciones": [] if self.linea_base else sorted(self._activas),
-                "pausas_restantes": self.reglas["pausa"]["maximo_por_sesion"] - r.pausas,
+                "pausas_restantes": 0 if self._pomo else self.reglas["pausa"]["maximo_por_sesion"] - r.pausas,
                 "pausa_restante_s": round(max(0.0, self._pausa_limite_s - (t - self._pausa_inicio)))
                 if self.fase == "pausada" else 0,
                 "puede_terminar_antes": r.segundos_enfocados / 60 >= self.economia["terminar_antes"]["min_enfocados"],
                 "resultado": self._resultado,
+                "pomodoro": self._estado_pomodoro(t, r.segundos_activos),
             }
+
+    def _estado_pomodoro(self, t: float, activos: float) -> dict | None:
+        p = self._pomo
+        if not p:
+            return None
+        fin_bloque = p["bloque"] * p["enfoque_s"]
+        return {
+            "bloque": p["bloque"],
+            "bloques": p["bloques"],
+            "limpios": p["limpios"],
+            "segundos_enfoque": p["enfoque_s"],
+            "segundos_bloque_restantes": round(max(0.0, fin_bloque - activos)) if self.fase == "activa" else 0,
+            "descanso_largo": p["descanso_largo"],
+            "segundos_descanso": p["largo_s"] if p["descanso_largo"] else p["corto_s"],
+            "descanso_restante_s": round(max(0.0, p["descanso_fin"] - t)) if self.fase == "descanso" else 0,
+            "espera": p["espera"] if self.fase == "espera" else None,
+            "espera_restante_s": round(max(0.0, p["espera_max_s"] - (t - p["espera_desde"]))) if self.fase == "espera" else 0,
+        }
 
     def perfil(self) -> dict:
         with self._lock:

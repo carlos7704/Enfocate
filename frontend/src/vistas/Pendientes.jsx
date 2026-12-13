@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { desbloquearAudio, sfx } from '../sonido.js'
 import { celebrarTarea } from '../efectos.js'
-import { recordarArranque } from '../arranque.js'
+import { modoSesion, recordarArranque } from '../arranque.js'
 import Icono from '../Icono.jsx'
 
 const MINUTOS = [15, 25, 50, 90]
@@ -153,7 +153,7 @@ function iniciarTarea(accion) {
   return (t) => {
     desbloquearAudio()
     recordarArranque({ mision: t.texto, minutos: t.minutos, tarea_id: t.id })
-    accion(`/api/tareas/${t.id}/iniciar`)
+    accion(`/api/tareas/${t.id}/iniciar`, { pomodoro: modoSesion() === 'pomodoro' })
   }
 }
 

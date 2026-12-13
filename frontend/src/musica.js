@@ -25,6 +25,8 @@ const CANCION = {
 // Al estudiar el cambio es claro: más lenta, más baja y muy apagada.
 const NORMAL = { ritmo: 1, corte: 6000, nivel: 1 }
 const ESTUDIO = { ritmo: 0.6, corte: 550, nivel: 0.55 }
+// Descanso del Pomodoro: el filtro se abre y la música suena clara y relajada.
+const DESCANSO = { ritmo: 0.85, corte: 4000, nivel: 0.85 }
 
 // La música viene encendida por defecto (una sola vez se enciende aunque antes estuviera apagada).
 if (!localStorage.getItem('musica_v2')) {
@@ -137,15 +139,22 @@ function empezar() {
 function debeSonar(escena) {
   if (modo === 'apagada' || estaSilenciado()) return false
   if (escena === 'distraido' || escena === 'pausa' || escena === 'susto') return false
-  return escena === 'sesion' || modo === 'siempre'
+  return escena === 'sesion' || escena.startsWith('descanso') || modo === 'siempre'
 }
 
 function actualizar() {
-  destino = escenaActual === 'sesion' ? ESTUDIO : NORMAL
+  // descanso_fin = último minuto del descanso: se vuelve a cerrar el filtro como aviso.
+  destino =
+    escenaActual === 'sesion' || escenaActual === 'descanso_fin'
+      ? ESTUDIO
+      : escenaActual === 'descanso'
+        ? DESCANSO
+        : NORMAL
   if (filtro) {
     const t = contextoAudio().currentTime
-    filtro.frequency.setTargetAtTime(destino.corte, t, 1.2) // ~3 s
-    nivel.gain.setTargetAtTime(destino.nivel, t, 1.2)
+    const lento = escenaActual === 'descanso_fin' ? 15 : 1.2 // ~45 s en el último minuto del descanso; si no, ~3 s
+    filtro.frequency.setTargetAtTime(destino.corte, t, lento)
+    nivel.gain.setTargetAtTime(destino.nivel, t, lento)
   }
   const quiero = debeSonar(escenaActual)
   if (quiero === sonando) return

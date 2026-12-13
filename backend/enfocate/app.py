@@ -88,7 +88,7 @@ def ciclo(controlador: Controlador, fuente, parar: threading.Event, vista_previa
     corriendo = False
     ultimo_debug = 0.0
     while not parar.is_set():
-        en_sesion = controlador.fase in ("activa", "pausada")
+        en_sesion = controlador.fase in ("activa", "pausada", "descanso", "espera")
         if en_sesion and not corriendo:
             if vista_previa:
                 vista_previa.detener(esperar=3)  # la cámara no se puede usar dos veces a la vez

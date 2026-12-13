@@ -3,6 +3,7 @@ import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
 import { desbloquearAudio, sfx } from './sonido.js'
 import { musicaEscena } from './musica.js'
+import { sonarAlarma } from './alarma.js'
 import { destello, letrero, sacudir } from './efectos.js'
 import { conTransicion } from './transiciones.js'
 import { aplicarPaleta, CLASICO, esPredefinida, leerPaleta } from './temas.js'
@@ -114,6 +115,22 @@ export default function App() {
           conTransicion(() => setResumen(evento.resumen))
           recargarPerfil()
           break
+        // Pomodoro: la alarma suena al terminar un bloque y al terminar un descanso.
+        case 'bloque_terminado':
+          sonarAlarma()
+          letrero(evento.limpio ? '🍅 ¡POMODORO LIMPIO!' : '🍅 ¡POMODORO!', 'info')
+          break
+        case 'descanso':
+          letrero(evento.largo ? '¡DESCANSO LARGO!' : '¡A DESCANSAR!', 'info')
+          break
+        case 'espera':
+          if (evento.siguiente === 'enfoque') sonarAlarma()
+          break
+        case 'bloque':
+          if (evento.solo) sonarAlarma()
+          sfx('inicio')
+          letrero('¡A ESTUDIAR!', 'info')
+          break
         case 'sesion_iniciada':
           // El resumen viejo se limpia cuando ya se ve la sesión (ver más abajo).
           hacerWarp()
@@ -166,7 +183,7 @@ export default function App() {
   accionRef.current = accion
 
   const fase = estado?.fase
-  const enSesion = fase === 'activa' || fase === 'pausada'
+  const enSesion = fase === 'activa' || fase === 'pausada' || fase === 'descanso' || fase === 'espera'
   // Al empezar una sesión se limpian el resumen viejo y la ventana de "Empezar ya".
   // La sesión ya tapa ambos, así que esto no se ve (antes se quitaban primero y parpadeaba).
   useEffect(() => {
@@ -215,6 +232,7 @@ export default function App() {
         otraRonda={() => {
           const u = ultimoArranque() || {}
           const p = { mision: resumen.mision === '(sin misión)' ? '' : resumen.mision, minutos: u.minutos || 25 }
+          if (resumen.pomodoros) p.pomodoros = resumen.pomodoros.bloques // otra ronda igual de Pomodoro
           if (u.tarea_id && !resumen.tarea_completada) p.tarea_id = u.tarea_id
           desbloquearAudio()
           empezar(accion, p) // el resumen se limpia al empezar la sesión (abajo)
@@ -252,8 +270,14 @@ export default function App() {
           ? 'resumen'
           : vista
 
+  // En el descanso del Pomodoro: fondo y música relajados; en el último minuto
+  // la música vuelve a apagarse poco a poco para avisarte que ya casi regresas.
   const escena = enSesion
-    ? estado.fase === 'pausada'
+    ? estado.fase === 'descanso'
+      ? estado.pomodoro?.descanso_restante_s <= 60
+        ? 'descanso_fin'
+        : 'descanso'
+      : estado.fase === 'pausada' || estado.fase === 'espera'
       ? 'pausa'
       : estado.distracciones.length
         ? 'distraido'

@@ -46,6 +46,7 @@ export const DESGLOSE = {
   bono_racha: 'Bono de racha',
   jefe_semanal: 'Jefe semanal',
   mision_diaria: 'Misiones diarias',
+  tomate_limpio: 'Pomodoros sin strikes',
 }
 
 export function reloj(segundos) {

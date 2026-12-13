@@ -1127,3 +1127,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .tienda .oferta-icono .icono-svg { width: 44px; height: 44px; }
 .tienda .oferta-texto h2 { font-size: 1.6rem; margin: 0; }
 .tienda .oferta-texto p { margin: 0; }
+
+/* ---------- Modo Pomodoro ---------- */
+.modo-sesion { display: flex; gap: 6px; padding: 5px; margin: 0 0 12px; background: var(--panel-2); border: 3px solid var(--contorno); border-radius: var(--radio); width: fit-content; }
+.modo-sesion button { font-family: var(--pixel); font-weight: 400; font-size: 1.15rem; text-transform: uppercase; padding: 6px 14px; --b-fondo: transparent; --b-borde: transparent; --b-sombra: transparent; --b-texto: var(--suave); }
+.modo-sesion button.activo { --b-fondo: var(--rojo); --b-borde: var(--contorno); --b-sombra: var(--rojo-osc); --b-texto: #fff; }
+.pomodoro-detalle { margin: 6px 0 0; }
+.tomates { display: flex; justify-content: center; gap: 6px; margin: 4px 0 2px; font-size: 1.35rem; }
+.tomates span { filter: grayscale(1) brightness(.6); opacity: .55; transition: transform .3s var(--salida, ease-out); }
+.tomates span.hecho { filter: none; opacity: 1; }
+.tomates span.actual { filter: none; opacity: 1; animation: tomate-late 1.6s ease-in-out infinite; }
+@keyframes tomate-late { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .tomates span.actual { animation: none; } }
+.sesion.en-descanso .reloj { color: #5fd3bc; }
+.fila-numeros { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.numero-pomodoro { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--suave); }
+.numero-pomodoro input { width: 110px; text-align: center; font-family: var(--pixel); font-size: 1.4rem; }

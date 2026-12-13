@@ -16,6 +16,9 @@ function calcularEscenas() {
     sesion: { a: colorGL('azul', 0.5), b: colorGL('verde', 0.5), fondo: colorGL('fondo', 0.9), giro: 0.45 },
     distraido: { a: [0.85, 0.18, 0.16], b: [0.45, 0.06, 0.1], fondo: [0.1, 0.03, 0.04], giro: 1.8 },
     pausa: { a: [0.86, 0.55, 0.12], b: [0.45, 0.25, 0.08], fondo: [0.09, 0.07, 0.04], giro: 0.15 },
+    // Descanso del Pomodoro: verde agua tranquilo, casi sin movimiento.
+    descanso: { a: [0.2, 0.72, 0.6], b: [0.12, 0.38, 0.5], fondo: [0.03, 0.08, 0.09], giro: 0.2 },
+    descanso_fin: { a: [0.2, 0.72, 0.6], b: [0.12, 0.38, 0.5], fondo: [0.03, 0.08, 0.09], giro: 0.2 },
   }
 }
 calcularEscenas()
