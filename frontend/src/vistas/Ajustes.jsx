@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { fijarVolumenEfectos, sfx, volumenEfectos } from '../sonido.js'
 import { aplicarPaleta, CAMPOS, guardarPaleta, leerPaleta, PALETAS } from '../temas.js'
-import { apariencia, DEFECTO, fijarApariencia, restablecerApariencia } from '../apariencia.js'
+import { apariencia, CLAVES_CRT, DEFECTO, fijarApariencia, restablecerApariencia } from '../apariencia.js'
 import Icono from '../Icono.jsx'
 import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
 import { guardarAlarma, leerAlarma, SONIDOS_ALARMA, sonarAlarma } from '../alarma.js'
@@ -254,23 +254,24 @@ function Imagen({ valores: servidor, poner }) {
     fijarApariencia(cambios)
     setV(apariencia())
   }
-  const crtApagado = ['crt_lineas', 'crt_sombra', 'crt_curva', 'crt_resplandor'].every((c) => v[c] === 0)
+  const crtApagado = CLAVES_CRT.every((c) => v[c] === 0)
   return (
     <>
       <div className="tarjeta">
         <h2>📺 Tele vieja (CRT)</h2>
-        <p className="nota">Todo en 0 % apaga el efecto. Los cambios se ven al instante.</p>
+        <p className="nota">Todo en 0 % apaga el efecto. Los cambios se ven al instante. La pantalla curva dobla toda la imagen; si tu computadora va lenta, bájala a 0 %.</p>
         <Intensidad clave="crt_lineas" etiqueta="Líneas de la pantalla" valores={v} cambiar={cambiar} />
         <Intensidad clave="crt_sombra" etiqueta="Sombra en las orillas" valores={v} cambiar={cambiar} />
         <Intensidad clave="crt_curva" etiqueta="Esquinas curvas" valores={v} cambiar={cambiar} />
+        <Intensidad clave="crt_barril" etiqueta="Pantalla curva (barril)" valores={v} cambiar={cambiar} />
         <Intensidad clave="crt_resplandor" etiqueta="Resplandor" valores={v} cambiar={cambiar} />
         <div className="acciones-mini">
-          <button onClick={() => cambiar({ crt_lineas: 0, crt_sombra: 0, crt_curva: 0, crt_resplandor: 0 })} disabled={crtApagado}>
+          <button onClick={() => cambiar(Object.fromEntries(CLAVES_CRT.map((c) => [c, 0])))} disabled={crtApagado}>
             Apagar CRT
           </button>
           <button
             onClick={() =>
-              cambiar({ crt_lineas: DEFECTO.crt_lineas, crt_sombra: DEFECTO.crt_sombra, crt_curva: DEFECTO.crt_curva, crt_resplandor: DEFECTO.crt_resplandor })
+              cambiar(Object.fromEntries(CLAVES_CRT.map((c) => [c, DEFECTO[c]])))
             }
           >
             CRT de fábrica

@@ -12,7 +12,8 @@ function capa() {
   if (!c) {
     c = document.createElement('div')
     c.id = 'capa-efectos'
-    document.body.appendChild(c)
+    // Dentro de #pantalla, para que se curve igual que la app (ver barril.js).
+    ;(document.getElementById('pantalla') || document.body).appendChild(c)
   }
   return c
 }

@@ -4,9 +4,11 @@ import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
 import Icono from '../Icono.jsx'
 
+// "Iniciar" entra al juego con la barra de opciones a la izquierda (como antes).
+// "Empezar ya" sigue aquí para arrancar una sesión sin pasar por esa pantalla.
 const OPCIONES = [
+  ['inicio', 'Iniciar'],
   ['empezar', 'Empezar ya'],
-  ['inicio', 'Otra misión'],
   ['pendientes', 'Pendientes'],
   ['tienda', 'Tienda'],
   ['historial', 'Historial'],
@@ -60,18 +62,16 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
             style={{ '--i': i }}
             onMouseEnter={() => setMarcada(i)}
             onClick={() => elegir(id)}
+            title={
+              id === 'empezar'
+                ? propuesta?.mision
+                  ? `Empieza una sesión al instante. Siguiente: ${propuesta.mision}`
+                  : 'Empieza una sesión al instante: elige un pendiente o escribe una misión'
+                : undefined
+            }
           >
             <span className="flecha">{marcada === i ? '▶' : ''}</span>
-            {id === 'empezar' ? (
-              <span className="empezar-ya">
-                <span>{nombre}</span>
-                <small>
-                  {propuesta?.mision ? `Siguiente: ${propuesta.mision}` : 'Elige un pendiente o escribe una misión'}
-                </small>
-              </span>
-            ) : (
-              nombre
-            )}
+            {nombre}
           </button>
         ))}
       </nav>
@@ -91,7 +91,7 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
           </span>
         </p>
       )}
-      <p className="menu-ayuda">Enter empieza al instante · ↑ ↓ para moverte</p>
+      <p className="menu-ayuda">Enter para iniciar · ↑ ↓ para moverte</p>
     </div>
   )
 }

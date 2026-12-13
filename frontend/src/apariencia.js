@@ -1,11 +1,15 @@
 // Ajustes de imagen con intensidad (0 a 100 %), como en los juegos: CRT, fondo,
 // cartas, partículas, sacudidas y tamaño del texto. Se guardan en este equipo
 // (localStorage) y se aplican al instante con variables CSS.
+import { fijarBarril } from './barril.js'
+
+export const CLAVES_CRT = ['crt_lineas', 'crt_sombra', 'crt_curva', 'crt_barril', 'crt_resplandor']
 
 export const DEFECTO = {
   crt_lineas: 50,
   crt_sombra: 50,
   crt_curva: 50,
+  crt_barril: 50,
   crt_resplandor: 50,
   fondo_velocidad: 100,
   fondo_intensidad: 100,
@@ -28,7 +32,7 @@ function leer() {
   }
   // Antes el CRT solo se prendía o apagaba: si estaba apagado, queda en 0.
   if (!localStorage.getItem('apariencia') && localStorage.getItem('crt') === '0') {
-    datos.crt_lineas = datos.crt_sombra = datos.crt_curva = datos.crt_resplandor = 0
+    datos.crt_lineas = datos.crt_sombra = datos.crt_curva = datos.crt_resplandor = datos.crt_barril = 0
   }
   return datos
 }
@@ -52,6 +56,7 @@ export function aplicarApariencia() {
   r.setProperty('--escala-texto', k('texto').toFixed(2))
   const sinCrt = ['crt_lineas', 'crt_sombra', 'crt_curva', 'crt_resplandor'].every((c) => actual[c] === 0)
   document.body.classList.toggle('sin-crt', sinCrt)
+  fijarBarril(k('crt_barril'))
 }
 
 export function fijarApariencia(cambios) {
