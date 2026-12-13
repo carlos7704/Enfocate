@@ -123,6 +123,7 @@ export default function Resumen({ resumen, alCerrar }) {
       <p className="mision">
         🎯 {resumen.mision} {resumen.mision_cumplida ? '✅' : ''}
       </p>
+      {resumen.tarea_completada && <p className="tarea-tachada">📋 Tachada de tus pendientes</p>}
 
       {!lineaBase && etapa >= ETAPAS.monedas && (
         <div ref={totalRef} className="total-monedas aparece">

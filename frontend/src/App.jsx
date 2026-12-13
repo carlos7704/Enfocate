@@ -14,6 +14,7 @@ import Metricas from './vistas/Metricas.jsx'
 import Bloqueos from './vistas/Bloqueos.jsx'
 import Logros from './vistas/Logros.jsx'
 import Ajustes from './vistas/Ajustes.jsx'
+import Pendientes from './vistas/Pendientes.jsx'
 import Screamer from './vistas/Screamer.jsx'
 import Simulador from './vistas/Simulador.jsx'
 import Encabezado from './vistas/Encabezado.jsx'
@@ -112,6 +113,7 @@ export default function App() {
 
   useEffect(() => {
     document.body.className = tema === 'neon' && perfil?.skin ? 'tema-neon' : ''
+    if (localStorage.getItem('crt') === '0') document.body.classList.add('sin-crt')
     localStorage.setItem('tema', tema)
   }, [tema, perfil])
 
@@ -156,12 +158,14 @@ export default function App() {
     contenido = <Metricas />
   } else if (vista === 'logros') {
     contenido = <Logros />
+  } else if (vista === 'pendientes') {
+    contenido = <Pendientes avisar={avisar} accion={accion} />
   } else if (vista === 'ajustes') {
     contenido = <Ajustes avisar={avisar} accion={accion} />
   } else if (vista === 'bloqueos') {
     contenido = <Bloqueos avisar={avisar} />
   } else {
-    contenido = <Inicio perfil={perfil} accion={accion} />
+    contenido = <Inicio perfil={perfil} accion={accion} avisar={avisar} verPendientes={() => setVista('pendientes')} />
   }
 
   // Cada pantalla entra con una pequeña animación (cambia la "llave").
@@ -223,6 +227,11 @@ export default function App() {
         ))}
       </div>
       {verTutorial && estado && !enSesion && !screamer && <Tutorial alCerrar={() => setVerTutorial(false)} />}
+      <div className="crt" aria-hidden="true">
+        <div className="crt-lineas" />
+        <div className="crt-brillo" />
+        <div className="crt-marco" />
+      </div>
       {screamer && <Screamer {...screamer} alTerminar={() => setScreamer(null)} />}
     </div>
   )

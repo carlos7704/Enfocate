@@ -5,6 +5,7 @@ import Mascota from './Mascota.jsx'
 
 const OPCIONES = [
   ['inicio', 'Iniciar'],
+  ['pendientes', 'Pendientes'],
   ['tienda', 'Tienda'],
   ['historial', 'Historial'],
   ['metricas', 'Métricas'],

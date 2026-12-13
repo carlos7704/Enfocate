@@ -129,6 +129,7 @@ class Controlador:
         self._resultado: str | None = None
         self._ultimo_strike: str | None = None
         self._radar_usado = False
+        self._tarea_id: int | None = None
 
     def _requiere(self, *fases: str) -> None:
         if self.fase not in fases:
@@ -136,7 +137,7 @@ class Controlador:
 
     # ------------------------------------------------------------------ sesión
 
-    def iniciar(self, mision: str, minutos: float) -> None:
+    def iniciar(self, mision: str, minutos: float, tarea_id: int | None = None) -> None:
         with self._lock:
             self._requiere("inicio")
             if not 1 <= minutos <= 600:
@@ -150,6 +151,7 @@ class Controlador:
             self._ultimo_tick = t
             self.fase = "activa"
             self.ultimo_resumen = None
+            self._tarea_id = tarea_id
             self._emitir("sesion_iniciada")
 
     def pausar(self) -> None:
@@ -396,7 +398,14 @@ class Controlador:
             "nivel_despues": nivel_para_xp(xp_despues),
             "logros_nuevos": logros_nuevos,
             "misiones_cumplidas": [{"id": m["id"], "nombre": m["nombre"], "icono": m["icono"], "monedas": m["monedas"]} for m in misiones_ganadas],
+            "tarea_completada": None,
         }
+        # Si la sesión salió de una lista de pendientes, se anota ahí (y se tacha si la cumpliste).
+        if self._tarea_id is not None and self.db.tarea(self._tarea_id):
+            completada = mision_cumplida and self._resultado != "abandonada"
+            self.db.sumar_sesion_a_tarea(self._tarea_id, r.segundos_activos / 60, completada, ahora)
+            if completada:
+                self.ultimo_resumen["tarea_completada"] = self.db.tarea(self._tarea_id)["texto"]
         self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
         self._limpiar_sesion()
         return self.ultimo_resumen
@@ -463,6 +472,123 @@ class Controlador:
             self._requiere("inicio")
             self.db.guardar_ajuste("listas_pc", "{}")
             return self.listas_pc()
+
+    # ------------------------------------------------------------------ listas de pendientes
+
+    MAX_LISTAS = 30
+    MAX_TAREAS_POR_LISTA = 300
+
+    @staticmethod
+    def _texto(texto: str, maximo: int, que: str) -> str:
+        texto = str(texto or "").strip()
+        if not texto:
+            raise ErrorJuego(f"Escribe {que}.")
+        if len(texto) > maximo:
+            raise ErrorJuego(f"{que.capitalize()} es demasiado largo (máximo {maximo} letras).")
+        return texto
+
+    @staticmethod
+    def _minutos(minutos) -> float:
+        if isinstance(minutos, bool) or not isinstance(minutos, (int, float)) or not 1 <= minutos <= 600:
+            raise ErrorJuego("Los minutos deben estar entre 1 y 600.")
+        return float(minutos)
+
+    def _lista_existe(self, lista_id: int) -> None:
+        if not self.db.contar("listas_tareas", "id = ?", (lista_id,)):
+            raise ErrorJuego("Esa lista ya no existe.")
+
+    def _tarea_existe(self, tarea_id: int) -> dict:
+        t = self.db.tarea(tarea_id)
+        if not t:
+            raise ErrorJuego("Esa tarea ya no existe.")
+        return t
+
+    def listas_tareas(self) -> list[dict]:
+        with self._lock:
+            if not self.db.contar("listas_tareas"):
+                self.db.crear_lista("Mis pendientes", self._ahora_dt())
+            listas = self.db.listas_tareas()
+            for lista in listas:
+                for t in lista["tareas"]:
+                    t["en_curso"] = t["id"] == self._tarea_id and self.fase != "inicio"
+            return listas
+
+    def crear_lista(self, nombre: str) -> list[dict]:
+        with self._lock:
+            if self.db.contar("listas_tareas") >= self.MAX_LISTAS:
+                raise ErrorJuego(f"Puedes tener como máximo {self.MAX_LISTAS} listas.")
+            self.db.crear_lista(self._texto(nombre, 60, "el nombre de la lista"), self._ahora_dt())
+            return self.listas_tareas()
+
+    def renombrar_lista(self, lista_id: int, nombre: str) -> list[dict]:
+        with self._lock:
+            self._lista_existe(lista_id)
+            self.db.renombrar_lista(lista_id, self._texto(nombre, 60, "el nombre de la lista"))
+            return self.listas_tareas()
+
+    def borrar_lista(self, lista_id: int) -> list[dict]:
+        with self._lock:
+            self._lista_existe(lista_id)
+            if self._tarea_id is not None and self.fase != "inicio":
+                t = self.db.tarea(self._tarea_id)
+                if t and t["lista_id"] == lista_id:
+                    raise ErrorJuego("Esa lista tiene la tarea que estás haciendo ahora.")
+            self.db.borrar_lista(lista_id)
+            return self.listas_tareas()
+
+    def borrar_hechas(self, lista_id: int) -> list[dict]:
+        with self._lock:
+            self._lista_existe(lista_id)
+            self.db.borrar_hechas(lista_id)
+            return self.listas_tareas()
+
+    def agregar_tarea(self, lista_id: int, texto: str, minutos: float = 25) -> list[dict]:
+        with self._lock:
+            self._lista_existe(lista_id)
+            if self.db.contar("tareas", "lista_id = ?", (lista_id,)) >= self.MAX_TAREAS_POR_LISTA:
+                raise ErrorJuego(f"Cada lista admite como máximo {self.MAX_TAREAS_POR_LISTA} tareas.")
+            self.db.agregar_tarea(lista_id, self._texto(texto, 200, "la tarea"), self._minutos(minutos), self._ahora_dt())
+            return self.listas_tareas()
+
+    def editar_tarea(self, tarea_id: int, cambios: dict) -> list[dict]:
+        with self._lock:
+            self._tarea_existe(tarea_id)
+            campos = {}
+            if "texto" in cambios:
+                campos["texto"] = self._texto(cambios["texto"], 200, "la tarea")
+            if "minutos" in cambios:
+                campos["minutos"] = self._minutos(cambios["minutos"])
+            if "hecha" in cambios:
+                hecha = bool(cambios["hecha"])
+                campos["hecha"] = int(hecha)
+                campos["completada_en"] = self._ahora_dt().isoformat(timespec="seconds") if hecha else None
+            if "lista_id" in cambios:
+                self._lista_existe(cambios["lista_id"])
+                campos["lista_id"] = cambios["lista_id"]
+            self.db.actualizar_tarea(tarea_id, **campos)
+            return self.listas_tareas()
+
+    def borrar_tarea(self, tarea_id: int) -> list[dict]:
+        with self._lock:
+            self._tarea_existe(tarea_id)
+            if tarea_id == self._tarea_id and self.fase != "inicio":
+                raise ErrorJuego("Es la tarea que estás haciendo ahora.")
+            self.db.borrar_tarea(tarea_id)
+            return self.listas_tareas()
+
+    def mover_tarea(self, tarea_id: int, direccion: int) -> list[dict]:
+        with self._lock:
+            self._tarea_existe(tarea_id)
+            self.db.mover_tarea(tarea_id, -1 if direccion < 0 else 1)
+            return self.listas_tareas()
+
+    def iniciar_tarea(self, tarea_id: int) -> None:
+        """Empieza una sesión de estudio con la tarea como misión y sus minutos."""
+        with self._lock:
+            t = self._tarea_existe(tarea_id)
+            if t["hecha"]:
+                raise ErrorJuego("Esa tarea ya está hecha. Desmárcala si quieres repetirla.")
+            self.iniciar(t["texto"], t["minutos"], tarea_id=tarea_id)
 
     # ------------------------------------------------------------------ ajustes
 

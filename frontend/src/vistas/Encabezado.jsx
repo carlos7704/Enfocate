@@ -6,6 +6,7 @@ import Contador from '../Contador.jsx'
 
 const SECCIONES = [
   ['inicio', 'Inicio'],
+  ['pendientes', 'Pendientes'],
   ['tienda', 'Tienda'],
   ['historial', 'Historial'],
   ['metricas', 'Métricas'],

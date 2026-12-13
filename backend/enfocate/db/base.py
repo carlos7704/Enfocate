@@ -57,6 +57,24 @@ CREATE TABLE IF NOT EXISTS ajustes (
     clave TEXT PRIMARY KEY,
     valor TEXT
 );
+CREATE TABLE IF NOT EXISTS listas_tareas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    creada TEXT NOT NULL,
+    orden INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS tareas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lista_id INTEGER NOT NULL,
+    texto TEXT NOT NULL,
+    minutos REAL DEFAULT 25,
+    hecha INTEGER DEFAULT 0,
+    creada TEXT NOT NULL,
+    completada_en TEXT,
+    sesiones INTEGER DEFAULT 0,       -- sesiones de estudio que se hicieron con esta tarea
+    minutos_estudiados REAL DEFAULT 0,
+    orden INTEGER DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS congelados (
     fecha TEXT PRIMARY KEY        -- días salvados con un congelador de racha
 );
@@ -84,6 +102,88 @@ class BaseDatos:
     def _consultar(self, sql: str, parametros: tuple = ()) -> list[sqlite3.Row]:
         with self._lock:
             return self._con.execute(sql, parametros).fetchall()
+
+    # --- Listas de pendientes ---------------------------------------------------
+
+    def listas_tareas(self) -> list[dict]:
+        listas = [dict(f) for f in self._consultar("SELECT * FROM listas_tareas ORDER BY orden, id")]
+        tareas = [dict(f) for f in self._consultar("SELECT * FROM tareas ORDER BY orden, id")]
+        for lista in listas:
+            lista["tareas"] = [
+                {**t, "hecha": bool(t["hecha"])} for t in tareas if t["lista_id"] == lista["id"]
+            ]
+        return listas
+
+    def crear_lista(self, nombre: str, momento: datetime) -> int:
+        orden = self._consultar("SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM listas_tareas")[0]["o"]
+        return self._ejecutar(
+            "INSERT INTO listas_tareas (nombre, creada, orden) VALUES (?, ?, ?)",
+            (nombre, momento.isoformat(timespec="seconds"), orden),
+        ).lastrowid
+
+    def renombrar_lista(self, lista_id: int, nombre: str) -> None:
+        self._ejecutar("UPDATE listas_tareas SET nombre = ? WHERE id = ?", (nombre, lista_id))
+
+    def borrar_lista(self, lista_id: int) -> None:
+        self._ejecutar("DELETE FROM tareas WHERE lista_id = ?", (lista_id,))
+        self._ejecutar("DELETE FROM listas_tareas WHERE id = ?", (lista_id,))
+
+    def contar(self, tabla: str, donde: str = "1", parametros: tuple = ()) -> int:
+        return self._consultar(f"SELECT COUNT(*) AS n FROM {tabla} WHERE {donde}", parametros)[0]["n"]
+
+    def tarea(self, tarea_id: int) -> dict | None:
+        filas = self._consultar("SELECT * FROM tareas WHERE id = ?", (tarea_id,))
+        return dict(filas[0]) if filas else None
+
+    def agregar_tarea(self, lista_id: int, texto: str, minutos: float, momento: datetime) -> int:
+        orden = self._consultar(
+            "SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM tareas WHERE lista_id = ?", (lista_id,)
+        )[0]["o"]
+        return self._ejecutar(
+            "INSERT INTO tareas (lista_id, texto, minutos, creada, orden) VALUES (?, ?, ?, ?, ?)",
+            (lista_id, texto, minutos, momento.isoformat(timespec="seconds"), orden),
+        ).lastrowid
+
+    def actualizar_tarea(self, tarea_id: int, **campos) -> None:
+        if not campos:
+            return
+        columnas = ", ".join(f"{k} = ?" for k in campos)
+        self._ejecutar(f"UPDATE tareas SET {columnas} WHERE id = ?", (*campos.values(), tarea_id))
+
+    def borrar_tarea(self, tarea_id: int) -> None:
+        self._ejecutar("DELETE FROM tareas WHERE id = ?", (tarea_id,))
+
+    def borrar_hechas(self, lista_id: int) -> None:
+        self._ejecutar("DELETE FROM tareas WHERE lista_id = ? AND hecha = 1", (lista_id,))
+
+    def mover_tarea(self, tarea_id: int, direccion: int) -> None:
+        """Sube (-1) o baja (+1) una tarea un lugar dentro de su lista."""
+        t = self.tarea(tarea_id)
+        if not t:
+            return
+        ids = [f["id"] for f in self._consultar(
+            "SELECT id FROM tareas WHERE lista_id = ? ORDER BY orden, id", (t["lista_id"],)
+        )]
+        i = ids.index(tarea_id)
+        j = i + direccion
+        if not 0 <= j < len(ids):
+            return
+        ids[i], ids[j] = ids[j], ids[i]
+        with self._lock:
+            for orden, ident in enumerate(ids, start=1):
+                self._con.execute("UPDATE tareas SET orden = ? WHERE id = ?", (orden, ident))
+            self._con.commit()
+
+    def sumar_sesion_a_tarea(self, tarea_id: int, minutos: float, completada: bool, momento: datetime) -> None:
+        self._ejecutar(
+            "UPDATE tareas SET sesiones = sesiones + 1, minutos_estudiados = minutos_estudiados + ? WHERE id = ?",
+            (minutos, tarea_id),
+        )
+        if completada:
+            self._ejecutar(
+                "UPDATE tareas SET hecha = 1, completada_en = ? WHERE id = ?",
+                (momento.isoformat(timespec="seconds"), tarea_id),
+            )
 
     # --- Sesiones ---------------------------------------------------------------
 

@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^5.3.1",
-    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/jersey-10": "^5.3.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

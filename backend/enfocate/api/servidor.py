@@ -52,6 +52,20 @@ class Listas(BaseModel):
     sitios_permitidos: list[str] = []
 
 
+class NombreLista(BaseModel):
+    nombre: str = Field("", max_length=200)
+
+
+class NuevaTarea(BaseModel):
+    lista_id: int
+    texto: str = Field("", max_length=500)
+    minutos: float = 25
+
+
+class Direccion(BaseModel):
+    direccion: int
+
+
 class Simulacion(BaseModel):
     motivo: str
     activo: bool
@@ -149,6 +163,47 @@ def crear_app(
     @app.post("/api/listas/restablecer")
     def restablecer_listas():
         return accion(c.restablecer_listas_pc)
+
+    @app.get("/api/tareas")
+    def tareas():
+        return c.listas_tareas()
+
+    @app.post("/api/tareas/listas")
+    def crear_lista(datos: NombreLista):
+        return accion(c.crear_lista, datos.nombre)
+
+    @app.post("/api/tareas/listas/{lista_id}")
+    def renombrar_lista(lista_id: int, datos: NombreLista):
+        return accion(c.renombrar_lista, lista_id, datos.nombre)
+
+    @app.post("/api/tareas/listas/{lista_id}/borrar")
+    def borrar_lista(lista_id: int):
+        return accion(c.borrar_lista, lista_id)
+
+    @app.post("/api/tareas/listas/{lista_id}/borrar-hechas")
+    def borrar_hechas(lista_id: int):
+        return accion(c.borrar_hechas, lista_id)
+
+    @app.post("/api/tareas")
+    def agregar_tarea(datos: NuevaTarea):
+        return accion(c.agregar_tarea, datos.lista_id, datos.texto, datos.minutos)
+
+    @app.post("/api/tareas/{tarea_id}")
+    def editar_tarea(tarea_id: int, datos: dict):
+        return accion(c.editar_tarea, tarea_id, datos)
+
+    @app.post("/api/tareas/{tarea_id}/borrar")
+    def borrar_tarea(tarea_id: int):
+        return accion(c.borrar_tarea, tarea_id)
+
+    @app.post("/api/tareas/{tarea_id}/mover")
+    def mover_tarea(tarea_id: int, datos: Direccion):
+        return accion(c.mover_tarea, tarea_id, datos.direccion)
+
+    @app.post("/api/tareas/{tarea_id}/iniciar")
+    def iniciar_tarea(tarea_id: int):
+        accion(c.iniciar_tarea, tarea_id)
+        return c.estado_publico()
 
     @app.get("/api/ajustes")
     def ajustes():

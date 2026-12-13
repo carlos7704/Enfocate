@@ -3,8 +3,9 @@ import { desbloquearAudio } from '../sonido.js'
 import Mascota from './Mascota.jsx'
 import Racha from './Racha.jsx'
 import Misiones from './Misiones.jsx'
+import { PendientesCompacto } from './Pendientes.jsx'
 
-export default function Inicio({ perfil, accion }) {
+export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [mision, setMision] = useState('')
   const [minutos, setMinutos] = useState(25)
   const [meta, setMeta] = useState('')
@@ -18,6 +19,7 @@ export default function Inicio({ perfil, accion }) {
   const metaActual = perfil?.meta_semanal_horas || 0
   return (
     <div className="inicio">
+      <div className="columna-principal">
       <form className="tarjeta nueva-sesion" onSubmit={iniciar}>
         <div className="nueva-cabeza">
           <h1>▶ Nueva misión</h1>
@@ -51,6 +53,8 @@ export default function Inicio({ perfil, accion }) {
           Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.
         </p>
       </form>
+      <PendientesCompacto avisar={avisar} accion={accion} verTodo={verPendientes} />
+      </div>
 
       {perfil && (
         <div className="columna-lateral">
