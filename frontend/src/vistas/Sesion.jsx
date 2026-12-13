@@ -3,6 +3,7 @@ import { ARTICULOS, MOTIVOS, reloj } from '../api.js'
 import { estallido, letrero, textoFlotante } from '../efectos.js'
 import { sfx } from '../sonido.js'
 import { Pixel } from '../pixel.jsx'
+import Mascota from './Mascota.jsx'
 
 const DE_SESION = ['radar', 'escudo', 'potenciador', 'pausa_extra']
 
@@ -20,6 +21,13 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   const distraido = estado.distracciones.length > 0
   const strikeReciente = ahora - ultimoStrike < 30000
   const lineaBase = estado.modo === 'linea_base'
+  const animo = pausada
+    ? 'dormido'
+    : ahora - ultimoStrike < 3500
+      ? 'asustado'
+      : distraido
+        ? 'preocupado'
+        : 'concentrado'
 
   // Respuestas en vivo: te avisan si vas bien o si algo te está distrayendo.
   const monedasRef = useRef(null)
@@ -73,6 +81,9 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   return (
     <div className={`sesion ${distraido ? 'distraido' : ''} ${pausada ? 'pausada' : ''}`}>
       <div className="tarjeta reloj-tarjeta">
+        <div className="mascota-sesion">
+          <Mascota animo={animo} tamano={80} />
+        </div>
         <div className="mision">🎯 {estado.mision}</div>
         <div className="reloj">{reloj(estado.segundos_restantes)}</div>
         <div className="barra">

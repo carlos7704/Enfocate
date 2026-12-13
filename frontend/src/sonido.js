@@ -73,6 +73,15 @@ const EFECTOS = {
     arpegio([523, 523, 523, 659, 784, 659, 784, 1047], { dur: 0.11, vol: 0.07, paso: 0.1 })
     nota({ tipo: 'triangle', de: 131, dur: 0.9, vol: 0.07, retraso: 0.4 })
   },
+  logro: () => {
+    arpegio([784, 988, 1175, 1568], { tipo: 'triangle', dur: 0.12, vol: 0.07, paso: 0.08 })
+    arpegio([1568, 1976], { tipo: 'square', dur: 0.06, vol: 0.03, paso: 0.05, retraso: 0.35 })
+  },
+  xp: () => nota({ tipo: 'triangle', de: 600, a: 1200, dur: 0.05, vol: 0.03 }),
+  racha: () => {
+    nota({ tipo: 'sawtooth', de: 120, a: 900, dur: 0.35, vol: 0.05 })
+    arpegio([1047, 1319], { dur: 0.1, vol: 0.05, paso: 0.08, retraso: 0.3 })
+  },
   derrota: () => arpegio([392, 370, 349, 330], { tipo: 'triangle', dur: 0.2, vol: 0.08, paso: 0.18 }),
 }
 

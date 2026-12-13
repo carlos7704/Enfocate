@@ -87,6 +87,10 @@ def crear_app(
     def perfil():
         return c.perfil()
 
+    @app.get("/api/logros")
+    def logros():
+        return c.logros()
+
     @app.get("/api/historial")
     def historial():
         return c.db.historial()

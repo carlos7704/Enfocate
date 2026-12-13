@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { desbloquearAudio } from '../sonido.js'
+import Mascota from './Mascota.jsx'
+import Racha from './Racha.jsx'
+import Misiones from './Misiones.jsx'
 
 export default function Inicio({ perfil, accion }) {
   const [mision, setMision] = useState('')
@@ -16,7 +19,10 @@ export default function Inicio({ perfil, accion }) {
   return (
     <div className="inicio">
       <form className="tarjeta nueva-sesion" onSubmit={iniciar}>
-        <h1>▶ Nueva misión</h1>
+        <div className="nueva-cabeza">
+          <h1>▶ Nueva misión</h1>
+          <Mascota animo="feliz" tamano={72} />
+        </div>
         <label>
           Misión (pequeña y concreta)
           <input
@@ -47,6 +53,9 @@ export default function Inicio({ perfil, accion }) {
       </form>
 
       {perfil && (
+        <div className="columna-lateral">
+          <Racha perfil={perfil} />
+          <Misiones misiones={perfil.misiones_diarias} />
         <div className="tarjeta jefe">
           <div className="jefe-cabeza">
             <span className="jefe-icono">{perfil.jefe_cobrado ? '🏆' : '👾'}</span>
@@ -86,6 +95,7 @@ export default function Inicio({ perfil, accion }) {
               📡 Radares<b>{perfil.radares_gratis}</b>
             </span>
           </div>
+        </div>
         </div>
       )}
     </div>

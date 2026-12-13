@@ -113,6 +113,30 @@ class BaseDatos:
         filas = self._consultar("SELECT * FROM sesiones WHERE fin IS NOT NULL ORDER BY id DESC LIMIT ?", (limite,))
         return [dict(f) for f in filas]
 
+    def estadisticas_sesiones(self, dia: date | None = None) -> dict:
+        """Conteos para logros y misiones: de todo el historial o de un día."""
+        filtro, parametros = "WHERE fin IS NOT NULL", ()
+        if dia is not None:
+            filtro += " AND substr(inicio, 1, 10) = ?"
+            parametros = (dia.isoformat(),)
+        fila = self._consultar(
+            "SELECT "
+            "SUM(CASE WHEN resultado IN ('completa', 'antes') THEN 1 ELSE 0 END) AS terminadas, "
+            "SUM(CASE WHEN resultado = 'completa' THEN 1 ELSE 0 END) AS completas, "
+            "SUM(CASE WHEN resultado = 'completa' AND strikes = 0 AND minutos_planeados >= 20 THEN 1 ELSE 0 END) AS limpias, "
+            "SUM(CASE WHEN resultado = 'completa' AND minutos_planeados >= 90 THEN 1 ELSE 0 END) AS maratones, "
+            "SUM(segundos_activos) AS segundos, SUM(screamers) AS screamers "
+            f"FROM sesiones {filtro}",
+            parametros,
+        )[0]
+        return {k: (fila[k] or 0) for k in fila.keys()}
+
+    def contar_compras(self) -> int:
+        return self._consultar("SELECT COUNT(*) AS n FROM inventario WHERE origen = 'tienda'")[0]["n"]
+
+    def contar_movimientos(self, prefijo: str) -> int:
+        return self._consultar("SELECT COUNT(*) AS n FROM movimientos WHERE motivo LIKE ?", (prefijo + "%",))[0]["n"]
+
     def segundos_enfocados_por_dia(self) -> dict[str, float]:
         filas = self._consultar(
             "SELECT substr(inicio, 1, 10) AS dia, SUM(segundos_enfocados) AS s FROM sesiones "

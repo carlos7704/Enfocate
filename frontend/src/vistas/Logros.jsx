@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react'
+import { obtener } from '../api.js'
+
+// Vitrina de medallas: las conseguidas brillan, las demás muestran cuánto falta.
+export default function Logros() {
+  const [logros, setLogros] = useState(null)
+  useEffect(() => {
+    obtener('/api/logros').then(setLogros).catch(() => setLogros([]))
+  }, [])
+  if (!logros) return <p className="cargando">Cargando…</p>
+  const obtenidos = logros.filter((l) => l.cumplido).length
+  return (
+    <div className="logros">
+      <h1>
+        Logros · {obtenidos}/{logros.length}
+      </h1>
+      <div className="barra">
+        <span style={{ width: `${(100 * obtenidos) / Math.max(1, logros.length)}%` }} />
+      </div>
+      <div className="rejilla-logros">
+        {logros.map((l, i) => (
+          <div
+            key={l.id}
+            className={`tarjeta medalla ${l.cumplido ? 'obtenida' : 'pendiente'}`}
+            style={{ animationDelay: `${i * 40}ms` }}
+          >
+            <div className="medalla-icono">{l.cumplido ? l.icono : '🔒'}</div>
+            <h3>{l.nombre}</h3>
+            <p>{l.descripcion}</p>
+            {l.cumplido ? (
+              <small className="medalla-fecha">Obtenido {l.fecha || ''}</small>
+            ) : (
+              <>
+                <div className="barra mini">
+                  <span style={{ width: `${l.porcentaje}%` }} />
+                </div>
+                <small>
+                  {l.valor} / {l.meta}
+                </small>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

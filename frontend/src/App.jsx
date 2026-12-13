@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
 import { sfx } from './sonido.js'
-import { destello, estallido, letrero, sacudir } from './efectos.js'
+import { destello, letrero, sacudir } from './efectos.js'
 import Inicio from './vistas/Inicio.jsx'
 import Sesion from './vistas/Sesion.jsx'
 import Cierre from './vistas/Cierre.jsx'
@@ -11,6 +11,7 @@ import Tienda from './vistas/Tienda.jsx'
 import Historial from './vistas/Historial.jsx'
 import Metricas from './vistas/Metricas.jsx'
 import Bloqueos from './vistas/Bloqueos.jsx'
+import Logros from './vistas/Logros.jsx'
 import Screamer from './vistas/Screamer.jsx'
 import Simulador from './vistas/Simulador.jsx'
 import Encabezado from './vistas/Encabezado.jsx'
@@ -79,14 +80,8 @@ export default function App() {
           avisar(evento.texto)
           break
         case 'sesion_cerrada':
+          // El resumen se encarga de la celebración por etapas.
           setResumen(evento.resumen)
-          if (evento.resumen?.monedas > 0) {
-            sfx('victoria')
-            destello('bueno')
-            setTimeout(() => estallido(null, { cantidad: 24 }), 200)
-          } else {
-            sfx('derrota')
-          }
           recargarPerfil()
           break
         case 'sesion_iniciada':
@@ -106,19 +101,6 @@ export default function App() {
 
   useEffect(recargarPerfil, [recargarPerfil])
 
-  // ¿Subiste de nivel? Celebración grande.
-  const nivelAnterior = useRef(null)
-  useEffect(() => {
-    if (!perfil) return
-    if (nivelAnterior.current !== null && perfil.nivel > nivelAnterior.current) {
-      setTimeout(() => {
-        sfx('nivel')
-        letrero(`¡NIVEL ${perfil.nivel}!`, 'bueno')
-        estallido(null, { simbolo: '⭐', cantidad: 20 })
-      }, 1200)
-    }
-    nivelAnterior.current = perfil.nivel
-  }, [perfil])
   useEffect(() => {
     document.body.className = tema === 'neon' && perfil?.skin ? 'tema-neon' : ''
     localStorage.setItem('tema', tema)
@@ -163,6 +145,8 @@ export default function App() {
     contenido = <Historial />
   } else if (vista === 'metricas') {
     contenido = <Metricas />
+  } else if (vista === 'logros') {
+    contenido = <Logros />
   } else if (vista === 'bloqueos') {
     contenido = <Bloqueos avisar={avisar} />
   } else {

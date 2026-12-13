@@ -25,6 +25,7 @@ from enfocate.economia.reglas import (
     nivel_para_xp,
     xp_para_nivel,
 )
+from enfocate.economia.logros import nuevos, progreso
 from enfocate.motor.reproductor import listar_screamers
 from enfocate.motor.screamers import elegir_screamer
 from enfocate.motor.sesion import Sesion
@@ -281,6 +282,9 @@ class Controlador:
 
     def _cerrar(self, mision_cumplida: bool) -> dict:
         ahora = self._ahora_dt()
+        logros_antes = self.logros()
+        xp_antes = self.db.xp_total()
+        racha_antes = calcular_racha(self._dias_validos(), ahora.date())
         self.sesion.finalizar(self._reloj())
         r = self.sesion.resumen()
         sin_premio = self._resultado == "abandonada" or self.linea_base
@@ -332,6 +336,19 @@ class Controlador:
         if jefe:
             ganadas.append(("jefe_semanal", jefe))
 
+        misiones_ganadas = []
+        if not sin_premio:
+            for m in self.misiones_diarias():
+                if m["cumplido"] and not m["cobrada"]:
+                    self.db.agregar_movimiento(ahora, m["monedas"], m["monedas"] * xp_por_moneda, m["clave"], self.sesion_id)
+                    misiones_ganadas.append(m)
+            if misiones_ganadas:
+                ganadas.append(("mision_diaria", sum(m["monedas"] for m in misiones_ganadas)))
+
+        logros_nuevos = nuevos(logros_antes, self.logros())
+        self._guardar_fechas_logros(logros_nuevos, ahora)
+        xp_despues = self.db.xp_total()
+
         total = sum(m for _, m in ganadas)
         self.db.cerrar_sesion(self.sesion_id, ahora, monedas=total)
         self.ultimo_resumen = {
@@ -352,6 +369,13 @@ class Controlador:
             "radar_del_cofre": radar_cofre,
             "racha": racha,
             "dias_congelados": [d.isoformat() for d in congelados_ahora],
+            "racha_antes": racha_antes,
+            "xp_antes": xp_antes,
+            "xp_despues": xp_despues,
+            "nivel_antes": nivel_para_xp(xp_antes),
+            "nivel_despues": nivel_para_xp(xp_despues),
+            "logros_nuevos": logros_nuevos,
+            "misiones_cumplidas": [{"id": m["id"], "nombre": m["nombre"], "icono": m["icono"], "monedas": m["monedas"]} for m in misiones_ganadas],
         }
         self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
         self._limpiar_sesion()
@@ -419,6 +443,70 @@ class Controlador:
             self._requiere("inicio")
             self.db.guardar_ajuste("listas_pc", "{}")
             return self.listas_pc()
+
+    # ------------------------------------------------------------------ logros y misiones
+
+    def _estadisticas(self) -> dict:
+        hoy = self._ahora_dt().date()
+        total = self.db.estadisticas_sesiones()
+        de_hoy = self.db.estadisticas_sesiones(hoy)
+        return {
+            "sesiones_terminadas": total["terminadas"],
+            "sesiones_limpias": total["limpias"],
+            "maratones": total["maratones"],
+            "horas_totales": total["segundos"] / 3600,
+            "screamers": total["screamers"],
+            "racha": calcular_racha(self._dias_validos(), hoy),
+            "compras": self.db.contar_compras(),
+            "jefes": self.db.contar_movimientos("jefe_semanal:"),
+            "nivel": nivel_para_xp(self.db.xp_total()),
+            "minutos_hoy": de_hoy["segundos"] / 60,
+            "sesiones_completas_hoy": de_hoy["completas"],
+            "sesiones_limpias_hoy": de_hoy["limpias"],
+        }
+
+    def _guardar_fechas_logros(self, logros: list[dict], ahora: datetime) -> None:
+        if not logros:
+            return
+        fechas = json.loads(self.db.ajuste("logros_fechas", "{}") or "{}")
+        for logro in logros:
+            fechas.setdefault(logro["id"], ahora.date().isoformat())
+        self.db.guardar_ajuste("logros_fechas", json.dumps(fechas))
+
+    def logros(self) -> list[dict]:
+        fechas = json.loads(self.db.ajuste("logros_fechas", "{}") or "{}")
+        lista = progreso(self.economia.get("logros", []), self._estadisticas())
+        for logro in lista:
+            logro["fecha"] = fechas.get(logro["id"])
+        return lista
+
+    def misiones_diarias(self) -> list[dict]:
+        hoy = self._ahora_dt().date().isoformat()
+        lista = progreso(self.economia.get("misiones_diarias", {}).get("lista", []), self._estadisticas())
+        for m in lista:
+            m["clave"] = f"mision_diaria:{m['id']}:{hoy}"
+            m["cobrada"] = self.db.existe_movimiento(m["clave"])
+        return lista
+
+    def semana_racha(self) -> list[dict]:
+        """Los últimos 7 días (terminando hoy): si estudiaste, si se congeló y cuál es hoy."""
+        hoy = self._ahora_dt().date()
+        minimo_s = self.economia["racha"]["min_enfocados_por_dia"] * 60
+        por_dia = self.db.segundos_enfocados_por_dia()
+        congelados = self.db.dias_congelados()
+        dias = []
+        for atras in range(6, -1, -1):
+            d = hoy - timedelta(days=atras)
+            clave = d.isoformat()
+            dias.append({
+                "dia": clave,
+                "semana": d.weekday(),
+                "estudiado": por_dia.get(clave, 0) >= minimo_s,
+                "congelado": clave in congelados,
+                "hoy": atras == 0,
+                "minutos": round(por_dia.get(clave, 0) / 60),
+            })
+        return dias
 
     # ------------------------------------------------------------------ tienda
 
@@ -567,6 +655,13 @@ class Controlador:
                 "jefe_cobrado": self.db.existe_movimiento(f"jefe_semanal:{self._semana(hoy)}"),
                 "modo": self.modo,
                 "tienda": tienda,
+                "semana": (semana := self.semana_racha()),
+                "racha_en_peligro": not semana[-1]["estudiado"] and not semana[-1]["congelado"]
+                and calcular_racha(self._dias_validos(), hoy) > 0,
+                "minutos_para_racha": self.economia["racha"]["min_enfocados_por_dia"],
+                "misiones_diarias": self.misiones_diarias(),
+                "logros_obtenidos": sum(1 for l in self.logros() if l["cumplido"]),
+                "logros_total": len(self.economia.get("logros", [])),
             }
 
     def metricas(self) -> list[dict]:

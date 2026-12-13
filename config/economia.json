@@ -126,5 +126,132 @@
       "nivel": 4,
       "efecto": "Desbloquea el tema neón de la interfaz"
     }
+  ],
+  "misiones_diarias": {
+    "_nota": "Tres retos que se reinician cada día. Dan pocas monedas para no romper la economía; no pagan en línea base.",
+    "lista": [
+      {
+        "id": "minutos_50",
+        "nombre": "Estudia 50 minutos",
+        "icono": "⏱️",
+        "estadistica": "minutos_hoy",
+        "meta": 50,
+        "monedas": 10
+      },
+      {
+        "id": "sesiones_2",
+        "nombre": "Termina 2 sesiones completas",
+        "icono": "✅",
+        "estadistica": "sesiones_completas_hoy",
+        "meta": 2,
+        "monedas": 10
+      },
+      {
+        "id": "limpia_1",
+        "nombre": "Haz una sesión limpia (0 strikes, 20 min o más)",
+        "icono": "✨",
+        "estadistica": "sesiones_limpias_hoy",
+        "meta": 1,
+        "monedas": 15
+      }
+    ]
+  },
+  "logros": [
+    {
+      "id": "primera_sesion",
+      "nombre": "Primer paso",
+      "descripcion": "Termina tu primera sesión",
+      "icono": "👣",
+      "estadistica": "sesiones_terminadas",
+      "meta": 1
+    },
+    {
+      "id": "limpia",
+      "nombre": "Mente limpia",
+      "descripcion": "Una sesión de 20 min o más sin strikes",
+      "icono": "✨",
+      "estadistica": "sesiones_limpias",
+      "meta": 1
+    },
+    {
+      "id": "limpias_10",
+      "nombre": "Monje del enfoque",
+      "descripcion": "10 sesiones limpias",
+      "icono": "🧘",
+      "estadistica": "sesiones_limpias",
+      "meta": 10
+    },
+    {
+      "id": "maraton",
+      "nombre": "Maratón",
+      "descripcion": "Completa una sesión de 90 minutos o más",
+      "icono": "🏃",
+      "estadistica": "maratones",
+      "meta": 1
+    },
+    {
+      "id": "horas_10",
+      "nombre": "10 horas",
+      "descripcion": "Acumula 10 horas de estudio",
+      "icono": "📚",
+      "estadistica": "horas_totales",
+      "meta": 10
+    },
+    {
+      "id": "horas_50",
+      "nombre": "50 horas",
+      "descripcion": "Acumula 50 horas de estudio",
+      "icono": "🏛️",
+      "estadistica": "horas_totales",
+      "meta": 50
+    },
+    {
+      "id": "racha_3",
+      "nombre": "En llamas",
+      "descripcion": "Racha de 3 días",
+      "icono": "🔥",
+      "estadistica": "racha",
+      "meta": 3
+    },
+    {
+      "id": "racha_7",
+      "nombre": "Semana perfecta",
+      "descripcion": "Racha de 7 días",
+      "icono": "🌋",
+      "estadistica": "racha",
+      "meta": 7
+    },
+    {
+      "id": "sobreviviente",
+      "nombre": "Sobreviviente",
+      "descripcion": "Recibe tu primer screamer (y sigue estudiando)",
+      "icono": "😱",
+      "estadistica": "screamers",
+      "meta": 1
+    },
+    {
+      "id": "comprador",
+      "nombre": "Cliente frecuente",
+      "descripcion": "Compra algo en la tienda",
+      "icono": "🛒",
+      "estadistica": "compras",
+      "meta": 1
+    },
+    {
+      "id": "jefe",
+      "nombre": "Cazajefes",
+      "descripcion": "Derrota al jefe semanal",
+      "icono": "👾",
+      "estadistica": "jefes",
+      "meta": 1
+    },
+    {
+      "id": "nivel_5",
+      "nombre": "Veterano",
+      "descripcion": "Llega al nivel 5",
+      "icono": "⭐",
+      "estadistica": "nivel",
+      "meta": 5
+    }
   ]
 }

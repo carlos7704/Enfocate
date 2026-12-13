@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pixel } from '../pixel.jsx'
 import { sfx } from '../sonido.js'
+import Mascota from './Mascota.jsx'
 
 const OPCIONES = [
   ['inicio', 'Iniciar'],
   ['tienda', 'Tienda'],
   ['historial', 'Historial'],
   ['metricas', 'Métricas'],
+  ['logros', 'Logros'],
   ['bloqueos', 'Prohibidos'],
 ]
 
@@ -38,6 +40,9 @@ export default function MenuPrincipal({ perfil, elegir }) {
       <h1 className="titulo-juego">
         <Pixel>ENFÓCATE</Pixel>
       </h1>
+      <div className="menu-mascota">
+        <Mascota animo="feliz" tamano={88} />
+      </div>
       <p className="subtitulo-juego">Estudia. No te distraigas. No sabes cuándo viene el susto.</p>
       <nav className="menu-opciones">
         {OPCIONES.map(([id, nombre], i) => (
@@ -53,6 +58,9 @@ export default function MenuPrincipal({ perfil, elegir }) {
           </button>
         ))}
       </nav>
+      {perfil?.racha_en_peligro && (
+        <p className="aviso-racha">🔥 ¡Tu racha de {perfil.racha} día(s) está en peligro! Estudia hoy para no perderla.</p>
+      )}
       {perfil && (
         <p className="menu-perfil">
           Nivel {perfil.nivel} · 🪙 {perfil.saldo} · 🔥 racha de {perfil.racha} día(s)

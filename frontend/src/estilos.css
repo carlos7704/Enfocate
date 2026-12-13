@@ -629,3 +629,120 @@ main { max-width: min(1500px, 94vw); }
 .opcion-iniciar.marcada .flecha { color: #1b1300; }
 .menu-perfil { color: var(--texto); font-weight: 600; margin-top: 10px; text-shadow: 0 2px 6px #000; }
 .menu-ayuda { color: var(--suave); font-size: .85rem; margin: 0; }
+
+/* ---------- Mascota "Foco" ---------- */
+.mascota { --color-mascota: var(--acento); position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
+.mascota svg { display: block; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-mascota) 45%, transparent)) drop-shadow(3px 3px 0 #0008); animation: flota 2.6s ease-in-out infinite; }
+.mascota .ojo { animation: parpadea 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+.mascota-globo {
+  position: relative;
+  background: #fff;
+  color: #14122e;
+  font-weight: 700;
+  font-size: .85rem;
+  padding: 6px 10px;
+  border: 2px solid #0a0919;
+  box-shadow: 3px 3px 0 #0008;
+  white-space: nowrap;
+  animation: entra-panel .3s cubic-bezier(.2, 1.4, .4, 1);
+  order: -1;
+}
+.mascota-globo::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 10px; height: 10px; background: #fff; border-right: 2px solid #0a0919; border-bottom: 2px solid #0a0919; transform: translateX(-50%) rotate(45deg); }
+.mascota-preocupado { --color-mascota: var(--malo); }
+.mascota-preocupado svg { animation: tiembla .4s ease-in-out infinite; }
+.mascota-asustado { --color-mascota: var(--malo); }
+.mascota-asustado svg { animation: brinco-susto .5s ease-out; }
+.mascota-dormido { --color-mascota: var(--aviso); }
+.mascota-dormido svg { animation: respira 3s ease-in-out infinite; }
+.mascota-celebrando { --color-mascota: var(--oro); }
+.mascota-celebrando svg { animation: salta .7s ease-in-out infinite; }
+.mascota-triste { --color-mascota: #7a86c4; }
+.zzz { position: absolute; right: -14px; top: 30%; font-family: var(--pixel); font-size: .6rem; color: var(--aviso); animation: sube-zzz 2.5s ease-in-out infinite; }
+.mascota-sesion { position: absolute; top: 14px; right: 18px; z-index: 2; }
+.nueva-cabeza { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.nueva-cabeza h1 { margin: 0; }
+.menu-mascota { margin: -6px 0 -4px; }
+@keyframes parpadea { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes tiembla { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@keyframes brinco-susto { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-14px) scale(1.15); } 100% { transform: none; } }
+@keyframes respira { 50% { transform: scale(1.04, .97); } }
+@keyframes salta { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12px) rotate(-4deg); } 60% { transform: translateY(-12px) rotate(4deg); } }
+@keyframes sube-zzz { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -16px); } }
+
+/* ---------- Racha y misiones ---------- */
+.columna-lateral { display: flex; flex-direction: column; gap: 16px; }
+.racha-cabeza { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.racha-flama { font-size: 2.4rem; filter: grayscale(1) opacity(.5); }
+.racha-flama.viva { filter: drop-shadow(0 0 10px #ff8a00); animation: llama 1.2s ease-in-out infinite; }
+.racha-tarjeta.en-peligro { border-color: var(--aviso); animation: alarma-ambar 1.6s ease-in-out infinite; }
+.semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dia { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 6px; background: #0007; border: 2px solid var(--borde); }
+.dia-icono { height: 1.3rem; font-size: 1.1rem; line-height: 1.3rem; }
+.dia-letra { font-family: var(--pixel); font-size: .55rem; color: var(--suave); }
+.dia.estudiado { border-color: #ff8a00; background: #ff8a0018; }
+.dia.estudiado .dia-icono { animation: aparece-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.dia.congelado { border-color: #7fd3ff; background: #7fd3ff14; }
+.dia.hoy { outline: 2px solid var(--acento); outline-offset: 2px; }
+.dia.hoy .dia-letra { color: var(--acento); }
+.contador-misiones { float: right; color: var(--suave); }
+.lista-misiones { display: flex; flex-direction: column; gap: 10px; }
+.mision-diaria { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #0006; border: 2px solid var(--borde); transition: border-color .3s; }
+.mision-icono { width: 30px; height: 30px; display: grid; place-items: center; font-size: 1.1rem; }
+.mision-cuerpo { flex: 1; min-width: 0; }
+.mision-nombre { font-size: .88rem; font-weight: 600; }
+.mision-premio { font-size: .82rem; color: var(--oro); font-weight: 700; white-space: nowrap; }
+.mision-diaria.cumplida { border-color: var(--bueno); }
+.mision-diaria.cumplida .mision-icono { background: var(--bueno); color: #062b16; font-weight: 900; animation: aparece-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.mision-diaria.cumplida .barra span { background: var(--bueno); box-shadow: 0 0 10px var(--bueno); }
+.barra.mini { height: 9px; margin: 6px 0 0; border-width: 1px; }
+.aviso-racha { color: var(--aviso); font-weight: 700; margin: 0; padding: 8px 14px; border: 2px solid var(--aviso); background: #2a231099; animation: alarma-ambar 1.6s ease-in-out infinite; }
+@keyframes llama { 50% { transform: scale(1.12) rotate(-4deg); } }
+@keyframes alarma-ambar { 50% { box-shadow: 0 0 18px color-mix(in srgb, var(--aviso) 45%, transparent); } }
+@keyframes aparece-pop { from { transform: scale(0); } }
+
+/* ---------- Logros ---------- */
+.logros { display: flex; flex-direction: column; gap: 14px; }
+.logros h1 { margin: 0; }
+.rejilla-logros { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.medalla { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; animation: aparece .35s backwards; }
+.medalla h3, .medalla p { margin: 0; }
+.medalla p { font-size: .88rem; color: var(--suave); }
+.medalla-icono { font-size: 2.4rem; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: #0008; border: 3px solid var(--borde); }
+.medalla.obtenida { border-color: color-mix(in srgb, var(--oro) 60%, var(--borde)); }
+.medalla.obtenida .medalla-icono { border-color: var(--oro); box-shadow: 0 0 18px color-mix(in srgb, var(--oro) 45%, transparent), inset 0 0 12px color-mix(in srgb, var(--oro) 30%, transparent); }
+.medalla.obtenida:hover .medalla-icono { animation: gira-medalla .8s ease-in-out; }
+.medalla.pendiente { filter: saturate(.4); }
+.medalla .barra { width: 100%; }
+.medalla small { color: var(--suave); font-size: .78rem; }
+.medalla-fecha { color: var(--oro) !important; }
+@keyframes gira-medalla { 50% { transform: rotateY(180deg) scale(1.1); } }
+
+/* ---------- Resumen por etapas ---------- */
+.resumen { cursor: default; }
+.resumen .mascota { align-self: center; }
+.aparece { animation: entra-panel .4s cubic-bezier(.2, 1.4, .4, 1); }
+.bloque-xp { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.fila-xp { display: flex; justify-content: space-between; font-family: var(--pixel); font-size: .62rem; }
+.xp-ganada { color: var(--acento); }
+.barra-xp-grande { height: 20px; margin: 0; }
+.barra-xp-grande span { transition: width 1s cubic-bezier(.3, .8, .3, 1); }
+.barra-xp-grande span.sin-transicion { transition: none; }
+.bloque-racha { font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.bloque-racha b { font-family: var(--pixel); font-size: 1rem; color: #ff9a3d; }
+.flama-grande { font-size: 1.8rem; }
+.bloque-racha.subio .flama-grande { animation: llama-crece .9s cubic-bezier(.2, 1.6, .4, 1); }
+.mas-uno { font-family: var(--pixel); font-size: .7rem; color: var(--bueno); animation: sube-texto 1.2s ease-out forwards; }
+.premios { display: flex; flex-direction: column; gap: 8px; }
+.premio { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; background: #0008; border: 2px solid var(--bueno); animation: entra-premio .5s cubic-bezier(.2, 1.5, .4, 1); }
+.premio-logro { border-color: var(--oro); box-shadow: 0 0 16px color-mix(in srgb, var(--oro) 35%, transparent); }
+.premio-icono { font-size: 1.8rem; }
+.premio small { display: block; color: var(--suave); font-size: .75rem; text-transform: uppercase; }
+.premio-monedas { margin-left: auto; color: var(--oro); font-weight: 700; }
+.detalles-resumen { display: flex; flex-direction: column; gap: 12px; }
+.saltar { margin: 0; animation: parpadeo 1.4s steps(2) infinite; }
+@keyframes llama-crece { 0% { transform: scale(1); } 40% { transform: scale(1.8) rotate(-8deg); } 100% { transform: scale(1); } }
+@keyframes entra-premio { from { opacity: 0; transform: translateX(-40px) scale(.9); } }
+
+/* ---------- Confeti ---------- */
+.confeti { position: absolute; top: -20px; animation: cae linear forwards; }
+@keyframes cae { to { transform: translate(var(--x), 110vh) rotate(var(--giro)); } }

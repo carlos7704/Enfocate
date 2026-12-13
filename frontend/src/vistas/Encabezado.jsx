@@ -8,6 +8,7 @@ const SECCIONES = [
   ['tienda', 'Tienda'],
   ['historial', 'Historial'],
   ['metricas', 'Métricas'],
+  ['logros', 'Logros'],
   ['bloqueos', 'Prohibidos'],
 ]
 

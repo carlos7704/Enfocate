@@ -111,3 +111,24 @@ export function activarRespuestasGlobales() {
     if (e.target.matches?.('input')) sfx('hover')
   })
 }
+
+// Confeti que cae desde arriba (para subir de nivel o logros grandes).
+export function confeti(cantidad = 90) {
+  if (sinMovimiento()) return
+  const c = capa()
+  const colores = ['#ffd23f', '#3ee0ff', '#ff3d81', '#4dff91', '#b47aff']
+  for (let i = 0; i < cantidad; i++) {
+    const p = document.createElement('span')
+    p.className = 'confeti'
+    p.style.left = `${Math.random() * 100}vw`
+    p.style.background = colores[i % colores.length]
+    p.style.setProperty('--x', `${Math.random() * 200 - 100}px`)
+    p.style.setProperty('--giro', `${Math.random() * 1080 - 540}deg`)
+    p.style.animationDuration = `${1.6 + Math.random() * 1.4}s`
+    p.style.animationDelay = `${Math.random() * 0.4}s`
+    p.style.width = `${6 + Math.random() * 6}px`
+    p.style.height = `${8 + Math.random() * 8}px`
+    c.appendChild(p)
+    setTimeout(() => p.remove(), 3500)
+  }
+}

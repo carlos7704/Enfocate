@@ -45,6 +45,7 @@ export const DESGLOSE = {
   cofre: 'Cofre',
   bono_racha: 'Bono de racha',
   jefe_semanal: 'Jefe semanal',
+  mision_diaria: 'Misiones diarias',
 }
 
 export function reloj(segundos) {
@@ -53,4 +54,12 @@ export function reloj(segundos) {
   const m = Math.floor((s % 3600) / 60)
   const ss = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${String(m).padStart(2, '0')}:${ss}`
+}
+
+// Mismo cálculo que backend/enfocate/economia/reglas.py: XP para llegar al nivel n.
+export const xpParaNivel = (n) => 50 * n * (n + 1)
+export function nivelParaXp(xp) {
+  let n = 0
+  while (xpParaNivel(n + 1) <= xp) n++
+  return n
 }
