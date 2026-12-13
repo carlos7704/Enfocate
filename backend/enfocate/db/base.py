@@ -254,6 +254,21 @@ class BaseDatos:
     def contar_movimientos(self, prefijo: str) -> int:
         return self._consultar("SELECT COUNT(*) AS n FROM movimientos WHERE motivo LIKE ?", (prefijo + "%",))[0]["n"]
 
+    def comparacion_enfocado(self, sin_sesion: int | None, ultimas: int = 7) -> dict:
+        """Promedio de minutos enfocados en tus últimas sesiones y tu récord (sin contar la actual)."""
+        filtro = "fin IS NOT NULL AND resultado != 'abandonada' AND id != ?"
+        filas = self._consultar(
+            f"SELECT segundos_enfocados AS s FROM sesiones WHERE {filtro} ORDER BY id DESC LIMIT ?",
+            (sin_sesion or -1, ultimas),
+        )
+        record = self._consultar(f"SELECT MAX(segundos_enfocados) AS s FROM sesiones WHERE {filtro}", (sin_sesion or -1,))[0]["s"]
+        valores = [f["s"] or 0.0 for f in filas]
+        return {
+            "sesiones": len(valores),
+            "promedio_s": sum(valores) / len(valores) if valores else None,
+            "record_s": record,
+        }
+
     def segundos_enfocados_por_dia(self) -> dict[str, float]:
         filas = self._consultar(
             "SELECT substr(inicio, 1, 10) AS dia, SUM(segundos_enfocados) AS s FROM sesiones "

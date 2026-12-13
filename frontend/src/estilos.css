@@ -1143,3 +1143,64 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .fila-numeros { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .numero-pomodoro { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--suave); }
 .numero-pomodoro input { width: 110px; text-align: center; font-family: var(--pixel); font-size: 1.4rem; }
+
+/* ---------- Pantalla final: primero tu progreso, luego las monedas ---------- */
+.resumen { max-width: 640px; gap: 14px; }
+.heroe-enfoque {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 18px 16px 16px; background: var(--panel-2); border: 2px solid var(--verde); border-radius: 18px;
+  box-shadow: 0 0 0 2px var(--contorno), 0 6px 0 2px var(--contorno);
+}
+.heroe-enfoque.record { border-color: var(--oro); box-shadow: 0 0 0 2px var(--contorno), 0 6px 0 2px var(--contorno), 0 0 34px color-mix(in srgb, var(--oro) 35%, transparent); }
+.heroe-etiqueta { font-size: .74rem; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); }
+.heroe-valor { font-family: var(--pixel); font-size: 4rem; line-height: 1; color: var(--verde); text-shadow: 0 5px 0 var(--verde-osc), 0 10px 0 #0009; }
+.heroe-enfoque.record .heroe-valor { color: var(--oro); text-shadow: 0 5px 0 var(--oro-oscuro), 0 10px 0 #0009; }
+.comparacion { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 4px 12px; border-radius: 999px; font-family: var(--pixel); font-size: 1.25rem; background: var(--panel); color: var(--texto); }
+.comparacion.mejor { background: var(--verde); color: #fff; animation: rebote .5s var(--rebote) .9s backwards; }
+.comparacion.record { background: var(--oro); color: #3c2a00; animation: rebote .5s var(--rebote) 1.1s backwards; }
+.comparacion-detalle { color: var(--suave); font-weight: 700; font-size: .8rem; }
+
+.fila-tomates { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fila-tomates small { color: var(--suave); font-weight: 800; }
+.dorado { color: var(--oro); }
+.tomates-final { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 48px; }
+.tomate-final {
+  display: grid; place-items: center; width: 46px; height: 46px; font-size: 1.7rem; border-radius: 12px;
+  background: var(--panel-2); border: 2px solid var(--borde); box-shadow: 0 0 0 2px var(--contorno), 0 4px 0 2px var(--contorno);
+  animation: voltea .45s var(--m-entra) backwards;
+}
+.tomate-final.limpio { border-color: var(--oro); box-shadow: 0 0 0 2px var(--contorno), 0 4px 0 2px var(--contorno), 0 0 16px color-mix(in srgb, var(--oro) 50%, transparent); }
+.tomate-final.pendiente { filter: grayscale(1) brightness(.55); }
+@keyframes voltea { from { transform: perspective(400px) rotateY(180deg) scale(.8); } }
+
+.cartas-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mini-carta {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px;
+  background: var(--panel-2); border: 2px solid var(--borde); border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--contorno), 0 5px 0 2px var(--contorno);
+}
+.mini-carta b { font-family: var(--pixel); font-size: 1.55rem; line-height: 1.1; color: var(--texto); }
+.mini-carta > span { font-size: .72rem; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
+.mini-carta:nth-child(1) { border-color: var(--azul); }
+.racha-carta { border-color: var(--naranja); }
+.racha-carta b { color: var(--naranja); }
+.racha-carta.subio .flama-grande { display: inline-block; animation: llama-crece .9s var(--rebote) .7s; }
+.racha-carta .mas-uno { font-style: normal; }
+
+.distractor { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--panel-2); border: 2px dashed var(--borde); font-weight: 700; color: var(--suave); }
+.distractor b { color: var(--texto); }
+
+.recompensa-resumen { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; padding: 10px 14px; border-radius: 14px; background: var(--panel-2); }
+.total-monedas.chico { font-size: 2.2rem; margin: 0; gap: 6px; text-shadow: 0 3px 0 var(--oro-oscuro), 0 6px 0 #0009; }
+
+.aparece-suave { animation: reparte .45s var(--m-entra) backwards; }
+.enlace-detalle { align-self: center; --b-fondo: transparent; --b-borde: transparent; --b-sombra: #0000; --b-texto: var(--suave); font-size: .9rem; padding: 4px 10px; }
+.detalle-abierto { display: flex; flex-direction: column; gap: 12px; animation: reparte .35s var(--m-entra) backwards; }
+.cifras-chicas div { animation: none; }
+.cifras-chicas b { font-size: 1.1rem; padding: 8px 4px 10px; }
+
+@media (max-width: 560px) {
+  .cartas-resumen { grid-template-columns: 1fr; }
+  .recompensa-resumen { grid-template-columns: 1fr; }
+  .heroe-valor { font-size: 3rem; }
+}

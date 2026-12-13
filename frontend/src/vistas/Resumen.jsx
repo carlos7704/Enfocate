@@ -5,12 +5,16 @@ import { confeti, estallido, letrero } from '../efectos.js'
 import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
 import Icono from '../Icono.jsx'
+import Contador from '../Contador.jsx'
 
 const RESULTADOS = { completa: 'Completa', antes: 'Terminada antes', abandonada: 'Abandonada' }
 
-// Etapas de la celebración, una tras otra (como al terminar una lección):
-// 1 monedas que caen · 2 barra de XP · 3 racha · 4 misiones y logros · 5 detalles y botón.
-const ETAPAS = { monedas: 1, xp: 2, racha: 3, premios: 4, final: 5 }
+// La pantalla final pone primero TU PROGRESO (qué tanto te enfocaste y si mejoraste)
+// y al final las monedas: compararte contigo mismo motiva más que solo el premio.
+// Etapas, una tras otra:
+// 1 minutos enfocados · 2 tomates · 3 cartas (mejor tramo, hoy, racha) · 4 distractor
+// 5 monedas y XP · 6 misiones y logros · 7 detalle y botones.
+const ETAPAS = { enfoque: 1, tomates: 2, cartas: 3, distractor: 4, recompensa: 5, premios: 6, final: 7 }
 
 function progresoNivel(xp) {
   const n = nivelParaXp(xp)
@@ -18,15 +22,49 @@ function progresoNivel(xp) {
   return { nivel: n, porcentaje: (100 * (xp - base)) / (xpParaNivel(n + 1) - base) }
 }
 
+// 2700 s -> "45 min"; 4500 s -> "1 h 15 min"
+function minutos(segundos) {
+  const m = Math.floor((segundos || 0) / 60)
+  if (m < 60) return `${m} min`
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
+}
+
+// La frase que te compara con tus sesiones anteriores. Nunca regaña: si te fue
+// peor, solo te recuerda tu promedio.
+function comparar(resumen) {
+  const c = resumen.comparacion
+  if (!c) return null
+  if (c.es_record) return { clase: 'record', texto: '¡Récord personal!', detalle: `Tu mejor marca era ${minutos(c.record_anterior_s)}` }
+  if (c.promedio_s == null) return { clase: 'neutral', texto: 'Tu primera marca', detalle: 'Desde aquí te comparas contigo mismo' }
+  const diferencia = resumen.segundos_enfocados - c.promedio_s
+  const ultimas = c.sesiones === 1 ? 'tu sesión anterior' : `tus últimas ${c.sesiones} sesiones`
+  if (diferencia >= 60) return { clase: 'mejor', texto: `+${minutos(diferencia)} sobre tu promedio`, detalle: `Promedio de ${ultimas}: ${minutos(c.promedio_s)}` }
+  return { clase: 'neutral', texto: `Tu promedio: ${minutos(c.promedio_s)}`, detalle: `De ${ultimas}` }
+}
+
 export default function Resumen({ resumen, alCerrar, otraRonda }) {
   const lineaBase = resumen.modo === 'linea_base'
   const gano = resumen.monedas > 0
+  const bien = gano || (lineaBase && resumen.resultado !== 'abandonada')
+  const comparacion = comparar(resumen)
+  const tomates = resumen.tomates
+    ? [
+        ...resumen.tomates.map((limpio) => (limpio ? 'limpio' : 'hecho')),
+        ...Array(Math.max(0, (resumen.pomodoros?.bloques || 0) - resumen.tomates.length)).fill('pendiente'),
+      ]
+    : []
+  const subioRacha = resumen.racha > (resumen.racha_antes ?? resumen.racha)
+
   const [etapa, setEtapa] = useState(0)
+  const [enfocados, setEnfocados] = useState(0)
+  const [tomatesVisibles, setTomatesVisibles] = useState(0)
   const [monedas, setMonedas] = useState(0)
   const [barra, setBarra] = useState(() => progresoNivel(resumen.xp_antes ?? 0))
   const [racha, setRacha] = useState(resumen.racha_antes ?? resumen.racha)
   const [premiosVisibles, setPremiosVisibles] = useState(0)
+  const [verDetalle, setVerDetalle] = useState(false)
   const totalRef = useRef(null)
+  const heroeRef = useRef(null)
   const saltar = useRef(false)
 
   const premios = [
@@ -38,71 +76,102 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
     const timers = []
     const despues = (ms, fn) => timers.push(setTimeout(fn, ms))
     let t = 300
-    sfx(gano ? 'victoria' : lineaBase ? 'ok' : 'derrota')
+    sfx(bien ? 'victoria' : 'derrota')
 
-    // 1. Monedas: cuentan de una en una con sonido.
-    despues(t, () => setEtapa(ETAPAS.monedas))
-    if (!lineaBase && resumen.monedas > 0) {
-      const pasos = Math.min(30, resumen.monedas)
-      for (let i = 1; i <= pasos; i++) {
-        despues(t + 600 + i * 45, () => {
-          setMonedas(Math.round((resumen.monedas * i) / pasos))
-          if (i % 3 === 0) sfx('moneda')
+    // 1. Minutos enfocados: el número corre y aparece la comparación.
+    despues(t, () => setEtapa(ETAPAS.enfoque))
+    despues(t + 150, () => setEnfocados(resumen.segundos_enfocados))
+    if (resumen.comparacion?.es_record) {
+      despues(t + 1100, () => {
+        sfx('nivel')
+        estallido(heroeRef.current, { cantidad: 22 })
+        letrero('¡RÉCORD!', 'bueno')
+      })
+      t += 600
+    }
+    t += 1300
+
+    // 2. Tomates: se voltean uno por uno.
+    if (tomates.length) {
+      despues(t, () => setEtapa(ETAPAS.tomates))
+      tomates.forEach((estado, i) => {
+        despues(t + 150 + i * 260, () => {
+          setTomatesVisibles(i + 1)
+          sfx(estado === 'limpio' ? 'marcar' : estado === 'hecho' ? 'carta' : 'desmarcar')
         })
-      }
-      despues(t + 600 + pasos * 45 + 50, () => estallido(totalRef.current, { cantidad: 16 }))
-      t += 600 + pasos * 45 + 500
-    } else {
-      t += 700
+      })
+      t += 150 + tomates.length * 260 + 350
     }
 
-    // 2. XP: la barra se llena; si cruzas de nivel, confeti y letrero.
-    despues(t, () => setEtapa(ETAPAS.xp))
-    if (!lineaBase && resumen.xp_despues > resumen.xp_antes) {
-      const subio = resumen.nivel_despues > resumen.nivel_antes
-      if (subio) {
-        despues(t + 200, () => setBarra({ nivel: resumen.nivel_antes, porcentaje: 100 }))
-        despues(t + 1100, () => {
-          sfx('nivel')
-          confeti()
-          letrero(`¡NIVEL ${resumen.nivel_despues}!`, 'bueno')
-          setBarra({ ...progresoNivel(resumen.xp_despues), reinicio: true })
-        })
-        t += 2400
-      } else {
-        despues(t + 200, () => {
-          setBarra(progresoNivel(resumen.xp_despues))
-          sfx('xp')
-        })
-        t += 1300
-      }
-    } else {
-      t += 500
-    }
-
-    // 3. Racha.
-    despues(t, () => setEtapa(ETAPAS.racha))
-    if (resumen.racha > (resumen.racha_antes ?? resumen.racha)) {
-      despues(t + 300, () => {
+    // 3. Cartas: mejor tramo, hoy y racha.
+    despues(t, () => {
+      setEtapa(ETAPAS.cartas)
+      sfx('carta')
+    })
+    if (subioRacha) {
+      despues(t + 700, () => {
         setRacha(resumen.racha)
         sfx('racha')
       })
-      t += 1300
-    } else {
-      t += 600
+      t += 400
+    }
+    t += 1000
+
+    // 4. Lo que más te distrajo (solo si hubo algo).
+    if (resumen.distractor) {
+      despues(t, () => setEtapa(ETAPAS.distractor))
+      t += 700
     }
 
-    // 4. Misiones cumplidas y logros nuevos, uno por uno.
-    despues(t, () => setEtapa(ETAPAS.premios))
-    premios.forEach((_, i) => {
-      despues(t + 200 + i * 650, () => {
-        setPremiosVisibles(i + 1)
-        sfx('logro')
-      })
-    })
-    t += 200 + premios.length * 650 + 300
+    // 5. Monedas y XP, al final y más chicos.
+    if (!lineaBase) {
+      despues(t, () => setEtapa(ETAPAS.recompensa))
+      if (resumen.monedas > 0) {
+        const pasos = Math.min(20, resumen.monedas)
+        for (let i = 1; i <= pasos; i++) {
+          despues(t + 200 + i * 40, () => {
+            setMonedas(Math.round((resumen.monedas * i) / pasos))
+            if (i % 3 === 0) sfx('moneda')
+          })
+        }
+        despues(t + 250 + pasos * 40, () => estallido(totalRef.current, { cantidad: 12 }))
+        t += 250 + pasos * 40 + 200
+      }
+      if (resumen.xp_despues > resumen.xp_antes) {
+        if (resumen.nivel_despues > resumen.nivel_antes) {
+          despues(t + 100, () => setBarra({ nivel: resumen.nivel_antes, porcentaje: 100 }))
+          despues(t + 1000, () => {
+            sfx('nivel')
+            confeti()
+            letrero(`¡NIVEL ${resumen.nivel_despues}!`, 'bueno')
+            setBarra({ ...progresoNivel(resumen.xp_despues), reinicio: true })
+          })
+          t += 2100
+        } else {
+          despues(t + 100, () => {
+            setBarra(progresoNivel(resumen.xp_despues))
+            sfx('xp')
+          })
+          t += 1100
+        }
+      } else {
+        t += 400
+      }
+    }
 
-    // 5. Detalles y botón para seguir.
+    // 6. Misiones cumplidas y logros nuevos, uno por uno.
+    if (premios.length) {
+      despues(t, () => setEtapa(ETAPAS.premios))
+      premios.forEach((_, i) => {
+        despues(t + 200 + i * 600, () => {
+          setPremiosVisibles(i + 1)
+          sfx('logro')
+        })
+      })
+      t += 200 + premios.length * 600 + 200
+    }
+
+    // 7. Detalle y botones.
     despues(t, () => setEtapa(ETAPAS.final))
     return () => timers.forEach(clearTimeout)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,6 +180,8 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
   function saltarAnimacion() {
     if (saltar.current || etapa >= ETAPAS.final) return
     saltar.current = true
+    setEnfocados(resumen.segundos_enfocados)
+    setTomatesVisibles(tomates.length)
     setMonedas(resumen.monedas)
     setBarra(progresoNivel(resumen.xp_despues ?? 0))
     setRacha(resumen.racha)
@@ -118,37 +189,91 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
     setEtapa(ETAPAS.final)
   }
 
+  const limpios = tomates.filter((e) => e === 'limpio').length
+
   return (
     <div className="tarjeta resumen" onClick={saltarAnimacion}>
-      <Mascota animo={gano || lineaBase ? 'celebrando' : 'triste'} tamano={84} />
-      <h1 className={gano ? 'titulo-victoria' : ''}><Ondula texto={gano ? '¡Sesión superada!' : 'Fin de la partida'} /></h1>
+      <Mascota animo={bien ? 'celebrando' : 'triste'} tamano={72} />
+      <h1 className={bien ? 'titulo-victoria' : ''}><Ondula texto={bien ? '¡Sesión superada!' : 'Fin de la partida'} /></h1>
       <p className="mision">
         🎯 {resumen.mision} {resumen.mision_cumplida ? '✅' : ''}
       </p>
       {resumen.tarea_completada && <p className="tarea-tachada">📋 Tachada de tus pendientes</p>}
 
-      {!lineaBase && etapa >= ETAPAS.monedas && (
-        <div ref={totalRef} className="total-monedas explota">
-          +{monedas} <Icono nombre="moneda" tamano={52} />
+      {etapa >= ETAPAS.enfoque && (
+        <div ref={heroeRef} className={`heroe-enfoque carta repartida ${comparacion?.clase || ''}`}>
+          <span className="heroe-etiqueta">Tiempo enfocado</span>
+          <b className="heroe-valor">
+            <Contador valor={enfocados} duracion={1100} formato={minutos} golpe={false} />
+          </b>
+          {comparacion && (
+            <span className={`comparacion ${comparacion.clase}`}>
+              {comparacion.clase === 'mejor' && <Icono nombre="arriba" tamano={16} />}
+              {comparacion.clase === 'record' && <Icono nombre="trofeo" tamano={18} />}
+              {comparacion.texto}
+            </span>
+          )}
+          {comparacion && <small className="comparacion-detalle">{comparacion.detalle}</small>}
         </div>
       )}
 
-      {!lineaBase && etapa >= ETAPAS.xp && (
-        <div className="bloque-xp aparece">
-          <div className="fila-xp">
-            <span>NV {barra.nivel}</span>
-            <span className="xp-ganada">+{(resumen.xp_despues ?? 0) - (resumen.xp_antes ?? 0)} XP</span>
+      {etapa >= ETAPAS.tomates && tomates.length > 0 && (
+        <div className="fila-tomates">
+          <div className="tomates-final">
+            {tomates.slice(0, tomatesVisibles).map((estado, i) => (
+              <span key={i} className={`tomate-final ${estado}`} title={{ limpio: 'Limpio: sin strikes', hecho: 'Hecho, con alguna distracción', pendiente: 'No se hizo' }[estado]}>
+                🍅
+              </span>
+            ))}
           </div>
-          <div className="barra barra-xp-grande">
-            <span className={barra.reinicio ? 'sin-transicion' : ''} style={{ width: `${barra.porcentaje}%` }} />
+          <small>
+            {resumen.tomates.length} de {resumen.pomodoros.bloques} pomodoros · <b className="dorado">{limpios} limpio{limpios === 1 ? '' : 's'}</b>
+          </small>
+        </div>
+      )}
+
+      {etapa >= ETAPAS.cartas && (
+        <div className="cartas-resumen">
+          <div className="mini-carta carta repartida" style={{ '--i': 0 }}>
+            <Icono nombre="objetivo" tamano={26} />
+            <b>{minutos(resumen.segundos_mejor_tramo)}</b>
+            <span>seguidos sin distraerte</span>
+          </div>
+          <div className="mini-carta carta repartida" style={{ '--i': 1 }}>
+            <Icono nombre="reloj" tamano={26} />
+            <b>{minutos(resumen.segundos_enfocados_hoy)}</b>
+            <span>enfocado hoy</span>
+          </div>
+          <div className={`mini-carta carta repartida racha-carta ${subioRacha ? 'subio' : ''}`} style={{ '--i': 2 }}>
+            <span className="flama-grande"><Icono nombre="llama" tamano={26} /></span>
+            <b>
+              <Contador valor={racha} golpe={subioRacha} /> {racha === 1 ? 'día' : 'días'}
+            </b>
+            <span>de racha {subioRacha && <em className="mas-uno">+1</em>}</span>
           </div>
         </div>
       )}
 
-      {etapa >= ETAPAS.racha && (
-        <div className={`bloque-racha aparece ${racha > (resumen.racha_antes ?? racha) ? 'subio' : ''}`}>
-          <span className="flama-grande"><Icono nombre="llama" tamano={34} /></span> Racha de <b>{racha}</b> día(s)
-          {racha > (resumen.racha_antes ?? racha) && <span className="mas-uno">+1</span>}
+      {etapa >= ETAPAS.distractor && resumen.distractor && (
+        <p className="distractor aparece-suave">
+          👀 Lo que más te sacó: <b>{resumen.distractor.nombre}</b> ({resumen.distractor.veces} {resumen.distractor.veces === 1 ? 'vez' : 'veces'})
+        </p>
+      )}
+
+      {!lineaBase && etapa >= ETAPAS.recompensa && (
+        <div className="recompensa-resumen aparece-suave">
+          <div ref={totalRef} className="total-monedas chico">
+            +{monedas} <Icono nombre="moneda" tamano={30} />
+          </div>
+          <div className="bloque-xp">
+            <div className="fila-xp">
+              <span>NV {barra.nivel}</span>
+              <span className="xp-ganada">+{(resumen.xp_despues ?? 0) - (resumen.xp_antes ?? 0)} XP</span>
+            </div>
+            <div className="barra barra-xp-grande">
+              <span className={barra.reinicio ? 'sin-transicion' : ''} style={{ width: `${barra.porcentaje}%` }} />
+            </div>
+          </div>
         </div>
       )}
 
@@ -168,53 +293,8 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
       )}
 
       {etapa >= ETAPAS.final && (
-        <div className="detalles-resumen aparece">
-          <div className="cifras">
-            <div>
-              <b>{reloj(resumen.segundos_activos)}</b>
-              <span>tiempo activo</span>
-            </div>
-            <div>
-              <b>{resumen.porcentaje_enfocado}%</b>
-              <span>enfocado</span>
-            </div>
-            <div>
-              <b>{resumen.strikes}</b>
-              <span>strikes</span>
-            </div>
-            <div>
-              <b>{resumen.screamers}</b>
-              <span>screamers</span>
-            </div>
-            <div>
-              <b>{resumen.pausas}</b>
-              <span>pausas</span>
-            </div>
-            <div>
-              <b>{RESULTADOS[resumen.resultado] || resumen.resultado}</b>
-              <span>resultado</span>
-            </div>
-          </div>
-          {lineaBase ? (
-            <p>Modo línea base: esta sesión solo se registró.</p>
-          ) : (
-            resumen.desglose.length > 0 && (
-              <table className="desglose">
-                <tbody>
-                  {resumen.desglose.map((d) => (
-                    <tr key={d.motivo}>
-                      <td>{DESGLOSE[d.motivo] || d.motivo}</td>
-                      <td>+{d.monedas} 🪙</td>
-                    </tr>
-                  ))}
-                  <tr className="total">
-                    <td>Total</td>
-                    <td>+{resumen.monedas} 🪙</td>
-                  </tr>
-                </tbody>
-              </table>
-            )
-          )}
+        <div className="detalles-resumen aparece-suave">
+          {lineaBase && <p>Modo línea base: esta sesión solo se registró, sin monedas.</p>}
           {!lineaBase && resumen.resultado === 'completa' && resumen.minutos_planeados < 20 && (
             <p className="nota">Las sesiones de menos de 20 minutos no dan bonos.</p>
           )}
@@ -225,6 +305,59 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
           {resumen.dias_congelados.length > 0 && (
             <p>🧊 Un congelador salvó tu racha ({resumen.dias_congelados.join(', ')}).</p>
           )}
+
+          <button className="enlace-detalle" data-sfx="tab" onClick={() => setVerDetalle((v) => !v)}>
+            {verDetalle ? 'Ocultar detalle ▲' : 'Ver detalle ▼'}
+          </button>
+          {verDetalle && (
+            <div className="detalle-abierto">
+              <div className="cifras cifras-chicas">
+                <div>
+                  <b>{reloj(resumen.segundos_activos)}</b>
+                  <span>tiempo activo</span>
+                </div>
+                <div>
+                  <b>{resumen.porcentaje_enfocado}%</b>
+                  <span>enfocado</span>
+                </div>
+                <div>
+                  <b>{RESULTADOS[resumen.resultado] || resumen.resultado}</b>
+                  <span>resultado</span>
+                </div>
+                <div>
+                  <b>{resumen.strikes}</b>
+                  <span>strikes</span>
+                </div>
+                <div>
+                  <b>{resumen.screamers}</b>
+                  <span>screamers</span>
+                </div>
+                {!resumen.pomodoros && (
+                  <div>
+                    <b>{resumen.pausas}</b>
+                    <span>pausas</span>
+                  </div>
+                )}
+              </div>
+              {!lineaBase && resumen.desglose.length > 0 && (
+                <table className="desglose">
+                  <tbody>
+                    {resumen.desglose.map((d) => (
+                      <tr key={d.motivo}>
+                        <td>{DESGLOSE[d.motivo] || d.motivo}</td>
+                        <td>+{d.monedas} 🪙</td>
+                      </tr>
+                    ))}
+                    <tr className="total">
+                      <td>Total</td>
+                      <td>+{resumen.monedas} 🪙</td>
+                    </tr>
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
           <div className="acciones-resumen">
             {otraRonda && (
               <button className="azul grande" data-sfx="ninguno" onClick={otraRonda} title="Empieza otra sesión con la misma misión">

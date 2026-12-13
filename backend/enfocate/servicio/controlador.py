@@ -194,6 +194,7 @@ class Controlador:
                     "tachar": cfg.get("tachar_tareas_solas", True),
                     "strikes_al_empezar": 0,
                     "limpios": 0,
+                    "tomates": [],  # cada bloque terminado: True si fue limpio
                     "descanso_largo": False,
                     "descanso_fin": 0.0,
                     "espera": None,  # "descanso" o "enfoque": lo que empieza con tu clic
@@ -302,6 +303,7 @@ class Controlador:
         limpio = self.sesion.strikes == p["strikes_al_empezar"]
         if limpio:
             p["limpios"] += 1
+        p["tomates"].append(limpio)
         hecho = p["bloque"]
         self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "pomodoro", str(hecho), "limpio" if limpio else None)
         if hecho >= p["bloques"]:
@@ -563,6 +565,7 @@ class Controlador:
 
         total = sum(m for _, m in ganadas)
         self.db.cerrar_sesion(self.sesion_id, ahora, monedas=total)
+        progreso = self._progreso_sesion(hoy, r.segundos_enfocados)
         self.ultimo_resumen = {
             "sesion_id": self.sesion_id,
             "mision": r.mision,
@@ -591,6 +594,9 @@ class Controlador:
             "tarea_completada": None,
             "pomodoros": {"hechos": self._pomodoros_hechos(), "bloques": self._pomo["bloques"], "limpios": self._pomo["limpios"]}
             if self._pomo else None,
+            "tomates": list(self._pomo["tomates"]) if self._pomo else None,
+            "segundos_mejor_tramo": round(r.segundos_mejor_tramo),
+            **progreso,
         }
         # Si la sesión salió de una lista de pendientes, se anota ahí (y se tacha si la cumpliste).
         if self._tarea_id is not None and self.db.tarea(self._tarea_id):
@@ -601,6 +607,29 @@ class Controlador:
         self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
         self._limpiar_sesion()
         return self.ultimo_resumen
+
+    def _progreso_sesion(self, hoy: date, segundos_enfocados: float) -> dict:
+        """Lo que te compara contigo mismo en el resumen (nunca dice nada de los strikes secretos)."""
+        comparacion = self.db.comparacion_enfocado(self.sesion_id)
+        record = comparacion["record_s"]
+        conteo: dict[str, int] = {}
+        for e in self.db.eventos(self.sesion_id):
+            if e["tipo"] in ("strike", "escudo_absorbio") and e["motivo"]:
+                conteo[e["motivo"]] = conteo.get(e["motivo"], 0) + 1
+        distractor = None
+        if conteo:
+            motivo, veces = max(conteo.items(), key=lambda kv: kv[1])
+            distractor = {"motivo": motivo, "nombre": NOMBRES_DISTRACCION.get(motivo, motivo), "veces": veces}
+        return {
+            "comparacion": {
+                "sesiones": comparacion["sesiones"],
+                "promedio_s": round(comparacion["promedio_s"]) if comparacion["promedio_s"] is not None else None,
+                "record_anterior_s": round(record) if record is not None else None,
+                "es_record": self._resultado != "abandonada" and record is not None and segundos_enfocados > record + 30,
+            },
+            "segundos_enfocados_hoy": round(self.db.segundos_enfocados_por_dia().get(hoy.isoformat(), 0.0)),
+            "distractor": distractor,
+        }
 
     def _pomodoros_hechos(self) -> int:
         p = self._pomo

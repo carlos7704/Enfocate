@@ -63,3 +63,13 @@ def test_camara_tapada():
 
     assert camara_tapada(np.zeros((480, 640, 3), dtype=np.uint8))
     assert not camara_tapada(np.full((480, 640, 3), 120, dtype=np.uint8))
+
+
+def test_mejor_tramo_se_corta_al_distraerte():
+    s = Sesion(25)
+    s.iniciar(0)
+    s.tick(600, distraido=False)  # 10 min seguidos
+    s.tick(660, distraido=True)  # 1 min distraído: el tramo vuelve a cero
+    s.tick(900, distraido=False)  # 4 min
+    s.finalizar(900)
+    assert s.resumen().segundos_mejor_tramo == 600

@@ -16,6 +16,7 @@ class ResumenSesion:
     pausas: int
     strikes: int
     screamers: int
+    segundos_mejor_tramo: float = 0.0  # lo más que aguantaste seguido sin distraerte
 
     @property
     def porcentaje_enfocado(self) -> float:
@@ -33,6 +34,8 @@ class Sesion:
         self._activos = 0.0
         self._enfocados = 0.0
         self._ultimo: float | None = None
+        self._tramo = 0.0  # segundos enfocados seguidos desde la última distracción
+        self._mejor_tramo = 0.0
 
     def iniciar(self, ahora: float) -> None:
         if self.estado == "preparada":
@@ -51,6 +54,7 @@ class Sesion:
         if self.estado == "pausada":
             self.estado = "activa"
             self._ultimo = ahora  # el tiempo en pausa no cuenta
+            self._tramo = 0.0  # tras una pausa o descanso empieza un tramo nuevo
 
     def finalizar(self, ahora: float) -> None:
         if self.estado in ("activa", "pausada"):
@@ -66,6 +70,10 @@ class Sesion:
         self._activos += dt
         if not distraido:
             self._enfocados += dt
+            self._tramo += dt
+            self._mejor_tramo = max(self._mejor_tramo, self._tramo)
+        else:
+            self._tramo = 0.0
 
     def segundos_activos(self) -> float:
         return self._activos
@@ -76,5 +84,5 @@ class Sesion:
     def resumen(self) -> ResumenSesion:
         return ResumenSesion(
             self.mision, self.minutos_planeados, self._activos, self._enfocados,
-            self.pausas, self.strikes, self.screamers,
+            self.pausas, self.strikes, self.screamers, self._mejor_tramo,
         )
