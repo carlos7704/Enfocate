@@ -42,7 +42,7 @@ export default function MenuPrincipal({ perfil, elegir }) {
   return (
     <div className="menu-principal">
       <h1 className="titulo-juego">
-        <Ondula texto="enfócate" />
+        <Ondula texto="ENFÓCATE" retraso={120} />
       </h1>
       <div className="menu-mascota">
         <Mascota animo="feliz" tamano={120} />

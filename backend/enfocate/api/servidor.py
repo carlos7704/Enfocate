@@ -8,6 +8,7 @@
 """
 
 import asyncio
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -79,9 +80,12 @@ def crear_app(
     al_terminar_screamer=None,
     fuente=None,
     vista_previa=None,
+    ventana=None,
+    notificar=None,
 ) -> FastAPI:
     app = FastAPI(title="Enfocate")
     c = controlador
+    ultimo_aviso = {"t": float("-inf")}
 
     def estado_con_avisos() -> dict:
         estado = c.estado_publico()
@@ -242,6 +246,26 @@ def crear_app(
         if vista_previa:
             vista_previa.detener()
         return {"ok": True}
+
+    @app.post("/api/ventana/fuera")
+    def ventana_fuera():
+        """La interfaz avisa que dejaste de ver la ventana. Solo notifica durante una sesión activa."""
+        conf = c.reglas.get("ventana", {})
+        if c.fase != "activa" or not conf.get("avisar_si_sales", True) or not notificar:
+            return {"notificado": False}
+        ahora = time.monotonic()
+        if ahora - ultimo_aviso["t"] < conf.get("segundos_entre_avisos", 60):
+            return {"notificado": False}
+        ultimo_aviso["t"] = ahora
+        notificar("Enfócate: tu sesión sigue corriendo", "Saliste de la ventana. Regresa a estudiar antes de que llegue un strike.")
+        return {"notificado": True}
+
+    @app.post("/api/ventana/pantalla-completa")
+    def pantalla_completa():
+        """F11: entra o sale de pantalla completa."""
+        if not ventana or not getattr(ventana, "ventana", None):
+            raise HTTPException(status_code=409, detail="No hay ventana propia (estás en el navegador).")
+        return {"pantalla_completa": ventana.alternar_pantalla_completa()}
 
     @app.post("/api/screamer/terminado")
     def screamer_terminado():

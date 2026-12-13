@@ -54,7 +54,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
       {(
         <aside className={`lateral ${conLateral ? '' : 'escondida'}`} inert={!conLateral} aria-hidden={!conLateral}>
           <button className="marca" data-sfx="tab" title="Volver al menú principal" onClick={() => setVista('menu')}>
-            <span className="marca-carta"><Ondula texto="enfócate" retraso={110} /></span>
+            <span className="marca-carta"><Ondula texto="ENFÓCATE" retraso={110} /></span>
           </button>
           <nav>
             {SECCIONES.map(([id, nombre, icono]) => (
@@ -75,7 +75,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
             title={enSesion ? undefined : 'Volver al menú principal'}
             onClick={() => setVista('menu')}
           >
-            <span className="marca-carta"><Ondula texto="enfócate" retraso={110} /></span>
+            <span className="marca-carta"><Ondula texto="ENFÓCATE" retraso={110} /></span>
           </button>
         )}
         {!conectado && <span className="desconectado">Sin conexión</span>}

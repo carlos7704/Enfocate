@@ -271,6 +271,16 @@ export default function Ajustes({ avisar }) {
               Para probar. Durante el experimento déjalo en Ocultos para no ver cuántos strikes faltan.
             </small>
           </div>
+          <div className="campo">
+            <span>Abrir en pantalla completa</span>
+            <Interruptor encendido={valores.pantalla_completa} cambiar={poner('pantalla_completa')} no="No" si="Sí" />
+            <small className="nota">Se aplica la próxima vez que abras la app. F11 entra y sale cuando quieras.</small>
+          </div>
+          <div className="campo">
+            <span>Avisarme si salgo de la ventana</span>
+            <Interruptor encendido={valores.avisar_si_sales} cambiar={poner('avisar_si_sales')} no="No" si="Sí" />
+            <small className="nota">Durante una sesión, si cambias a otra ventana te llega una notificación de Windows (máximo una por minuto).</small>
+          </div>
           <Deslizador
             etiqueta="Volumen del screamer"
             valor={Math.round(valores.volumen_screamer * 100)}

@@ -49,6 +49,8 @@ AJUSTES_NUMERICOS = {
 AJUSTES_OTROS = {
     "modo": (("modo_experimento", "modo"), ("linea_base", "completo")),
     "mostrar_datos_secretos": (("depuracion", "mostrar_datos_secretos"), (True, False)),
+    "pantalla_completa": (("ventana", "pantalla_completa_al_iniciar"), (True, False)),
+    "avisar_si_sales": (("ventana", "avisar_si_sales"), (True, False)),
 }
 
 LISTAS_PC = ("lista_negra_procesos", "sitios_prohibidos", "sitios_permitidos")

@@ -218,6 +218,46 @@ export default function App() {
 
   useEffect(() => musicaEscena(screamer ? 'susto' : escena), [escena, screamer])
 
+  // Si sales de la ventana durante una sesión, Python manda una notificación del sistema.
+  // Se espera un momento para no avisar por un cambio de ventana de medio segundo.
+  const sesionActiva = fase === 'activa'
+  useEffect(() => {
+    if (!sesionActiva) return
+    let espera
+    function salio() {
+      clearTimeout(espera)
+      espera = setTimeout(() => {
+        if (!document.hasFocus() || document.hidden) enviar('/api/ventana/fuera').catch(() => {})
+      }, 1500)
+    }
+    function volvio() {
+      clearTimeout(espera)
+    }
+    window.addEventListener('blur', salio)
+    window.addEventListener('focus', volvio)
+    document.addEventListener('visibilitychange', salio)
+    return () => {
+      clearTimeout(espera)
+      window.removeEventListener('blur', salio)
+      window.removeEventListener('focus', volvio)
+      document.removeEventListener('visibilitychange', salio)
+    }
+  }, [sesionActiva])
+
+  // F11: pantalla completa (en la ventana de la app la maneja Python; en el navegador, el navegador).
+  useEffect(() => {
+    function tecla(e) {
+      if (e.key !== 'F11') return
+      e.preventDefault()
+      enviar('/api/ventana/pantalla-completa').catch(() => {
+        if (document.fullscreenElement) document.exitFullscreen?.()
+        else document.documentElement.requestFullscreen?.()
+      })
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [])
+
   // Cada pantalla nueva empieza desde arriba (antes heredaba el scroll de la anterior).
   useLayoutEffect(() => {
     window.scrollTo(0, 0)

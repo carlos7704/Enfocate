@@ -80,5 +80,11 @@
   },
   "servidor": {
     "puerto": 8765
+  },
+  "ventana": {
+    "_nota": "Pantalla completa al abrir y aviso del sistema si te sales de la ventana durante una sesión.",
+    "pantalla_completa_al_iniciar": true,
+    "avisar_si_sales": true,
+    "segundos_entre_avisos": 60
   }
 }

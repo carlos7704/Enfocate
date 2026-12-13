@@ -28,6 +28,7 @@ from enfocate.motor.depuracion import linea_depuracion
 from enfocate.servicio.controlador import Controlador
 from enfocate.detector.vista_previa import VistaPrevia
 from enfocate.servicio.fuentes import FuenteReal, FuenteSimuladaConPC
+from enfocate.sistema.notificaciones import notificar
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -37,7 +38,15 @@ class Ventana:
 
     def __init__(self):
         self.ventana = None
+        self.pantalla_completa = False  # pywebview no lo informa: se lleva la cuenta aquí
         self._en_screamer = False
+        self._screamer_puso_completa = False
+
+    def alternar_pantalla_completa(self) -> bool:
+        if self.ventana:
+            self.ventana.toggle_fullscreen()
+            self.pantalla_completa = not self.pantalla_completa
+        return self.pantalla_completa
 
     def screamer(self) -> None:
         if not self.ventana or self._en_screamer:
@@ -46,7 +55,10 @@ class Ventana:
         try:
             self.ventana.restore()
             self.ventana.on_top = True
-            self.ventana.toggle_fullscreen()
+            # Si ya estaba en pantalla completa no se toca (alternar la quitaría).
+            self._screamer_puso_completa = not self.pantalla_completa
+            if self._screamer_puso_completa:
+                self.alternar_pantalla_completa()
         except Exception as error:
             print("No pude poner la ventana al frente:", error)
 
@@ -55,7 +67,8 @@ class Ventana:
             return
         self._en_screamer = False
         try:
-            self.ventana.toggle_fullscreen()
+            if self._screamer_puso_completa:
+                self.alternar_pantalla_completa()
             self.ventana.on_top = False
         except Exception:
             pass
@@ -121,7 +134,10 @@ def main() -> None:
     from enfocate.api.servidor import crear_app
 
     vista_previa = None if args.simulado else VistaPrevia(reglas)
-    app = crear_app(controlador, MEDIA_DIR, FRONTEND_DIST, simulador, ventana.fin_screamer, fuente, vista_previa)
+    app = crear_app(
+        controlador, MEDIA_DIR, FRONTEND_DIST, simulador, ventana.fin_screamer, fuente, vista_previa,
+        ventana=ventana, notificar=notificar,
+    )
     servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning"))
     threading.Thread(target=servidor.run, daemon=True).start()
 
@@ -151,7 +167,11 @@ def main() -> None:
                     time.sleep(1)
             # Permite que el screamer suene sin que tengas que hacer clic antes (WebView2 en Windows).
             os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
-            ventana.ventana = webview.create_window("Enfocate", url, width=1100, height=780, min_size=(800, 600))
+            completa = controlador.reglas.get("ventana", {}).get("pantalla_completa_al_iniciar", True)
+            ventana.ventana = webview.create_window(
+                "Enfocate", url, width=1100, height=780, min_size=(800, 600), fullscreen=completa
+            )
+            ventana.pantalla_completa = completa
             webview.start()
     except KeyboardInterrupt:
         pass

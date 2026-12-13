@@ -733,7 +733,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .marca:hover:not(:disabled) { transform: none; box-shadow: none; filter: none; }
 .marca-carta {
   display: inline-block; white-space: nowrap; rotate: -4deg;
-  font-family: var(--pixel); font-size: 2rem; line-height: 1; letter-spacing: .02em;
+  font-family: var(--pixel); font-size: 1.85rem; line-height: 1; letter-spacing: .04em;
   color: var(--oro); text-shadow: 0 3px 0 var(--oro-oscuro), 0 5px 0 #000a;
   padding: 8px 16px 10px; border-radius: 10px;
   background: linear-gradient(180deg, #f2574b, #c23b31);
@@ -795,7 +795,24 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .explota { display: inline-flex; animation: explota .8s var(--rebote) both; }
 
 /* Menú principal. */
-.titulo-juego { color: var(--oro) !important; font-size: clamp(4.2rem, 12vw, 8.5rem) !important; text-shadow: 0 6px 0 var(--oro-oscuro), 0 12px 0 #000a, 0 0 60px color-mix(in srgb, var(--oro) 35%, transparent); animation: none; }
+.titulo-juego {
+  color: var(--oro) !important; text-transform: none !important; letter-spacing: .04em;
+  font-size: clamp(4rem, min(10.5vw, 15vh), 9rem) !important; line-height: .9 !important; rotate: -3deg;
+  /* Letras "extruidas": capas de sombra hacia abajo, contorno oscuro y un brillo cálido. */
+  text-shadow:
+    0 2px 0 #ffd77a, 0 -2px 0 #fff2c4,
+    3px 0 0 var(--contorno), -3px 0 0 var(--contorno), 0 -3px 0 var(--contorno),
+    0 4px 0 var(--oro-oscuro), 0 7px 0 var(--oro-oscuro), 0 10px 0 #8a5a0a,
+    0 13px 0 var(--contorno), 0 18px 24px #000c, 0 0 70px color-mix(in srgb, var(--oro) 40%, transparent);
+  animation: none;
+}
+.titulo-juego .ondula > span { animation-duration: 3.2s; }
+.titulo-juego::after {
+  content: 'MODO ESTUDIO'; display: block; rotate: 3deg; margin: 18px auto 0; width: max-content;
+  font-size: 1.1rem; letter-spacing: .3em; color: #fff; text-shadow: 0 2px 0 #0009;
+  padding: 6px 14px 7px 18px; border-radius: 8px; background: var(--rojo);
+  border: 3px solid var(--contorno); box-shadow: 0 4px 0 var(--contorno);
+}
 .subtitulo-juego { font-family: var(--pixel); font-size: 1.35rem; color: var(--texto); text-shadow: 0 2px 0 #0009; }
 .opcion-menu { --b-fondo: var(--panel); }
 .opcion-menu .flecha { color: var(--oro); }
@@ -805,7 +822,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .menu-perfil { font-family: var(--pixel); font-weight: 400; font-size: 1.5rem; text-shadow: 0 2px 0 #0009; }
 .menu-ayuda { font-family: var(--pixel); font-size: 1.05rem; color: #ffffff80; }
 .menu-principal { gap: 10px; padding-bottom: 2vh; min-height: calc(100vh - 100px); }
-.menu-principal .titulo-juego { font-size: clamp(3.8rem, 9vw, 7rem) !important; margin-top: -40px !important; }
+.menu-principal .titulo-juego { margin: 0 0 6px !important; }
+/* En el menú las estadísticas ya salen abajo del título: arriba solo queda el botón de sonido. */
+.escena-menu .encabezado .stat { display: none; }
 .menu-opciones { grid-template-columns: repeat(4, 1fr); width: min(900px, 92vw); gap: 14px; }
 @media (max-width: 760px) { .menu-opciones { grid-template-columns: 1fr 1fr; } }
 .opcion-menu { padding: 12px 28px; font-size: 1.12rem; }
