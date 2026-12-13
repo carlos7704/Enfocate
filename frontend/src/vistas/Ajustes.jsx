@@ -194,7 +194,7 @@ export default function Ajustes({ avisar }) {
             }}
           />
           <div className="campo">
-            <span>Música chiptune</span>
+            <span>Música tranquila</span>
             <div className="interruptor tres">
               {[
                 ['apagada', 'Apagada'],
@@ -213,7 +213,7 @@ export default function Ajustes({ avisar }) {
                 </button>
               ))}
             </div>
-            <small className="nota">Se calla sola cuando te distraes o pausas, para que notes el silencio.</small>
+            <small className="nota">Al estudiar se vuelve más lenta y apagada. Se calla sola cuando te distraes o pausas, para que notes el silencio.</small>
           </div>
           <div className="campo">
             <span>Efecto de tele vieja (CRT)</span>

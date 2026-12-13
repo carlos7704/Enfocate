@@ -80,3 +80,31 @@ def test_comando_por_sistema():
     assert "Hola" not in " ".join(args)  # el texto viaja por variables, no dentro del código
     args, _ = comando("Hola", "mundo", "darwin")
     assert args[0] == "osascript"
+
+
+def test_demo_llena_una_base_vacia_y_solo_una_vez(tmp_path):
+    from datetime import date
+
+    from enfocate.demo import sembrar
+
+    db = BaseDatos(tmp_path / "demo.db")
+    assert sembrar(db, hoy=date(2026, 12, 13)) is True
+    assert sembrar(db, hoy=date(2026, 12, 13)) is False  # no duplica
+    c = Controlador(cargar("reglas"), cargar("economia"), db, tmp_path, rng=random.Random(1))
+    dias = c.metricas()
+    assert len(dias) >= 10
+    assert dias[0]["modo"] == "linea_base" and dias[-1]["modo"] == "completo"
+    assert c.modo == "completo" and db.saldo() > 0
+
+
+def test_salir_cierra_la_ventana_pero_no_a_media_sesion(cliente):
+    import time as _t
+
+    cerradas = []
+    cliente.ventana.cerrar = lambda: cerradas.append(1)
+    cliente.post("/api/sesion/iniciar", json={"mision": "x", "minutos": 25})
+    assert cliente.post("/api/salir").status_code == 409
+    cliente.post("/api/sesion/terminar", json={"forzar": True})
+    assert cliente.post("/api/salir").status_code == 200
+    _t.sleep(0.5)
+    assert cerradas == [1]

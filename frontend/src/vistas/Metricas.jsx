@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { obtener, reloj } from '../api.js'
 import Contador from '../Contador.jsx'
-import { COLOR_COMPLETO, COLOR_LINEA_BASE, Columnas, diaCorto, Leyenda, Linea } from './Graficas.jsx'
+import { CabeceraGrafica, COLOR_COMPLETO, COLOR_LINEA_BASE, diaCorto, Linea } from './Graficas.jsx'
 
 const NOMBRE_MODO = { linea_base: 'Línea base', completo: 'Sistema completo' }
 const colorModo = (d) => (d.modo === 'linea_base' ? COLOR_LINEA_BASE : COLOR_COMPLETO)
@@ -123,6 +123,12 @@ export default function Metricas() {
 
   const t = totales(dias)
   const hayDosModos = new Set(dias.map((d) => d.modo === 'linea_base')).size > 1
+  const seriesModo = hayDosModos
+    ? [
+        [COLOR_LINEA_BASE, 'Línea base'],
+        [COLOR_COMPLETO, 'Sistema completo'],
+      ]
+    : [[dias[0]?.modo === 'linea_base' ? COLOR_LINEA_BASE : COLOR_COMPLETO, 'Tú']]
 
   return (
     <div className="metricas">
@@ -182,16 +188,13 @@ export default function Metricas() {
           ) : (
             <div className="rejilla-graficas">
               <div className="tarjeta grafica-panel ancha">
-                <h3>Minutos estudiados por día</h3>
-                {hayDosModos && (
-                  <Leyenda
-                    series={[
-                      [COLOR_LINEA_BASE, 'Línea base'],
-                      [COLOR_COMPLETO, 'Sistema completo'],
-                    ]}
-                  />
-                )}
-                <Columnas
+                <CabeceraGrafica
+                  titulo="Minutos estudiados"
+                  series={seriesModo}
+                  total={`${Math.round(t.activos / 60)} min`}
+                  detalle="en total"
+                />
+                <Linea
                   datos={dias}
                   valor={(d) => Math.round(d.segundos_activos / 60)}
                   color={colorModo}
@@ -206,32 +209,26 @@ export default function Metricas() {
                 />
               </div>
               <div className="tarjeta grafica-panel">
-                <h3>% del tiempo enfocado</h3>
+                <CabeceraGrafica titulo="Tiempo enfocado" series={seriesModo} total={`${t.porcentaje}%`} detalle="promedio" />
                 <Linea
                   datos={dias}
                   valor={(d) => d.porcentaje_enfocado}
-                  color={COLOR_COMPLETO}
+                  color={colorModo}
                   maximo={100}
                   formato={(v) => `${v}%`}
-                  referencia={{ nombre: 'Promedio', valor: t.porcentaje }}
                   etiqueta="Porcentaje del tiempo enfocado por día"
                   globo={(d) => ({
                     titulo: diaCorto(d.dia),
-                    filas: [[null, `${d.porcentaje_enfocado}% enfocado`], [null, NOMBRE_MODO[d.modo] || d.modo]],
+                    filas: [
+                      [colorModo(d), NOMBRE_MODO[d.modo] || d.modo],
+                      [null, `${d.porcentaje_enfocado}% enfocado`],
+                    ],
                   })}
                 />
               </div>
               <div className="tarjeta grafica-panel">
-                <h3>Strikes por hora</h3>
-                {hayDosModos && (
-                  <Leyenda
-                    series={[
-                      [COLOR_LINEA_BASE, 'Línea base'],
-                      [COLOR_COMPLETO, 'Sistema completo'],
-                    ]}
-                  />
-                )}
-                <Columnas
+                <CabeceraGrafica titulo="Strikes por hora" series={seriesModo} total={t.strikesHora} detalle="promedio" />
+                <Linea
                   datos={dias}
                   valor={(d) => d.strikes_por_hora}
                   color={colorModo}
@@ -240,7 +237,7 @@ export default function Metricas() {
                     titulo: diaCorto(d.dia),
                     filas: [
                       [colorModo(d), NOMBRE_MODO[d.modo] || d.modo],
-                      [null, `${d.strikes_por_hora} por hora · ${d.strikes} strikes · ${d.screamers} screamers`],
+                      [null, `${d.strikes_por_hora} por hora · ${d.strikes} strikes`],
                     ],
                   })}
                 />

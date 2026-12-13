@@ -1,77 +1,75 @@
-// Música chiptune opcional, generada en vivo con el sintetizador del navegador
-// (no hay archivos de audio). Dos canciones cortas en bucle: una tranquila para
-// estudiar y otra para el menú.
+// Música tranquila opcional, generada en vivo con el sintetizador del navegador
+// (no hay archivos de audio). Una sola canción suave en bucle (estilo lo-fi):
+// en el menú suena normal y, al ponerte a estudiar, se ralentiza poco a poco y
+// pasa por un filtro pasa-bajos (Low-Pass Filter) que la deja más apagada y lejana.
 import { alCambiarSilencio, contextoAudio, estaSilenciado } from './sonido.js'
 
 const NOTA = (n) => 440 * Math.pow(2, (n - 69) / 12) // número MIDI -> Hz
 
-// Cada canción: tempo, acordes (uno por compás) y un patrón de 8 pasos por compás.
-const CANCIONES = {
-  sesion: {
-    bpm: 84,
-    acordes: [
-      [57, 60, 64], // La menor
-      [53, 57, 60], // Fa
-      [48, 52, 55], // Do
-      [55, 59, 62], // Sol
-    ],
-    arpegio: [0, 1, 2, 1, 0, 1, 2, 1],
-    bajo: [0, null, null, null, 0, null, 0, null],
-    melodia: null,
-  },
-  menu: {
-    bpm: 112,
-    acordes: [
-      [60, 64, 67],
-      [57, 60, 64],
-      [53, 57, 60],
-      [55, 59, 62],
-    ],
-    arpegio: [0, 1, 2, 3, 2, 1, 0, 1],
-    bajo: [0, null, 0, null, 0, null, 0, 0],
-    melodia: [76, null, 79, null, 76, 74, 72, null, 69, null, 72, null, 74, null, 76, null,
-      72, null, 76, null, 79, 81, 79, null, 74, null, 71, null, 74, 76, 74, null],
-  },
+// Acordes con séptima (uno por compás), un arpegio lento de 8 pasos y una melodía escasa.
+const CANCION = {
+  bpm: 76,
+  acordes: [
+    [53, 57, 60, 64], // Fa maj7
+    [52, 55, 59, 62], // Mi m7
+    [50, 53, 57, 60], // Re m7
+    [48, 52, 55, 59], // Do maj7
+  ],
+  arpegio: [0, 2, 1, 3, null, 2, 1, null],
+  bajo: [0, null, null, null, null, null, 0, null],
+  melodia: [72, null, null, null, 69, null, null, null, 71, null, null, 67, null, null, null, null,
+    69, null, null, null, 65, null, 67, null, 64, null, null, null, null, null, null, null],
 }
+
+// Cómo suena en cada lugar: tempo relativo y frecuencia de corte del filtro.
+const NORMAL = { ritmo: 1, corte: 5200 }
+const ESTUDIO = { ritmo: 0.72, corte: 1000 }
 
 let modo = localStorage.getItem('musica_modo') || 'apagada' // apagada | sesion | siempre
 let volumen = Number(localStorage.getItem('musica_volumen') ?? 0.5)
 let escenaActual = 'menu'
-let sonando = null // nombre de la canción que suena
+let sonando = false
 let salida = null
+let filtro = null
+let ritmo = 1 // se acerca poco a poco a destino.ritmo
+let destino = NORMAL
 let temporizador = null
 let paso = 0
 let siguienteTiempo = 0
 
-function tocar(frecuencia, cuando, dur, tipo, vol) {
+// Una nota con ataque y caída suaves (nada de golpes).
+function tocar(frecuencia, cuando, dur, tipo, vol, ataque = 0.04) {
   const ctx = contextoAudio()
   const osc = ctx.createOscillator()
   const g = ctx.createGain()
   osc.type = tipo
   osc.frequency.setValueAtTime(frecuencia, cuando)
   g.gain.setValueAtTime(0.0001, cuando)
-  g.gain.exponentialRampToValueAtTime(vol, cuando + 0.01)
+  g.gain.linearRampToValueAtTime(vol, cuando + ataque)
   g.gain.exponentialRampToValueAtTime(0.0001, cuando + dur)
-  osc.connect(g).connect(salida)
+  osc.connect(g).connect(filtro)
   osc.start(cuando)
   osc.stop(cuando + dur + 0.05)
 }
 
 function programar() {
   const ctx = contextoAudio()
-  const c = CANCIONES[sonando]
-  const duracionPaso = 60 / c.bpm / 2 // corcheas
-  while (siguienteTiempo < ctx.currentTime + 0.25) {
+  const c = CANCION
+  while (siguienteTiempo < ctx.currentTime + 0.3) {
+    ritmo += (destino.ritmo - ritmo) * 0.04 // el tempo cambia despacio, sin saltos
+    const duracionPaso = 60 / (c.bpm * ritmo) / 2 // corcheas
     const compas = Math.floor(paso / 8) % c.acordes.length
     const i = paso % 8
     const acorde = c.acordes[compas]
-    const notaArp = acorde[c.arpegio[i] % acorde.length] + (c.arpegio[i] >= acorde.length ? 12 : 0)
-    tocar(NOTA(notaArp + 12), siguienteTiempo, duracionPaso * 0.9, 'square', 0.035)
-    if (c.bajo[i] !== null) tocar(NOTA(acorde[0] - 12), siguienteTiempo, duracionPaso * 1.6, 'triangle', 0.12)
-    if (c.melodia) {
-      const m = c.melodia[paso % c.melodia.length]
-      if (m) tocar(NOTA(m), siguienteTiempo, duracionPaso * 1.4, 'square', 0.03)
+    if (i === 0) {
+      // colchón suave del acorde completo
+      for (const n of acorde) tocar(NOTA(n), siguienteTiempo, duracionPaso * 8, 'sine', 0.018, 0.6)
     }
+    const a = c.arpegio[i]
+    if (a !== null) tocar(NOTA(acorde[a] + 12), siguienteTiempo, duracionPaso * 2.5, 'triangle', 0.03, 0.02)
+    if (c.bajo[i] !== null) tocar(NOTA(acorde[0] - 12), siguienteTiempo, duracionPaso * 3, 'sine', 0.11, 0.03)
+    const m = c.melodia[paso % c.melodia.length]
+    if (m) tocar(NOTA(m), siguienteTiempo, duracionPaso * 3.5, 'sine', 0.035, 0.05)
     siguienteTiempo += duracionPaso
     paso++
   }
@@ -83,39 +81,59 @@ function detener() {
   if (salida) {
     const ctx = contextoAudio()
     const s = salida
-    s.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15)
-    setTimeout(() => s.disconnect(), 800)
+    const f = filtro
+    s.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3)
+    setTimeout(() => {
+      s.disconnect()
+      f.disconnect()
+    }, 2500)
   }
   salida = null
-  sonando = null
+  filtro = null
+  sonando = false
 }
 
-function empezar(cancion) {
+function empezar() {
   const ctx = contextoAudio()
   if (!ctx) return
   detener()
+  // notas -> filtro pasa-bajos -> (eco suave) -> volumen -> bocinas
+  filtro = ctx.createBiquadFilter()
+  filtro.type = 'lowpass'
+  filtro.Q.value = 0.6
+  filtro.frequency.value = destino.corte
   salida = ctx.createGain()
-  salida.gain.value = volumen
+  salida.gain.setValueAtTime(0.0001, ctx.currentTime)
+  salida.gain.setTargetAtTime(volumen, ctx.currentTime, 0.4) // entra despacio
+  const eco = ctx.createDelay(1)
+  eco.delayTime.value = 0.38
+  const retorno = ctx.createGain()
+  retorno.gain.value = 0.28
+  filtro.connect(salida)
+  filtro.connect(eco).connect(retorno).connect(eco)
+  retorno.connect(salida)
   salida.connect(ctx.destination)
-  sonando = cancion
+  sonando = true
+  ritmo = destino.ritmo
   paso = 0
   siguienteTiempo = ctx.currentTime + 0.1
   programar()
   temporizador = setInterval(programar, 100)
 }
 
-// Qué canción toca según la pantalla en la que estás.
-function cancionPara(escena) {
-  if (modo === 'apagada' || estaSilenciado()) return null
-  if (escena === 'sesion') return 'sesion'
-  if (escena === 'distraido' || escena === 'pausa' || escena === 'susto') return null
-  return modo === 'siempre' ? 'menu' : null
+// ¿Debe sonar música en esta pantalla?
+function debeSonar(escena) {
+  if (modo === 'apagada' || estaSilenciado()) return false
+  if (escena === 'distraido' || escena === 'pausa' || escena === 'susto') return false
+  return escena === 'sesion' || modo === 'siempre'
 }
 
 function actualizar() {
-  const quiero = cancionPara(escenaActual)
+  destino = escenaActual === 'sesion' ? ESTUDIO : NORMAL
+  if (filtro) filtro.frequency.setTargetAtTime(destino.corte, contextoAudio().currentTime, 1.2) // ~3 s
+  const quiero = debeSonar(escenaActual)
   if (quiero === sonando) return
-  if (quiero) empezar(quiero)
+  if (quiero) empezar()
   else detener()
 }
 

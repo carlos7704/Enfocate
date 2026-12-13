@@ -14,6 +14,7 @@ const OPCIONES = [
   ['bloqueos', 'Prohibidos'],
   ['ajustes', 'Ajustes'],
   ['tutorial', '¿Cómo se juega?'],
+  ['salir', 'Salir'],
 ]
 
 // Pantalla de título, como la de un videojuego. Se maneja con el mouse o con
@@ -53,7 +54,7 @@ export default function MenuPrincipal({ perfil, elegir }) {
           <button
             key={id}
             data-sfx={id === 'inicio' ? 'ninguno' : 'tab'}
-            className={`opcion-menu repartida ${i === 0 ? 'opcion-iniciar' : ''} ${marcada === i ? 'marcada' : ''}`}
+            className={`opcion-menu repartida ${i === 0 ? 'opcion-iniciar' : ''} ${id === 'salir' ? 'opcion-salir' : ''} ${marcada === i ? 'marcada' : ''}`}
             style={{ '--i': i }}
             onMouseEnter={() => setMarcada(i)}
             onClick={() => elegir(id)}

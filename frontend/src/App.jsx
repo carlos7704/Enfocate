@@ -35,6 +35,8 @@ export default function App() {
   const [screamer, setScreamer] = useState(null)
   const [resumen, setResumen] = useState(null)
   const [ultimoStrike, setUltimoStrike] = useState(0)
+  const [preguntarSalir, setPreguntarSalir] = useState(false)
+  const [cerrada, setCerrada] = useState(false)
   const [verTutorial, setVerTutorial] = useState(() => !localStorage.getItem(CLAVE_TUTORIAL))
   const [tema, setTema] = useState(() => localStorage.getItem('tema') || 'normal')
 
@@ -56,6 +58,10 @@ export default function App() {
 
   const elegirDelMenu = useCallback(
     (id) => {
+      if (id === 'salir') {
+        setPreguntarSalir(true)
+        return
+      }
       if (id === 'tutorial') {
         sfx('pagina')
         setVerTutorial(true)
@@ -274,6 +280,7 @@ export default function App() {
         conectado={conectado}
         tema={tema}
         setTema={setTema}
+        pedirSalir={() => setPreguntarSalir(true)}
       />
       {estado?.modo === 'linea_base' && (
         <div className="banda-linea-base">
@@ -304,6 +311,42 @@ export default function App() {
         <div className="crt-brillo" />
         <div className="crt-marco" />
       </div>
+      {preguntarSalir && (
+        <div className="modal-fondo" onClick={() => setPreguntarSalir(false)}>
+          <div className="tarjeta modal" onClick={(e) => e.stopPropagation()}>
+            <h2>¿Cerrar Enfócate?</h2>
+            <p className="nota">Tus monedas, racha y pendientes quedan guardados.</p>
+            <div className="acciones">
+              <button className="grande" autoFocus onClick={() => setPreguntarSalir(false)}>
+                Quedarme
+              </button>
+              <button
+                className="peligro grande"
+                data-sfx="cerrar"
+                onClick={async () => {
+                  setPreguntarSalir(false)
+                  try {
+                    await enviar('/api/salir')
+                    setCerrada(true)
+                  } catch (error) {
+                    avisar(error.message, 'malo')
+                  }
+                }}
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {cerrada && (
+        <div className="modal-fondo">
+          <div className="tarjeta modal">
+            <h2>¡Hasta luego!</h2>
+            <p className="nota">Enfócate se cerró. Ya puedes cerrar esta pestaña.</p>
+          </div>
+        </div>
+      )}
       {screamer && <Screamer {...screamer} alTerminar={() => setScreamer(null)} />}
     </div>
   )

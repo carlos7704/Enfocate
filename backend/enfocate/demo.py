@@ -1,0 +1,73 @@
+"""Datos de ejemplo para ver cómo se ve la app con uso real (modo --demo).
+
+Llena una base de datos APARTE (~/.enfocate/enfocate_demo.db) con dos semanas
+inventadas: días 1 a 3 de línea base y después el sistema completo, con una
+mejora gradual (más minutos, más enfoque, menos strikes), algunas compras,
+listas de pendientes y una racha viva. Tus datos reales nunca se tocan.
+"""
+
+import json
+import random
+from datetime import date, datetime, time, timedelta
+
+from enfocate.db.base import BaseDatos
+
+MISIONES = [
+    "Resolver 3 ejercicios de BDD", "Leer capítulo 4 de redes", "Repasar fórmulas de cálculo",
+    "Hacer resumen de historia", "Practicar SQL joins", "Terminar tarea de física",
+    "Estudiar vocabulario de inglés", "Repasar apuntes de programación", "Proyecto final: avance",
+]
+
+
+def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 14, semilla: int = 7) -> bool:
+    """Llena la base si está vacía. Devuelve True si sembró algo."""
+    if db.historial(limite=1):
+        return False
+    rng = random.Random(semilla)
+    hoy = hoy or date.today()
+    inicio = hoy - timedelta(days=dias)
+    for n in range(dias):
+        dia = inicio + timedelta(days=n)
+        modo = "linea_base" if n < 3 else "completo"
+        avance = n / (dias - 1)  # 0 al principio, 1 al final: el usuario mejora
+        if n == 6 and modo == "completo":
+            continue  # un día sin estudiar (pasa en la vida real)
+        for s in range(rng.choice([1, 2, 2, 3])):
+            minutos = rng.choice([25, 25, 50, 50, 90]) if avance > 0.4 else rng.choice([25, 25, 50])
+            hora = datetime.combine(dia, time(16 + s * 2, rng.randint(0, 50)))
+            enfoque = min(0.97, 0.55 + 0.38 * avance + rng.uniform(-0.06, 0.06))
+            completa = rng.random() < 0.55 + 0.4 * avance
+            activos = minutos * 60 * (1 if completa else rng.uniform(0.45, 0.85))
+            strikes = 0 if modo == "linea_base" and rng.random() < 0.3 else max(0, round((1 - enfoque) * activos / 600 + rng.uniform(-0.5, 0.8)))
+            screamers = 1 if modo == "completo" and strikes >= 4 else 0
+            monedas = 0 if modo == "linea_base" else round(activos / 60 * enfoque * (1.25 if completa else 1))
+            sid = db.crear_sesion(hora, rng.choice(MISIONES), minutos, modo)
+            fin = hora + timedelta(seconds=activos + rng.randint(60, 400))
+            for k in range(strikes):
+                db.registrar_evento(sid, hora + timedelta(seconds=activos * (k + 1) / (strikes + 1)), "strike", "celular_en_mano")
+            if rng.random() < 0.08:
+                db.registrar_evento(sid, hora + timedelta(minutes=5), "falso_positivo", "celular_en_mano")
+            db.cerrar_sesion(
+                sid, fin, resultado="completa" if completa else "antes", segundos_activos=round(activos),
+                segundos_enfocados=round(activos * enfoque), pausas=rng.randint(0, 2), strikes=strikes,
+                screamers=screamers, mision_cumplida=1 if completa and rng.random() < 0.85 else 0, monedas=monedas,
+            )
+            if monedas:
+                db.agregar_movimiento(fin, monedas, monedas, "tiempo_enfocado", sid)
+    # Algunas compras y pendientes para que la tienda y las listas no se vean vacías.
+    ahora = datetime.combine(hoy, time(9, 0))
+    db.agregar_movimiento(ahora - timedelta(days=4), -100, 0, "compra:congelador_racha")
+    db.agregar_articulo("congelador_racha", ahora - timedelta(days=4), None)
+    escuela = db.crear_lista("Escuela", ahora - timedelta(days=5))
+    for texto, mins, hecha in [
+        ("Ejercicios 1-10 de cálculo", 50, True), ("Leer artículo de redes neuronales", 25, False),
+        ("Preparar exposición de historia", 50, False), ("Repasar para examen de BDD", 90, False),
+    ]:
+        tid = db.agregar_tarea(escuela, texto, mins, ahora - timedelta(days=3))
+        if hecha:
+            db.actualizar_tarea(tid, hecha=1, completada_en=(ahora - timedelta(days=1)).isoformat(timespec="seconds"))
+    personal = db.crear_lista("Personal", ahora - timedelta(days=5))
+    db.agregar_tarea(personal, "Practicar guitarra", 25, ahora - timedelta(days=2))
+    # En la demo el experimento ya va en el sistema completo.
+    db.guardar_ajuste("ajustes", json.dumps({"modo": "completo"}))
+    return True

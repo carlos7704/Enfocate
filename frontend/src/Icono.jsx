@@ -147,6 +147,13 @@ const ICONOS = {
   ),
   estrella: <path d="M12 2.5l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8l-5.8 3.2 1.4-6.4L2.7 9.2l6.5-.7z" fill="#ffc800" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />,
+  salir: (
+    <>
+      <circle cx="12" cy="13" r="9" fill="#a6342b" />
+      <circle cx="12" cy="12" r="9" fill="#f2574b" />
+      <path d="M12 6.5v5.5M8.6 8.8a4.6 4.6 0 1 0 6.8 0" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+    </>
+  ),
   cruz: <path d="M6.5 6.5l11 11m0-11-11 11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />,
   sonido: (
     <>

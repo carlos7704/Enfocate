@@ -8,6 +8,7 @@
 """
 
 import asyncio
+import threading
 import time
 from pathlib import Path
 
@@ -259,6 +260,17 @@ def crear_app(
         ultimo_aviso["t"] = ahora
         notificar("Enfócate: tu sesión sigue corriendo", "Saliste de la ventana. Regresa a estudiar antes de que llegue un strike.")
         return {"notificado": True}
+
+    @app.post("/api/salir")
+    def salir():
+        """Botón "Salir" de la interfaz. No se permite a media sesión (perderías las monedas)."""
+        if c.fase in ("activa", "pausada"):
+            raise HTTPException(status_code=409, detail="Termina la sesión antes de salir.")
+        if not ventana:
+            raise HTTPException(status_code=409, detail="Cierra la pestaña del navegador para salir.")
+        # Se cierra un instante después para que esta respuesta alcance a llegar.
+        threading.Timer(0.3, ventana.cerrar).start()
+        return {"ok": True}
 
     @app.post("/api/ventana/pantalla-completa")
     def pantalla_completa():

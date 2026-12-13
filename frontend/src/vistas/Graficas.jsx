@@ -121,17 +121,54 @@ export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqu
   )
 }
 
-// Línea con puntos, una referencia punteada (promedio) y guía vertical al pasar el mouse.
+// Letra del día de la semana (D L M M J V S), como en las apps de idiomas.
+const LETRAS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+function letraDia(iso) {
+  const [a, m, d] = iso.split('-').map(Number)
+  return LETRAS[new Date(a, m - 1, d).getDay()]
+}
+
+// Encabezado de la gráfica: punto + nombre de la serie a la izquierda, total grande a la derecha.
+export function CabeceraGrafica({ titulo, series, total, detalle }) {
+  return (
+    <div className="grafica-cabecera">
+      <div>
+        <h3>{titulo}</h3>
+        <div className="leyenda">
+          {series.map(([color, nombre]) => (
+            <span key={nombre}>
+              <i className="punto" style={{ background: color }} />
+              {nombre}
+            </span>
+          ))}
+        </div>
+      </div>
+      {total != null && (
+        <div className="grafica-total">
+          <b>{total}</b>
+          {detalle && <small>{detalle}</small>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Línea con puntos grandes y rejilla suave. color puede ser un texto o una función por día
+// (así cada tramo toma el color del modo del día al que llega).
 export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, referencia, etiqueta }) {
   const [ref, ancho] = useAncho()
   const [activo, setActivo] = useState(null)
+  const colorDe = typeof color === 'function' ? color : () => color
   const ticks = marcas(maximo ?? Math.max(...datos.map(valor), 0))
   const tope = ticks[ticks.length - 1] || 1
   const y = (v) => MARGEN.arriba + (ALTO - MARGEN.arriba - MARGEN.abajo) * (1 - v / tope)
-  const ancho_util = ancho - MARGEN.izquierda - MARGEN.derecha
-  const x = (i) => MARGEN.izquierda + (datos.length === 1 ? ancho_util / 2 : (ancho_util * i) / (datos.length - 1))
+  const margenX = 14
+  const ancho_util = ancho - MARGEN.izquierda - MARGEN.derecha - margenX * 2
+  const x = (i) =>
+    MARGEN.izquierda + margenX + (datos.length === 1 ? ancho_util / 2 : (ancho_util * i) / (datos.length - 1))
   const puntos = datos.map((d, i) => [x(i), y(valor(d))])
-  const cada = Math.ceil(datos.length / Math.max(1, Math.floor((ancho - 60) / 56)))
+  const pocos = datos.length <= 10
+  const cada = pocos ? 1 : Math.ceil(datos.length / Math.max(1, Math.floor((ancho - 60) / 56)))
 
   function mover(e) {
     const caja = e.currentTarget.getBoundingClientRect()
@@ -161,38 +198,48 @@ export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, 
             </text>
           </g>
         )}
-        {puntos.length > 1 && (
-          <>
-            <path
-              d={`M${puntos[0][0]},${y(0)} ${puntos.map(([a, b]) => `L${a},${b}`).join(' ')} L${puntos[puntos.length - 1][0]},${y(0)} Z`}
-              fill={color}
-              opacity="0.1"
-            />
-            <polyline
-              points={puntos.map((p) => p.join(',')).join(' ')}
-              fill="none"
-              stroke={color}
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          </>
-        )}
         {activo !== null && (
           <line x1={puntos[activo][0]} x2={puntos[activo][0]} y1={MARGEN.arriba} y2={y(0)} className="grafica-guia" />
         )}
+        {puntos.slice(1).map(([a, b], i) => (
+          <line
+            key={i}
+            x1={puntos[i][0]}
+            y1={puntos[i][1]}
+            x2={a}
+            y2={b}
+            stroke={colorDe(datos[i + 1])}
+            strokeWidth="3"
+            strokeLinecap="round"
+            className="grafica-tramo"
+          />
+        ))}
         {puntos.map(([a, b], i) => (
-          <circle key={i} cx={a} cy={b} r={activo === i ? 6 : 4} fill={color} stroke="var(--panel)" strokeWidth="2" />
+          <circle
+            key={i}
+            cx={a}
+            cy={b}
+            r={activo === i ? 8 : 6}
+            fill={colorDe(datos[i])}
+            stroke="var(--panel)"
+            strokeWidth="3"
+            className="grafica-punto"
+          />
         ))}
         {datos.map(
           (d, i) =>
             i % cada === 0 && (
-              <text key={d.dia} x={x(i)} y={ALTO - 8} className="grafica-eje" textAnchor="middle">
-                {diaCorto(d.dia)}
+              <text
+                key={d.dia}
+                x={x(i)}
+                y={ALTO - 8}
+                className={`grafica-eje ${pocos ? 'grafica-letra' : ''} ${activo === i ? 'activa' : ''}`}
+                textAnchor="middle"
+              >
+                {pocos ? letraDia(d.dia) : diaCorto(d.dia)}
               </text>
             ),
         )}
-        <line x1={MARGEN.izquierda} x2={ancho - MARGEN.derecha} y1={y(0)} y2={y(0)} className="grafica-base" />
       </svg>
       <Globo globo={activo !== null && { x: puntos[activo][0], y: puntos[activo][1], ...globo(datos[activo]) }} />
     </div>

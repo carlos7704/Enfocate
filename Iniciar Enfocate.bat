@@ -6,6 +6,7 @@ rem   2. Crea los iconos del escritorio si no existen.
 rem   3. Instala lo que haga falta y compila la interfaz.
 rem   4. Abre la app.
 rem Para probar sin camara: abre "Iniciar Enfocate (simulado).bat".
+rem Para ver la app con datos de prueba: "Iniciar Enfocate (demo).bat".
 chcp 65001 >nul
 title Enfocate
 cd /d "%~dp0"
@@ -33,7 +34,7 @@ rem --- 2. Iconos del escritorio (solo si faltan) -----------------------------
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$e = [Environment]::GetFolderPath('Desktop');" ^
   "$w = New-Object -ComObject WScript.Shell;" ^
-  "foreach ($par in @(@('Enfocate', 'Iniciar Enfocate.bat'), @('Enfocate (simulado)', 'Iniciar Enfocate (simulado).bat'))) {" ^
+  "foreach ($par in @(@('Enfocate', 'Iniciar Enfocate.bat'), @('Enfocate (simulado)', 'Iniciar Enfocate (simulado).bat'), @('Enfocate (demo)', 'Iniciar Enfocate (demo).bat'))) {" ^
   "  $ruta = Join-Path $e ($par[0] + '.lnk');" ^
   "  if (-not (Test-Path $ruta)) {" ^
   "    $s = $w.CreateShortcut($ruta);" ^

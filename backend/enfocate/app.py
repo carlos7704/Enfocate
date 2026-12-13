@@ -42,6 +42,15 @@ class Ventana:
         self._en_screamer = False
         self._screamer_puso_completa = False
 
+    def cerrar(self) -> None:
+        """Botón "Salir": cierra la ventana; sin ventana propia, detiene el programa."""
+        if self.ventana:
+            self.ventana.destroy()  # webview.start() termina y main() hace la limpieza
+        else:
+            import _thread
+
+            _thread.interrupt_main()  # como un Ctrl+C
+
     def alternar_pantalla_completa(self) -> bool:
         if self.ventana:
             self.ventana.toggle_fullscreen()
@@ -109,16 +118,26 @@ def main() -> None:
     parser.add_argument("--sin-ventana", action="store_true", help="solo el servidor (para pruebas)")
     parser.add_argument("--semilla", type=int, default=None, help="hace repetible el limite secreto")
     parser.add_argument("--db", type=str, default=None, help="ruta de la base de datos")
+    parser.add_argument("--demo", action="store_true", help="usa una base aparte con 2 semanas de datos inventados (para ver cómo se ve)")
     args = parser.parse_args()
 
     reglas = cargar("reglas")
     economia = cargar("economia")
     puerto = reglas["servidor"]["puerto"]
 
+    if args.demo:
+        args.simulado = True  # en demo la cámara se simula con botones
     ruta_db = Path(args.db) if args.db else (
-        RUTA_POR_DEFECTO.with_name("enfocate_simulado.db") if args.simulado else RUTA_POR_DEFECTO
+        RUTA_POR_DEFECTO.with_name("enfocate_demo.db") if args.demo
+        else RUTA_POR_DEFECTO.with_name("enfocate_simulado.db") if args.simulado
+        else RUTA_POR_DEFECTO
     )
     db = BaseDatos(ruta_db)
+    if args.demo:
+        from enfocate.demo import sembrar
+
+        if sembrar(db):
+            print("Modo demo: llené una base aparte con 2 semanas de datos inventados.")
     abandonadas = db.marcar_abandonadas(datetime.now())
     if abandonadas:
         print(f"Aviso: {abandonadas} sesion(es) quedaron abiertas la ultima vez y se perdieron sus monedas.")
@@ -146,7 +165,7 @@ def main() -> None:
 
     url = f"http://127.0.0.1:{puerto}"
     print(f"Enfocate corriendo en {url}  (base de datos: {ruta_db})")
-    print(f"Modo: {controlador.modo}{' | SIMULADO' if args.simulado else ''}")
+    print(f"Modo: {controlador.modo}{' | DEMO' if args.demo else ' | SIMULADO' if args.simulado else ''}")
     if not FRONTEND_DIST.joinpath("index.html").is_file():
         print("Aviso: falta compilar la interfaz (cd frontend; npm install; npm run build).")
 

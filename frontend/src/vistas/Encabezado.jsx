@@ -16,7 +16,7 @@ const SECCIONES = [
   ['ajustes', 'Ajustes', 'engrane'],
 ]
 
-export default function Encabezado({ perfil, vista, setVista, enSesion, conectado, tema, setTema }) {
+export default function Encabezado({ perfil, vista, setVista, enSesion, conectado, tema, setTema, pedirSalir }) {
   const [silencio, setSilencio] = useState(estaSilenciado())
   const [sube, setSube] = useState(false)
   const monedasRef = useRef(null)
@@ -64,6 +64,10 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
               </button>
             ))}
           </nav>
+          <button className="boton-salir" data-sfx="tab" onClick={pedirSalir}>
+            <Icono nombre="salir" tamano={30} />
+            <span>Salir</span>
+          </button>
         </aside>
       )}
       <header className="encabezado">
