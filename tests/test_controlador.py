@@ -209,21 +209,18 @@ def test_tienda_respeta_nivel_saldo_y_limites():
     assert c.comprar("radar")["strikes"] == 0
     with pytest.raises(ErrorJuego, match="sesión"):
         c.comprar("radar")  # 1 por sesión
-    with pytest.raises(ErrorJuego, match="fuera de la sesión"):
-        c.comprar("videojuegos_30min")
     assert c.db.saldo() == 70
 
 
-def test_recompensa_real_fuera_de_sesion_y_skin_permanente():
+def test_skin_permanente():
     c, _ = crear()
     dar_monedas(c, 1000)
-    c.comprar("videojuegos_30min")
     c.comprar("skin")
     with pytest.raises(ErrorJuego, match="tuyo"):
         c.comprar("skin")
     with pytest.raises(ErrorJuego, match="sesión"):
         c.comprar("escudo")  # solo durante una sesión
-    assert c.db.saldo() == 1000 - 150 - 300
+    assert c.db.saldo() == 1000 - 300
     assert c.perfil()["skin"] is True
 
 
@@ -286,3 +283,32 @@ def test_falso_positivo_queda_registrado():
     avanzar(c, reloj, 30 * 60, paso=10)
     c.cerrar(True)
     assert c.metricas()[0]["falsos_positivos"] == 1
+
+
+def test_tienda_personalizada():
+    c, _ = crear()
+    dar_monedas(c, 1000)
+    with pytest.raises(ErrorJuego, match="Tienda personalizada"):
+        c.crear_recompensa({"nombre": "Pizza", "precio": 50})
+    assert c.recompensas() == {"abierta": False, "recompensas": []}
+    c.comprar("tienda_personalizada")
+    assert c.perfil()["tienda_personalizada"] is True
+    r = c.crear_recompensa({"nombre": "Pizza", "icono": "🍕", "precio": 200, "limite": 1, "periodo": "semana"})
+    pizza = r["recompensas"][0]
+    assert pizza["disponible"] and pizza["usadas"] == 0
+    with pytest.raises(ErrorJuego, match="nombre"):
+        c.crear_recompensa({"nombre": "  ", "precio": 5})
+    with pytest.raises(ErrorJuego, match="imagen"):
+        c.crear_recompensa({"nombre": "x", "precio": 5, "imagen": "javascript:alert(1)"})
+    saldo = c.db.saldo()
+    c.canjear_recompensa(pizza["id"])
+    assert c.db.saldo() == saldo - 200
+    with pytest.raises(ErrorJuego, match="esta semana"):
+        c.canjear_recompensa(pizza["id"])  # límite 1 por semana
+    c.editar_recompensa(pizza["id"], {"limite": None, "periodo": None})
+    c.canjear_recompensa(pizza["id"])  # ya sin límite
+    c.iniciar("x", 30)
+    with pytest.raises(ErrorJuego, match="sesión"):
+        c.canjear_recompensa(pizza["id"])
+    c.borrar_recompensa(pizza["id"])
+    assert c.recompensas()["recompensas"] == []

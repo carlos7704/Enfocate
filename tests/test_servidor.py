@@ -50,7 +50,7 @@ def test_errores_de_reglas_salen_como_400(cliente):
 def test_perfil_y_meta_semanal(cliente):
     perfil = cliente.post("/api/jefe-semanal", json={"horas": 8}).json()
     assert perfil["meta_semanal_horas"] == 8
-    assert len(perfil["tienda"]) == 8
+    assert len(perfil["tienda"]) == 7
 
 
 def test_simulador_y_media(cliente):

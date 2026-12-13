@@ -106,18 +106,11 @@
       "efecto": "Absorbe el siguiente strike: no cuenta ni baja el combo"
     },
     {
-      "id": "episodio_serie",
-      "precio": 120,
-      "limite": "fuera_de_sesion",
+      "id": "tienda_personalizada",
+      "precio": 100,
+      "limite": "permanente",
       "nivel": 1,
-      "efecto": "Recompensa real"
-    },
-    {
-      "id": "videojuegos_30min",
-      "precio": 150,
-      "limite": "fuera_de_sesion",
-      "nivel": 1,
-      "efecto": "Recompensa real"
+      "efecto": "Abre tu propia tienda: crea recompensas reales con icono, imagen, precio y límites"
     },
     {
       "id": "skin",

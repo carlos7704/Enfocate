@@ -75,6 +75,18 @@ CREATE TABLE IF NOT EXISTS tareas (
     minutos_estudiados REAL DEFAULT 0,
     orden INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS recompensas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- tienda personalizada: premios reales que inventa Carlos
+    nombre TEXT NOT NULL,
+    descripcion TEXT NOT NULL DEFAULT '',
+    icono TEXT NOT NULL DEFAULT '🎁',
+    imagen TEXT,                           -- data URL de una imagen pequeña (opcional)
+    precio INTEGER NOT NULL,
+    limite INTEGER,                        -- cuántas veces por periodo (NULL = sin límite)
+    periodo TEXT,                          -- dia | semana | mes
+    creada TEXT NOT NULL,
+    borrada INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS congelados (
     fecha TEXT PRIMARY KEY        -- días salvados con un congelador de racha
 );
@@ -303,6 +315,47 @@ class BaseDatos:
             sql += " AND substr(obtenido, 1, 10) = ?"
             parametros.append(dia.isoformat())
         return int(self._consultar(sql, tuple(parametros))[0]["n"])
+
+    # --- Tienda personalizada ---------------------------------------------------
+
+    CAMPOS_RECOMPENSA = ("nombre", "descripcion", "icono", "imagen", "precio", "limite", "periodo")
+
+    def recompensas(self) -> list[dict]:
+        return [dict(f) for f in self._consultar("SELECT * FROM recompensas WHERE borrada = 0 ORDER BY id")]
+
+    def recompensa(self, recompensa_id: int) -> dict | None:
+        filas = self._consultar("SELECT * FROM recompensas WHERE id = ? AND borrada = 0", (recompensa_id,))
+        return dict(filas[0]) if filas else None
+
+    def crear_recompensa(self, datos: dict, momento: datetime) -> int:
+        campos = [c for c in self.CAMPOS_RECOMPENSA if c in datos]
+        return self._ejecutar(
+            f"INSERT INTO recompensas ({', '.join(campos)}, creada) VALUES ({', '.join('?' for _ in campos)}, ?)",
+            (*[datos[c] for c in campos], momento.isoformat(timespec="seconds")),
+        ).lastrowid
+
+    def editar_recompensa(self, recompensa_id: int, datos: dict) -> None:
+        campos = [c for c in self.CAMPOS_RECOMPENSA if c in datos]
+        if campos:
+            self._ejecutar(
+                f"UPDATE recompensas SET {', '.join(f'{c} = ?' for c in campos)} WHERE id = ?",
+                (*[datos[c] for c in campos], recompensa_id),
+            )
+
+    def borrar_recompensa(self, recompensa_id: int) -> None:
+        # Se marca como borrada para que el historial de monedas siga teniendo sentido.
+        self._ejecutar("UPDATE recompensas SET borrada = 1 WHERE id = ?", (recompensa_id,))
+
+    def canjes_desde(self, recompensa_id: int, desde: datetime) -> int:
+        filas = self._consultar(
+            "SELECT COUNT(*) AS n FROM movimientos WHERE motivo = ? AND momento >= ?",
+            (f"recompensa:{recompensa_id}", desde.isoformat(timespec="seconds")),
+        )
+        return int(filas[0]["n"])
+
+    def canjes_totales(self, recompensa_id: int) -> int:
+        filas = self._consultar("SELECT COUNT(*) AS n FROM movimientos WHERE motivo = ?", (f"recompensa:{recompensa_id}",))
+        return int(filas[0]["n"])
 
     # --- Ajustes y racha --------------------------------------------------------
 

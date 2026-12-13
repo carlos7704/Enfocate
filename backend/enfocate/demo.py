@@ -66,6 +66,17 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
     db.agregar_articulo("congelador_racha", ahora - timedelta(days=4), None)
     db.agregar_movimiento(ahora - timedelta(days=15), -100, 0, "compra:congelador_racha")
     db.agregar_articulo("congelador_racha", ahora - timedelta(days=15), None, usado=True)
+    # Tienda personalizada abierta con recompensas que inventó el usuario.
+    db.agregar_movimiento(ahora - timedelta(days=20), -100, 0, "compra:tienda_personalizada")
+    db.agregar_articulo("tienda_personalizada", ahora - timedelta(days=20), None)
+    for datos in [
+        {"nombre": "Un episodio de mi serie", "descripcion": "Solo uno, ¡de verdad!", "icono": "📺", "precio": 120, "limite": 1, "periodo": "dia"},
+        {"nombre": "30 min de videojuegos", "descripcion": "Después de terminar la tarea del día", "icono": "🎮", "precio": 150, "limite": 2, "periodo": "semana"},
+        {"nombre": "Pedir pizza", "descripcion": "Premio grande del mes", "icono": "🍕", "precio": 600, "limite": 1, "periodo": "mes"},
+        {"nombre": "Café de la cafetería", "descripcion": "", "icono": "☕", "precio": 80},
+    ]:
+        db.crear_recompensa(datos, ahora - timedelta(days=19))
+    db.agregar_movimiento(ahora - timedelta(days=2), -120, 0, "recompensa:1")
     escuela = db.crear_lista("Escuela", ahora - timedelta(days=5))
     for texto, mins, hecha in [
         ("Ejercicios 1-10 de cálculo", 50, True), ("Leer artículo de redes neuronales", 25, False),

@@ -32,8 +32,7 @@ export const ARTICULOS = {
   potenciador: { nombre: 'Potenciador', icono: '⚡' },
   congelador_racha: { nombre: 'Congelador de racha', icono: '🧊' },
   escudo: { nombre: 'Escudo', icono: '🛡️' },
-  episodio_serie: { nombre: 'Episodio de serie', icono: '📺' },
-  videojuegos_30min: { nombre: '30 min de videojuegos', icono: '🎮' },
+  tienda_personalizada: { nombre: 'Tienda personalizada', icono: '🏪' },
   skin: { nombre: 'Paleta de colores', icono: '🎨' },
 }
 

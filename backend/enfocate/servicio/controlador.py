@@ -10,6 +10,7 @@ Fases: inicio -> activa <-> pausada -> por_cerrar -> inicio
 
 import copy
 import json
+import re
 import random
 import threading
 import time
@@ -812,7 +813,7 @@ class Controlador:
                 self.db.registrar_evento(self.sesion_id, ahora, "radar")
                 return respuesta
 
-            usado_al_comprar = articulo_id not in ("congelador_racha", "skin")
+            usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada")
             self.db.agregar_movimiento(ahora, -articulo["precio"], 0, f"compra:{articulo_id}", self.sesion_id)
             self.db.agregar_articulo(articulo_id, ahora, self.sesion_id, usado=usado_al_comprar)
             self.db.registrar_evento(self.sesion_id, ahora, "compra", articulo_id)
@@ -834,11 +835,128 @@ class Controlador:
                 respuesta["mensaje"] = f"+{articulo['minutos']} min de pausa."
             elif articulo_id == "congelador_racha":
                 respuesta["mensaje"] = "Congelador guardado: salvará tu racha si fallas un día."
+            elif articulo_id == "tienda_personalizada":
+                respuesta["mensaje"] = "¡Tu tienda está abierta! Crea tu primera recompensa abajo."
             elif articulo_id == "skin":
                 respuesta["mensaje"] = "¡Colores desbloqueados! Personalízalos en Ajustes → Colores."
             else:
                 respuesta["mensaje"] = f"Canjeado: {articulo['efecto']}. Disfrútalo."
             return respuesta
+
+    # ------------------------------------------------------------------ tienda personalizada
+
+    PERIODOS = {"dia": "hoy", "semana": "esta semana", "mes": "este mes"}
+    MAX_IMAGEN = 1_500_000  # caracteres del data URL (~1 MB de imagen)
+
+    def _requiere_tienda_propia(self) -> None:
+        if not self.db.articulos("tienda_personalizada"):
+            raise ErrorJuego("Primero compra la Tienda personalizada.")
+
+    def _inicio_periodo(self, periodo: str) -> datetime:
+        hoy = self._ahora_dt().date()
+        if periodo == "semana":
+            hoy -= timedelta(days=hoy.weekday())
+        elif periodo == "mes":
+            hoy = hoy.replace(day=1)
+        return datetime.combine(hoy, datetime.min.time())
+
+    def _limpiar_recompensa(self, datos: dict, nueva: bool) -> dict:
+        limpio = {}
+        if "nombre" in datos or nueva:
+            nombre = str(datos.get("nombre", "")).strip()
+            if not 1 <= len(nombre) <= 60:
+                raise ErrorJuego("Ponle un nombre (máximo 60 letras).")
+            limpio["nombre"] = nombre
+        if "descripcion" in datos:
+            limpio["descripcion"] = str(datos["descripcion"] or "").strip()[:200]
+        if "icono" in datos:
+            icono = str(datos["icono"] or "🎁").strip()
+            if not 1 <= len(icono) <= 16:
+                raise ErrorJuego("Ese icono no es válido.")
+            limpio["icono"] = icono
+        if "imagen" in datos:
+            imagen = datos["imagen"] or None
+            if imagen is not None:
+                if not isinstance(imagen, str) or not re.match(r"^data:image/(png|jpeg|webp|gif);base64,", imagen):
+                    raise ErrorJuego("La imagen debe ser PNG, JPG, WEBP o GIF.")
+                if len(imagen) > self.MAX_IMAGEN:
+                    raise ErrorJuego("La imagen es muy pesada (máximo 1 MB).")
+            limpio["imagen"] = imagen
+        if "precio" in datos or nueva:
+            try:
+                precio = int(datos.get("precio"))
+            except (TypeError, ValueError):
+                raise ErrorJuego("El precio debe ser un número.") from None
+            if not 1 <= precio <= 100_000:
+                raise ErrorJuego("El precio va de 1 a 100,000 monedas.")
+            limpio["precio"] = precio
+        if "limite" in datos or "periodo" in datos or nueva:
+            limite, periodo = datos.get("limite"), datos.get("periodo")
+            if limite in (None, "", 0) or periodo in (None, ""):
+                limpio["limite"], limpio["periodo"] = None, None
+            else:
+                try:
+                    limite = int(limite)
+                except (TypeError, ValueError):
+                    raise ErrorJuego("El límite debe ser un número.") from None
+                if not 1 <= limite <= 99 or periodo not in self.PERIODOS:
+                    raise ErrorJuego("El límite va de 1 a 99 por día, semana o mes.")
+                limpio["limite"], limpio["periodo"] = limite, periodo
+        return limpio
+
+    def _con_estado(self, r: dict, saldo: int) -> dict:
+        motivo = None
+        usadas = None
+        if r["limite"]:
+            usadas = self.db.canjes_desde(r["id"], self._inicio_periodo(r["periodo"]))
+            if usadas >= r["limite"]:
+                motivo = f"Ya lo canjeaste {r['limite']} vez/veces {self.PERIODOS[r['periodo']]}"
+        if motivo is None and self.fase != "inicio":
+            motivo = "Canjéalo al terminar la sesión"
+        if motivo is None and saldo < r["precio"]:
+            motivo = f"Te faltan {r['precio'] - saldo} monedas"
+        return {**r, "usadas": usadas, "canjes": self.db.canjes_totales(r["id"]), "disponible": motivo is None, "motivo": motivo}
+
+    def recompensas(self) -> dict:
+        with self._lock:
+            abierta = bool(self.db.articulos("tienda_personalizada"))
+            saldo = self.db.saldo()
+            return {"abierta": abierta, "recompensas": [self._con_estado(r, saldo) for r in self.db.recompensas()] if abierta else []}
+
+    def crear_recompensa(self, datos: dict) -> dict:
+        with self._lock:
+            self._requiere_tienda_propia()
+            if len(self.db.recompensas()) >= 60:
+                raise ErrorJuego("Ya tienes 60 recompensas: borra alguna primero.")
+            self.db.crear_recompensa(self._limpiar_recompensa(datos, nueva=True), self._ahora_dt())
+        return self.recompensas()
+
+    def editar_recompensa(self, recompensa_id: int, datos: dict) -> dict:
+        with self._lock:
+            self._requiere_tienda_propia()
+            if not self.db.recompensa(recompensa_id):
+                raise ErrorJuego("Esa recompensa no existe.")
+            self.db.editar_recompensa(recompensa_id, self._limpiar_recompensa(datos, nueva=False))
+        return self.recompensas()
+
+    def borrar_recompensa(self, recompensa_id: int) -> dict:
+        with self._lock:
+            self._requiere_tienda_propia()
+            self.db.borrar_recompensa(recompensa_id)
+        return self.recompensas()
+
+    def canjear_recompensa(self, recompensa_id: int) -> dict:
+        with self._lock:
+            self._requiere_tienda_propia()
+            r = self.db.recompensa(recompensa_id)
+            if not r:
+                raise ErrorJuego("Esa recompensa no existe.")
+            estado = self._con_estado(r, self.db.saldo())
+            if estado["motivo"]:
+                raise ErrorJuego(estado["motivo"] + ".")
+            self.db.agregar_movimiento(self._ahora_dt(), -r["precio"], 0, f"recompensa:{recompensa_id}")
+            mensaje = f"¡Canjeado: {r['nombre']}! Disfrútalo, te lo ganaste."
+        return {**self.recompensas(), "mensaje": mensaje}
 
     def marcar_falso_positivo(self) -> None:
         with self._lock:
@@ -906,6 +1024,7 @@ class Controlador:
                 "congeladores": len(self.db.articulos("congelador_racha", sin_usar=True)),
                 "radares_gratis": len(self.db.articulos("radar", sin_usar=True)),
                 "skin": bool(self.db.articulos("skin")),
+                "tienda_personalizada": bool(self.db.articulos("tienda_personalizada")),
                 "meta_semanal_horas": meta,
                 "horas_semana": round(self._horas_semana(hoy), 2),
                 "jefe_cobrado": self.db.existe_movimiento(f"jefe_semanal:{self._semana(hoy)}"),

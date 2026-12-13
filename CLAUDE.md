@@ -63,3 +63,4 @@ cd backend; python -m enfocate.app --simulado
 
 En macOS o Linux: `source .venv/bin/activate`.
 - Arranque con poca fricción (`frontend/src/arranque.js`): "Empezar ya" del menú inicia al instante con el primer pendiente o la última misión (Enter en el menú); el resumen tiene "Otra ronda"; Inicio recuerda los minutos. Paletas de colores en `frontend/src/temas.js` (artículo `skin` = "Paleta de colores", sección Colores en Ajustes; se guarda en localStorage).
+- Tienda personalizada: artículo `tienda_personalizada` (permanente) abre "Tu tienda" bajo la tienda del juego. Recompensas en la tabla `recompensas` (borrado lógico); cada canje es un movimiento `recompensa:<id>` y los límites por día/semana/mes se cuentan con esos movimientos. Solo se canjea fuera de sesión. UI en `frontend/src/vistas/TiendaPropia.jsx` (imagen reducida a 480 px webp en el navegador). "Empezar ya" abre `ArranqueRapido.jsx` (elegir pendiente o escribir misión).

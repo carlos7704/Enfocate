@@ -2,8 +2,9 @@ import { ARTICULOS } from '../api.js'
 import { estallido } from '../efectos.js'
 import { sfx } from '../sonido.js'
 import Icono from '../Icono.jsx'
+import TiendaPropia from './TiendaPropia.jsx'
 
-export default function Tienda({ perfil, accion, avisar }) {
+export default function Tienda({ perfil, accion, avisar, recargarPerfil }) {
   if (!perfil) return null
   async function comprar(id, boton) {
     const r = await accion('/api/tienda/comprar', { articulo: id })
@@ -31,6 +32,7 @@ export default function Tienda({ perfil, accion, avisar }) {
           </div>
         ))}
       </div>
+      <TiendaPropia perfil={perfil} avisar={avisar} recargarPerfil={recargarPerfil} />
     </div>
   )
 }

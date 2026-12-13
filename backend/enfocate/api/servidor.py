@@ -186,6 +186,26 @@ def crear_app(
     def borrar_hechas(lista_id: int):
         return accion(c.borrar_hechas, lista_id)
 
+    @app.get("/api/recompensas")
+    def recompensas():
+        return c.recompensas()
+
+    @app.post("/api/recompensas")
+    def crear_recompensa(datos: dict):
+        return accion(c.crear_recompensa, datos)
+
+    @app.post("/api/recompensas/{recompensa_id}")
+    def editar_recompensa(recompensa_id: int, datos: dict):
+        return accion(c.editar_recompensa, recompensa_id, datos)
+
+    @app.post("/api/recompensas/{recompensa_id}/borrar")
+    def borrar_recompensa(recompensa_id: int):
+        return accion(c.borrar_recompensa, recompensa_id)
+
+    @app.post("/api/recompensas/{recompensa_id}/canjear")
+    def canjear_recompensa(recompensa_id: int):
+        return accion(c.canjear_recompensa, recompensa_id)
+
     @app.post("/api/tareas")
     def agregar_tarea(datos: NuevaTarea):
         return accion(c.agregar_tarea, datos.lista_id, datos.texto, datos.minutos)
