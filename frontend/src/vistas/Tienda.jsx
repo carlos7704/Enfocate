@@ -18,8 +18,8 @@ export default function Tienda({ perfil, accion, avisar }) {
       <h1>Tienda · <span className="saldo-grande"><Icono nombre="moneda" tamano={30} /> {perfil.saldo}</span></h1>
       <p className="nota">Los artículos de sesión (radar, escudo, potenciador, pausa extra) se compran durante una sesión.</p>
       <div className="rejilla">
-        {perfil.tienda.map((a) => (
-          <div key={a.id} className={`tarjeta articulo ${a.desbloqueado ? '' : 'bloqueado'}`}>
+        {perfil.tienda.map((a, i) => (
+          <div key={a.id} className={`tarjeta articulo carta repartida ${a.desbloqueado ? '' : 'bloqueado'}`} style={{ '--i': i }}>
             <div className="icono">{a.desbloqueado ? ARTICULOS[a.id]?.icono : '🔒'}</div>
             <h3>{ARTICULOS[a.id]?.nombre || a.id}</h3>
             <p>{a.efecto}</p>

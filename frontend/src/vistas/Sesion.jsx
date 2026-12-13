@@ -153,7 +153,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       <div className="indicadores">
         {estado.modo !== 'linea_base' && (
           <>
-            <div ref={comboRef} className={`tarjeta indicador combo ${rebota === 'combo' ? 'sube' : ''}`}>
+            <div ref={comboRef} className={`tarjeta indicador carta combo ${rebota === 'combo' ? 'sube' : ''}`}>
               <div className="valor"><Icono nombre="rayo" tamano={28} />x{estado.multiplicador}</div>
               <div className="medidor-combo" title="Se llena mientras sigues enfocado sin strikes">
                 {ESCALONES_COMBO.map((m) => (
@@ -171,26 +171,26 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
                   : ' · ¡MÁXIMO!'}
               </div>
             </div>
-            <div ref={monedasRef} className={`tarjeta indicador monedas ${rebota === 'monedas' ? 'sube' : ''}`}>
+            <div ref={monedasRef} className={`tarjeta indicador carta monedas ${rebota === 'monedas' ? 'sube' : ''}`}>
               <div className="valor"><Icono nombre="moneda" tamano={28} /><Contador valor={estado.monedas_sesion} /></div>
               <div className="etiqueta">Monedas de esta sesión</div>
             </div>
           </>
         )}
-        <div className="tarjeta indicador">
+        <div className="tarjeta indicador carta">
           <div className="valor" style={{ color: estado.porcentaje_enfocado >= 80 ? 'var(--bueno)' : estado.porcentaje_enfocado >= 50 ? 'var(--aviso)' : 'var(--malo)' }}>
-            <Contador valor={estado.porcentaje_enfocado} />%
+            <Contador valor={estado.porcentaje_enfocado} golpe={false} />%
           </div>
           <div className="etiqueta">Tiempo enfocado</div>
         </div>
         {estado.escudo_activo && (
-          <div className="tarjeta indicador bueno">
+          <div className="tarjeta indicador carta bueno">
             <div className="valor">🛡️</div>
             <div className="etiqueta">Escudo listo</div>
           </div>
         )}
         {estado.potenciador_restante_s > 0 && (
-          <div className="tarjeta indicador bueno">
+          <div className="tarjeta indicador carta bueno">
             <div className="valor">⚡ {reloj(estado.potenciador_restante_s)}</div>
             <div className="etiqueta">Potenciador x2</div>
           </div>

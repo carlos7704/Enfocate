@@ -113,7 +113,7 @@ export default function App() {
 
   useEffect(() => {
     document.body.className = tema === 'neon' && perfil?.skin ? 'tema-neon' : ''
-    if (localStorage.getItem('crt') !== '1') document.body.classList.add('sin-crt')
+    if (localStorage.getItem('crt') === '0') document.body.classList.add('sin-crt')
     localStorage.setItem('tema', tema)
   }, [tema, perfil])
 

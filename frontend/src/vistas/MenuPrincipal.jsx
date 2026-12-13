@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pixel } from '../pixel.jsx'
+import Ondula from '../Ondula.jsx'
 import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
 import Icono from '../Icono.jsx'
@@ -42,7 +42,7 @@ export default function MenuPrincipal({ perfil, elegir }) {
   return (
     <div className="menu-principal">
       <h1 className="titulo-juego">
-        <Pixel>enfócate</Pixel>
+        <Ondula texto="enfócate" />
       </h1>
       <div className="menu-mascota">
         <Mascota animo="feliz" tamano={120} />
@@ -53,7 +53,8 @@ export default function MenuPrincipal({ perfil, elegir }) {
           <button
             key={id}
             data-sfx={id === 'inicio' ? 'ninguno' : 'tab'}
-            className={`opcion-menu ${i === 0 ? 'opcion-iniciar' : ''} ${marcada === i ? 'marcada' : ''}`}
+            className={`opcion-menu repartida ${i === 0 ? 'opcion-iniciar' : ''} ${marcada === i ? 'marcada' : ''}`}
+            style={{ '--i': i }}
             onMouseEnter={() => setMarcada(i)}
             onClick={() => elegir(id)}
           >

@@ -1,3 +1,4 @@
+import Ondula from '../Ondula.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { DESGLOSE, nivelParaXp, reloj, xpParaNivel } from '../api.js'
 import { confeti, estallido, letrero } from '../efectos.js'
@@ -120,14 +121,14 @@ export default function Resumen({ resumen, alCerrar }) {
   return (
     <div className="tarjeta resumen" onClick={saltarAnimacion}>
       <Mascota animo={gano || lineaBase ? 'celebrando' : 'triste'} tamano={84} />
-      <h1 className={gano ? 'titulo-victoria' : ''}>{gano ? '¡Sesión superada!' : 'Fin de la partida'}</h1>
+      <h1 className={gano ? 'titulo-victoria' : ''}><Ondula texto={gano ? '¡Sesión superada!' : 'Fin de la partida'} /></h1>
       <p className="mision">
         🎯 {resumen.mision} {resumen.mision_cumplida ? '✅' : ''}
       </p>
       {resumen.tarea_completada && <p className="tarea-tachada">📋 Tachada de tus pendientes</p>}
 
       {!lineaBase && etapa >= ETAPAS.monedas && (
-        <div ref={totalRef} className="total-monedas aparece">
+        <div ref={totalRef} className="total-monedas explota">
           +{monedas} <Icono nombre="moneda" tamano={52} />
         </div>
       )}

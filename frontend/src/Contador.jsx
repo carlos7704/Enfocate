@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 
 // Número que "corre" hasta su nuevo valor en vez de cambiar de golpe,
-// como los marcadores de los videojuegos.
-export default function Contador({ valor, duracion = 600, decimales = 0, formato, desdeCero = false }) {
+// como los marcadores de los videojuegos. Cuando sube, da un golpe: crece,
+// se ladea y se acomoda (clase "golpe" en estilos.css).
+export default function Contador({ valor, duracion = 600, decimales = 0, formato, desdeCero = false, golpe = true }) {
   const inicial = desdeCero ? 0 : valor
   const [mostrado, setMostrado] = useState(inicial)
+  const [golpes, setGolpes] = useState(0)
   const desde = useRef(inicial)
   const actual = useRef(inicial)
+  const previo = useRef(valor)
 
   useEffect(() => {
     if (typeof valor !== 'number' || Number.isNaN(valor)) return
+    if (golpe && typeof previo.current === 'number' && valor > previo.current) setGolpes((g) => g + 1)
+    previo.current = valor
     desde.current = actual.current
     const inicio = performance.now()
     let marco
@@ -23,8 +28,15 @@ export default function Contador({ valor, duracion = 600, decimales = 0, formato
     }
     marco = requestAnimationFrame(paso)
     return () => cancelAnimationFrame(marco)
-  }, [valor, duracion])
+  }, [valor, duracion, golpe])
 
   const numero = typeof mostrado === 'number' ? Number(mostrado.toFixed(decimales)) : mostrado
-  return <>{formato ? formato(numero) : numero}</>
+  const texto = formato ? formato(numero) : numero
+  if (!golpe) return <>{texto}</>
+  // La llave cambia con cada golpe para que la animación vuelva a empezar.
+  return (
+    <span key={golpes} className={`contador ${golpes ? 'golpe' : ''}`}>
+      {texto}
+    </span>
+  )
 }

@@ -2,6 +2,7 @@
 // Se dibujan encima de todo con elementos temporales que se borran solos.
 import { sfx } from './sonido.js'
 import { llenarPixel } from './pixel.jsx'
+import { llenarOndula } from './Ondula.jsx'
 
 const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -59,7 +60,7 @@ export function textoFlotante(origen, texto, tipo = 'bueno') {
 export function letrero(texto, tipo = 'bueno') {
   const l = document.createElement('div')
   l.className = `letrero ${tipo}`
-  llenarPixel(l, texto)
+  llenarOndula(l, texto)
   capa().appendChild(l)
   setTimeout(() => l.remove(), 1800)
 }
@@ -116,7 +117,7 @@ export function activarRespuestasGlobales() {
 export function confeti(cantidad = 90) {
   if (sinMovimiento()) return
   const c = capa()
-  const colores = ['#ffc800', '#1cb0f6', '#ff4b4b', '#58cc02', '#ce82ff', '#ff9600']
+  const colores = ['#fdb53a', '#2c9df0', '#f2574b', '#43c28e', '#b77cf2', '#ffffff']
   for (let i = 0; i < cantidad; i++) {
     const p = document.createElement('span')
     p.className = 'confeti'

@@ -146,7 +146,7 @@ export default function Ajustes({ avisar }) {
   const [efectos, setEfectos] = useState(volumenEfectos())
   const [musica, setMusica] = useState(modoMusica())
   const [volMusica, setVolMusica] = useState(volumenMusica())
-  const [crt, setCrt] = useState(localStorage.getItem('crt') === '1')
+  const [crt, setCrt] = useState(localStorage.getItem('crt') !== '0')
 
   useEffect(() => {
     obtener('/api/ajustes')

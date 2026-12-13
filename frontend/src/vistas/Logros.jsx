@@ -21,8 +21,8 @@ export default function Logros() {
         {logros.map((l, i) => (
           <div
             key={l.id}
-            className={`tarjeta medalla ${l.cumplido ? 'obtenida' : 'pendiente'}`}
-            style={{ animationDelay: `${i * 40}ms` }}
+            className={`tarjeta medalla carta repartida ${l.cumplido ? 'obtenida' : 'pendiente'}`}
+            style={{ '--i': Math.min(i, 16) }}
           >
             <div className="medalla-icono">{l.cumplido ? l.icono : '🔒'}</div>
             <h3>{l.nombre}</h3>

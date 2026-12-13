@@ -44,7 +44,7 @@ function ValorAnimado({ texto }) {
 
 function Tarjeta({ etiqueta, valor, detalle }) {
   return (
-    <div className="tarjeta kpi">
+    <div className="tarjeta kpi carta">
       <div className="kpi-etiqueta">{etiqueta}</div>
       <div className="kpi-valor">{typeof valor === 'number' ? <Contador valor={valor} duracion={900} desdeCero decimales={Number.isInteger(valor) ? 0 : 1} /> : <ValorAnimado texto={valor} />}</div>
       {detalle && <div className="kpi-detalle">{detalle}</div>}
