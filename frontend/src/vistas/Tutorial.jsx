@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pixel } from '../pixel.jsx'
 import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
+import { t } from '../idioma.js'
 
 export const CLAVE_TUTORIAL = 'enfocate_tutorial_visto'
 
@@ -73,13 +74,13 @@ export default function Tutorial({ alCerrar }) {
           <Mascota animo={p.animo} tamano={96} sinGlobo />
         </div>
         <h2>
-          <Pixel>{p.titulo}</Pixel>
+          <Pixel>{t(p.titulo)}</Pixel>
         </h2>
-        <p>{p.texto}</p>
+        <p>{t(p.texto)}</p>
         <div className="tutorial-extras">
           {p.extra.map((x, i) => (
             <span key={x} style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
-              {x}
+              {t(x)}
             </span>
           ))}
         </div>
@@ -90,10 +91,10 @@ export default function Tutorial({ alCerrar }) {
         </div>
         <div className="acciones">
           <button className="chico" data-sfx="ninguno" onClick={saltar}>
-            Saltar
+            {t('Saltar')}
           </button>
           <button className="primario" data-sfx="ninguno" onClick={siguiente}>
-            {ultima ? '¡A jugar!' : 'Siguiente ▸'}
+            {ultima ? t('¡A jugar!') : t('Siguiente') + ' ▸'}
           </button>
         </div>
       </div>

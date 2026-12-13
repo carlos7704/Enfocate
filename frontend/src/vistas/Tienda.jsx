@@ -5,6 +5,7 @@ import { sfx } from '../sonido.js'
 import Icono from '../Icono.jsx'
 import TiendaPropia from './TiendaPropia.jsx'
 import MiScreamer from './MiScreamer.jsx'
+import { t, tServidor } from '../idioma.js'
 
 const DE_SESION = ['radar', 'pausa_extra', 'potenciador', 'escudo']
 const MANTENER_DESDE = 100 // lo que cuesta 100 o más se compra manteniendo presionado
@@ -55,7 +56,7 @@ function BotonCompra({ precio, original, disabled, caro, onComprar, className = 
       <span className="boton-compra-texto">
         {original && original !== precio && <s>{original}</s>}
         {precio} <Icono nombre="moneda" tamano={18} />
-        {mantener && !disabled && <small>{llenando ? '…' : 'mantén'}</small>}
+        {mantener && !disabled && <small>{llenando ? '…' : t('mantén')}</small>}
       </span>
     </button>
   )
@@ -64,11 +65,11 @@ function BotonCompra({ precio, original, disabled, caro, onComprar, className = 
 function Niveles({ hechas, total }) {
   if (!total) return null
   return (
-    <span className="niveles-articulo" title={`Nivel ${hechas + 1} de ${total + 1}`}>
+    <span className="niveles-articulo" title={t('Nivel {n} de {total}', { n: hechas + 1, total: total + 1 })}>
       {Array.from({ length: total + 1 }, (_, i) => (
         <i key={i} className={i <= hechas ? 'lleno' : ''} />
       ))}
-      <b>NV {hechas + 1}</b>
+      <b>{t('NV {n}', { n: hechas + 1 })}</b>
     </span>
   )
 }
@@ -90,30 +91,30 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
           {a.desbloqueado ? <Icono nombre={info.svg} tamano={34} /> : <Icono nombre="candado" tamano={30} />}
         </div>
         <div className="articulo-titulo">
-          <h3>{info.nombre || a.id}</h3>
+          <h3>{t(info.nombre) || a.id}</h3>
           <Niveles hechas={a.nivel_mejora} total={a.mejoras_total} />
         </div>
       </div>
-      <p>{a.efecto}</p>
+      <p>{t(a.efecto)}</p>
 
       {a.guardados !== null && a.guardados !== undefined && (
-        <div className="ranuras" title="Cuántos tienes guardados">
+        <div className="ranuras" title={t('Cuántos tienes guardados')}>
           {Array.from({ length: a.capacidad }, (_, k) => (
             <span key={k} className={k < a.guardados ? 'llena' : ''}>
               {k < a.guardados && <Icono nombre={info.svg} tamano={18} />}
             </span>
           ))}
           <small>
-            Guardados {a.guardados}/{a.capacidad}
+            {t('Guardados {n}/{total}', { n: a.guardados, total: a.capacidad })}
           </small>
         </div>
       )}
-      {a.id === 'tienda_personalizada' && a.tuyo && <small className="dato-articulo">Espacio para {a.capacidad} recompensa{a.capacidad > 1 ? 's' : ''}</small>}
+      {a.id === 'tienda_personalizada' && a.tuyo && <small className="dato-articulo">{a.capacidad > 1 ? t('Espacio para {n} recompensas', { n: a.capacidad }) : t('Espacio para 1 recompensa')}</small>}
 
       {!a.desbloqueado ? (
         <div className="falta-nivel">
           <span>
-            NIVEL {a.nivel} · te faltan {faltaXp} XP
+            {t('NIVEL {n} · te faltan {xp} XP', { n: a.nivel, xp: faltaXp })}
           </span>
           <div className="barra-xp-mini">
             <i style={{ transform: `scaleX(${Math.min(1, perfil.xp / xpParaNivel(a.nivel))})` }} />
@@ -121,7 +122,7 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
         </div>
       ) : a.tuyo ? (
         <span className="sello-tuyo">
-          <Icono nombre="check" tamano={18} /> Es tuyo
+          <Icono nombre="check" tamano={18} /> {t('Es tuyo')}
         </span>
       ) : (
         (
@@ -133,7 +134,7 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
               caro={caro}
               onComprar={(b) => comprar(a.id, b)}
             />
-            {a.motivo && <small className={`motivo ${caro ? 'falta' : ''}`}>{a.motivo}</small>}
+            {a.motivo && <small className={`motivo ${caro ? 'falta' : ''}`}>{tServidor(a.motivo)}</small>}
           </>
         )
       )}
@@ -144,7 +145,7 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
             <>
               <div className="mejora-fila">
               <span className="mejora-titulo">
-                <Icono nombre="arriba" tamano={16} /> Nv {a.nivel_mejora + 2}: {sig.efecto}
+                <Icono nombre="arriba" tamano={16} /> {t('Nv {n}', { n: a.nivel_mejora + 2 })}: {t(sig.efecto)}
               </span>
               <BotonCompra
                 className="azul"
@@ -154,11 +155,11 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
                 onComprar={(b) => mejorar(a.id, b)}
               />
               </div>
-              {sig.motivo && <small className={`motivo ${sigCara ? 'falta' : ''}`}>{sig.motivo}</small>}
+              {sig.motivo && <small className={`motivo ${sigCara ? 'falta' : ''}`}>{tServidor(sig.motivo)}</small>}
             </>
           ) : (
             <span className="mejora-titulo maximo">
-              <Icono nombre="estrella" tamano={16} /> Nivel máximo
+              <Icono nombre="estrella" tamano={16} /> {t('Nivel máximo')}
             </span>
           )}
         </div>
@@ -172,14 +173,14 @@ function tiempoHastaMedianoche() {
   const fin = new Date(ahora)
   fin.setHours(24, 0, 0, 0)
   const min = Math.ceil((fin - ahora) / 60000)
-  return `${Math.floor(min / 60)} h ${min % 60} min`
+  return t('{h} h {m} min', { h: Math.floor(min / 60), m: min % 60 })
 }
 
 function Oferta({ a, comprar }) {
   const [resta, setResta] = useState(tiempoHastaMedianoche)
   useEffect(() => {
-    const t = setInterval(() => setResta(tiempoHastaMedianoche()), 30000)
-    return () => clearInterval(t)
+    const cambio = setInterval(() => setResta(tiempoHastaMedianoche()), 30000)
+    return () => clearInterval(cambio)
   }, [])
   const info = ARTICULOS[a.id] || {}
   return (
@@ -188,10 +189,10 @@ function Oferta({ a, comprar }) {
         <Icono nombre={a.desbloqueado ? info.svg : 'candado'} tamano={64} />
       </div>
       <div className="oferta-texto">
-        <span className="oferta-etiqueta">Oferta del día · −{Math.round(a.descuento * 100)}%</span>
-        <h2>{info.nombre}</h2>
-        <p>{a.efecto}</p>
-        <small className="nota">Cambia en {resta}.{DE_SESION.includes(a.id) ? ' Cómprala durante una sesión.' : ''}</small>
+        <span className="oferta-etiqueta">{t('Oferta del día')} · −{Math.round(a.descuento * 100)}%</span>
+        <h2>{t(info.nombre)}</h2>
+        <p>{t(a.efecto)}</p>
+        <small className="nota">{t('Cambia en {t}.', { t: resta })}{DE_SESION.includes(a.id) ? ' ' + t('Cómprala durante una sesión.') : ''}</small>
       </div>
       <div className="oferta-compra">
         {a.desbloqueado && !a.tuyo ? (
@@ -203,9 +204,9 @@ function Oferta({ a, comprar }) {
             onComprar={(b) => comprar(a.id, b)}
           />
         ) : (
-          <small className="motivo">{a.tuyo ? 'Ya es tuyo' : `Se desbloquea en nivel ${a.nivel}`}</small>
+          <small className="motivo">{a.tuyo ? t('Ya es tuyo') : t('Se desbloquea en nivel {n}', { n: a.nivel })}</small>
         )}
-        {a.desbloqueado && !a.tuyo && a.motivo && <small className="motivo">{a.motivo}</small>}
+        {a.desbloqueado && !a.tuyo && a.motivo && <small className="motivo">{tServidor(a.motivo)}</small>}
       </div>
     </div>
   )
@@ -218,7 +219,7 @@ export default function Tienda({ perfil, accion, avisar, recargarPerfil }) {
     if (r) {
       sfx('compra')
       estallido(boton, { simbolo: ARTICULOS[id]?.icono || '✨', cantidad: 10 })
-      avisar(r.mensaje, 'bueno')
+      avisar(tServidor(r.mensaje), 'bueno')
     }
   }
   async function mejorar(id, boton) {
@@ -226,7 +227,7 @@ export default function Tienda({ perfil, accion, avisar, recargarPerfil }) {
     if (r) {
       sfx('nivel')
       estallido(boton, { simbolo: '⬆️', cantidad: 12 })
-      avisar(r.mensaje, 'bueno')
+      avisar(tServidor(r.mensaje), 'bueno')
     }
   }
   const oferta = perfil.tienda.find((a) => a.oferta)
@@ -235,15 +236,15 @@ export default function Tienda({ perfil, accion, avisar, recargarPerfil }) {
   return (
     <div className="tienda">
       <h1>
-        Tienda · <span className="saldo-grande"><Icono nombre="moneda" tamano={30} /> {perfil.saldo}</span>
+        {t('Tienda')} · <span className="saldo-grande"><Icono nombre="moneda" tamano={30} /> {perfil.saldo}</span>
       </h1>
 
       {oferta && <Oferta a={oferta} comprar={comprar} />}
 
       <section className="seccion-tienda">
         <div className="seccion-cabeza">
-          <h2>Desbloqueables</h2>
-          <p className="nota">Cómpralos una vez y mejóralos para tener más espacio y más poder.</p>
+          <h2>{t('Desbloqueables')}</h2>
+          <p className="nota">{t('Cómpralos una vez y mejóralos para tener más espacio y más poder.')}</p>
         </div>
         <div className="rejilla">
           {permanentes.map((a, i) => (
@@ -254,8 +255,8 @@ export default function Tienda({ perfil, accion, avisar, recargarPerfil }) {
 
       <section className="seccion-tienda">
         <div className="seccion-cabeza">
-          <h2>Para la sesión</h2>
-          <p className="nota">Se compran mientras estudias (aquí o en la pantalla de la sesión) y duran esa sesión.</p>
+          <h2>{t('Para la sesión')}</h2>
+          <p className="nota">{t('Se compran mientras estudias (aquí o en la pantalla de la sesión) y duran esa sesión.')}</p>
         </div>
         <div className="rejilla">
           {sesion.map((a, i) => (

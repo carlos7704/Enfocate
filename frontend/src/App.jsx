@@ -26,8 +26,11 @@ import MenuPrincipal from './vistas/MenuPrincipal.jsx'
 import ArranqueRapido from './vistas/ArranqueRapido.jsx'
 import Fondo from './vistas/Fondo.jsx'
 import Tutorial, { CLAVE_TUTORIAL } from './vistas/Tutorial.jsx'
+import { t, tServidor, useIdioma } from './idioma.js'
 
 export default function App() {
+  // Al cambiar de idioma se vuelve a dibujar toda la app.
+  useIdioma()
   const [perfil, setPerfil] = useState(null)
   const [vista, setVistaDirecta] = useState('menu')
   const setVista = useCallback((v) => {
@@ -90,18 +93,18 @@ export default function App() {
     (evento) => {
       switch (evento.tipo) {
         case 'strike':
-          avisar(`Strike: ${MOTIVOS[evento.motivo] || evento.motivo}`, 'malo')
+          avisar(t('Strike: {motivo}', { motivo: t(MOTIVOS[evento.motivo]) || evento.motivo }), 'malo')
           setUltimoStrike(Date.now())
           sfx('strike')
           sacudir()
           destello('malo')
-          letrero('¡STRIKE!', 'malo')
+          letrero(t('¡STRIKE!'), 'malo')
           break
         case 'escudo_absorbio':
-          avisar('🛡️ Tu escudo absorbió un strike', 'bueno')
+          avisar('🛡️ ' + t('Tu escudo absorbió un strike'), 'bueno')
           sfx('escudo')
           destello('escudo')
-          letrero('¡BLOQUEADO!', 'info')
+          letrero(t('¡BLOQUEADO!'), 'info')
           recargarPerfil()
           break
         case 'screamer':
@@ -115,7 +118,7 @@ export default function App() {
           })
           break
         case 'aviso':
-          avisar(evento.texto)
+          avisar(tServidor(evento.texto))
           break
         case 'sesion_cerrada':
           // El resumen se encarga de la celebración por etapas.
@@ -125,10 +128,10 @@ export default function App() {
         // Pomodoro: la alarma suena al terminar un bloque y al terminar un descanso.
         case 'bloque_terminado':
           sonarAlarma()
-          letrero(evento.limpio ? '🍅 ¡POMODORO LIMPIO!' : '🍅 ¡POMODORO!', 'info')
+          letrero('🍅 ' + (evento.limpio ? t('¡POMODORO LIMPIO!') : t('¡POMODORO!')), 'info')
           break
         case 'descanso':
-          letrero(evento.largo ? '¡DESCANSO LARGO!' : '¡A DESCANSAR!', 'info')
+          letrero(evento.largo ? t('¡DESCANSO LARGO!') : t('¡A DESCANSAR!'), 'info')
           break
         case 'espera':
           if (evento.siguiente === 'enfoque') sonarAlarma()
@@ -136,13 +139,13 @@ export default function App() {
         case 'bloque':
           if (evento.solo) sonarAlarma()
           sfx('inicio')
-          letrero('¡A ESTUDIAR!', 'info')
+          letrero(t('¡A ESTUDIAR!'), 'info')
           break
         case 'sesion_iniciada':
           // El resumen viejo se limpia cuando ya se ve la sesión (ver más abajo).
           hacerWarp()
           sfx('inicio')
-          letrero('¡A ESTUDIAR!', 'info')
+          letrero(t('¡A ESTUDIAR!'), 'info')
           recargarPerfil()
           break
         default:
@@ -178,7 +181,7 @@ export default function App() {
         recargarPerfil()
         return r
       } catch (error) {
-        avisar(error.message, 'malo')
+        avisar(tServidor(error.message), 'malo')
         sfx('error')
         sacudir('suave')
         return null
@@ -224,7 +227,7 @@ export default function App() {
 
   let contenido
   if (!estado) {
-    contenido = <p className="cargando">Conectando con Enfócate…</p>
+    contenido = <p className="cargando">{t('Conectando con Enfócate…')}</p>
   } else if (enSesion) {
     contenido = (
       <Sesion estado={estado} perfil={perfil} accion={accion} avisar={avisar} ultimoStrike={ultimoStrike} />
@@ -328,13 +331,13 @@ export default function App() {
       />
       {estado?.modo === 'linea_base' && (
         <div className="banda-linea-base">
-          Modo línea base: solo registra en silencio. Sin monedas, sin avisos y sin screamers.
+          {t('Modo línea base: solo registra en silencio. Sin monedas, sin avisos y sin screamers.')}
         </div>
       )}
       <main>
         {estado?.error_camara && enSesion && (
           <div className="tarjeta aviso-camara">
-            ⚠️ {estado.error_camara} Solo se está vigilando la computadora.
+            ⚠️ {tServidor(estado.error_camara)} {t('Solo se está vigilando la computadora.')}
           </div>
         )}
         <div key={claveVista} className="vista-animada">
@@ -368,11 +371,11 @@ export default function App() {
       {preguntarSalir && (
         <div className="modal-fondo" onClick={() => setPreguntarSalir(false)}>
           <div className="tarjeta modal" onClick={(e) => e.stopPropagation()}>
-            <h2>¿Cerrar Enfócate?</h2>
-            <p className="nota">Tus monedas, racha y pendientes quedan guardados.</p>
+            <h2>{t('¿Cerrar Enfócate?')}</h2>
+            <p className="nota">{t('Tus monedas, racha y pendientes quedan guardados.')}</p>
             <div className="acciones">
               <button className="grande" autoFocus onClick={() => setPreguntarSalir(false)}>
-                Quedarme
+                {t('Quedarme')}
               </button>
               <button
                 className="peligro grande"
@@ -383,11 +386,11 @@ export default function App() {
                     await enviar('/api/salir')
                     setCerrada(true)
                   } catch (error) {
-                    avisar(error.message, 'malo')
+                    avisar(tServidor(error.message), 'malo')
                   }
                 }}
               >
-                Cerrar
+                {t('Cerrar')}
               </button>
             </div>
           </div>
@@ -396,8 +399,8 @@ export default function App() {
       {cerrada && (
         <div className="modal-fondo">
           <div className="tarjeta modal">
-            <h2>¡Hasta luego!</h2>
-            <p className="nota">Enfócate se cerró. Ya puedes cerrar esta pestaña.</p>
+            <h2>{t('¡Hasta luego!')}</h2>
+            <p className="nota">{t('Enfócate se cerró. Ya puedes cerrar esta pestaña.')}</p>
           </div>
         </div>
       )}

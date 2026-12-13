@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { enviar, obtener } from '../api.js'
 import { sfx } from '../sonido.js'
+import { t, tServidor } from '../idioma.js'
 
 // Las tres listas que decide la computadora. Se editan solo fuera de una sesión.
 const LISTAS = [
@@ -37,14 +38,14 @@ function Lista({ lista, valores, cambiar }) {
   }
   return (
     <div className={`tarjeta lista-bloqueo ${lista.clase}`}>
-      <h3>{lista.titulo}</h3>
-      <p className="nota">{lista.ayuda}</p>
+      <h3>{t(lista.titulo)}</h3>
+      <p className="nota">{t(lista.ayuda)}</p>
       <div className="chips">
-        {valores.length === 0 && <span className="nota">Vacía</span>}
+        {valores.length === 0 && <span className="nota">{t('Vacía')}</span>}
         {valores.map((v) => (
           <span key={v} className="chip">
             {v}
-            <button title="Quitar" data-sfx="borrar" onClick={() => cambiar(valores.filter((x) => x !== v))}>
+            <button title={t('Quitar')} data-sfx="borrar" onClick={() => cambiar(valores.filter((x) => x !== v))}>
               ×
             </button>
           </span>
@@ -54,10 +55,10 @@ function Lista({ lista, valores, cambiar }) {
         <input
           value={texto}
           maxLength={100}
-          placeholder={`ej. ${lista.ejemplo}`}
+          placeholder={t('ej. {x}', { x: lista.ejemplo })}
           onChange={(e) => setTexto(e.target.value)}
         />
-        <button type="submit">Agregar</button>
+        <button type="submit">{t('Agregar')}</button>
       </form>
     </div>
   )
@@ -73,10 +74,10 @@ export default function Bloqueos({ avisar }) {
         setListas(l)
         setGuardadas(l)
       })
-      .catch(() => avisar('No pude cargar las listas', 'malo'))
+      .catch(() => avisar(t('No pude cargar las listas'), 'malo'))
   }, [avisar])
 
-  if (!listas) return <p className="cargando">Cargando…</p>
+  if (!listas) return <p className="cargando">{t('Cargando…')}</p>
   const hayCambios = JSON.stringify(listas) !== JSON.stringify(guardadas)
 
   const guardar = async (ruta, cuerpo) => {
@@ -85,17 +86,17 @@ export default function Bloqueos({ avisar }) {
       setListas(l)
       setGuardadas(l)
       sfx('ok')
-      avisar('Listas guardadas. Se usan desde la próxima sesión.', 'bueno')
+      avisar(t('Listas guardadas. Se usan desde la próxima sesión.'), 'bueno')
     } catch (error) {
-      avisar(error.message, 'malo')
+      avisar(tServidor(error.message), 'malo')
     }
   }
 
   return (
     <div className="bloqueos">
-      <h1>Páginas y juegos prohibidos</h1>
+      <h1>{t('Páginas y juegos prohibidos')}</h1>
       <p className="nota">
-        Aquí decides qué cuenta como distracción en la computadora. Solo se puede cambiar fuera de una sesión.
+        {t('Aquí decides qué cuenta como distracción en la computadora. Solo se puede cambiar fuera de una sesión.')}
       </p>
       <div className="rejilla-listas">
         {LISTAS.map((l) => (
@@ -104,12 +105,12 @@ export default function Bloqueos({ avisar }) {
       </div>
       <div className="acciones">
         <button className="primario" disabled={!hayCambios} onClick={() => guardar('/api/listas', listas)}>
-          Guardar cambios
+          {t('Guardar cambios')}
         </button>
         <button disabled={!hayCambios} onClick={() => setListas(guardadas)}>
-          Deshacer
+          {t('Deshacer')}
         </button>
-        <button onClick={() => guardar('/api/listas/restablecer')}>Volver a las de fábrica</button>
+        <button onClick={() => guardar('/api/listas/restablecer')}>{t('Volver a las de fábrica')}</button>
       </div>
     </div>
   )

@@ -53,6 +53,10 @@ class Jefe(BaseModel):
     dificultad: str
 
 
+class Idioma(BaseModel):
+    idioma: str
+
+
 class Listas(BaseModel):
     lista_negra_procesos: list[str] = []
     sitios_prohibidos: list[str] = []
@@ -171,6 +175,10 @@ def crear_app(
     @app.post("/api/tienda/mejorar")
     def mejorar(datos: Compra):
         return accion(c.mejorar, datos.articulo)
+
+    @app.post("/api/idioma")
+    def idioma(datos: Idioma):
+        return accion(c.fijar_idioma, datos.idioma)
 
     @app.post("/api/jefe-semanal")
     def jefe(datos: Jefe):

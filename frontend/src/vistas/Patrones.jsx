@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react'
 import { obtener } from '../api.js'
 import { CabeceraGrafica, Columnas, diaCorto } from './Graficas.jsx'
+import { t } from '../idioma.js'
 
 // "Tus patrones": cuándo y cómo te enfocas mejor. Son datos para decidir
 // (a qué hora estudiar, cuánto debe durar una sesión, qué te distrae más).
-const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+const NOMBRES_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+const dia = (i) => t(NOMBRES_DIAS[i])
 const COLOR = '#43c28e'
 const COLOR_MEJOR = '#fdb53a'
 
 function minutos(m) {
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`
+  return m >= 60 ? t('{h} h {m} min', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }) : t('{n} min', { n: m })
 }
 
 function Dato({ etiqueta, valor, detalle, clase = '' }) {
   return (
     <div className={`tarjeta kpi carta ${clase}`}>
-      <div className="kpi-etiqueta">{etiqueta}</div>
+      <div className="kpi-etiqueta">{t(etiqueta)}</div>
       <div className="kpi-valor">{valor}</div>
       {detalle && <div className="kpi-detalle">{detalle}</div>}
     </div>
@@ -28,7 +30,7 @@ function Barras({ filas, valor, texto, maximo }) {
     <div className="barras-patron">
       {filas.map((f, i) => (
         <div key={i} className={`barra-patron ${f.mejor ? 'mejor' : ''}`}>
-          <span className="barra-patron-nombre">{f.nombre}</span>
+          <span className="barra-patron-nombre">{t(f.nombre)}</span>
           <span className="barra-patron-pista">
             <span style={{ width: `${(100 * valor(f)) / tope}%` }} />
           </span>
@@ -54,34 +56,34 @@ export default function Patrones() {
 
   return (
     <section className="patrones">
-      <h2>Tus patrones</h2>
+      <h2>{t('Tus patrones')}</h2>
       <div className="kpis">
         <Dato
-          etiqueta="Esta semana"
+          etiqueta={t('Esta semana')}
           valor={minutos(semana.esta)}
           detalle={
             cambio === null
-              ? 'enfocado desde el lunes'
-              : `${cambio >= 0 ? '▲ +' : '▼ '}${cambio}% vs. la semana pasada a esta altura`
+              ? t('enfocado desde el lunes')
+              : `${cambio >= 0 ? '▲ +' : '▼ '}` + t('{n}% vs. la semana pasada a esta altura', { n: cambio })
           }
           clase={cambio > 0 ? 'kpi-sube' : ''}
         />
-        <Dato etiqueta="Mejor racha" valor={`${records.mejor_racha} ${records.mejor_racha === 1 ? 'día' : 'días'}`} detalle="seguidos estudiando" />
+        <Dato etiqueta={t('Mejor racha')} valor={`${records.mejor_racha} ${records.mejor_racha === 1 ? t('día') : t('días')}`} detalle={t('seguidos estudiando')} />
         {records.mejor_dia && (
-          <Dato etiqueta="Tu mejor día" valor={minutos(records.mejor_dia.minutos)} detalle={`enfocado el ${diaCorto(records.mejor_dia.dia)}`} />
+          <Dato etiqueta={t('Tu mejor día')} valor={minutos(records.mejor_dia.minutos)} detalle={t('enfocado el {dia}', { dia: diaCorto(records.mejor_dia.dia) })} />
         )}
         {records.sesion_mas_larga && (
           <Dato
-            etiqueta="Sesión más larga"
+            etiqueta={t('Sesión más larga')}
             valor={minutos(records.sesion_mas_larga.minutos)}
-            detalle={records.sesion_mas_larga.mision || diaCorto(records.sesion_mas_larga.dia)}
+            detalle={t(records.sesion_mas_larga.mision) || diaCorto(records.sesion_mas_larga.dia)}
           />
         )}
         {tomates.total > 0 && (
           <Dato
-            etiqueta="Pomodoros limpios"
+            etiqueta={t('Pomodoros limpios')}
             valor={`${Math.round((100 * tomates.limpios) / tomates.total)}%`}
-            detalle={`${tomates.limpios} de ${tomates.total} sin strikes`}
+            detalle={t('{n} de {total} sin strikes', { n: tomates.limpios, total: tomates.total })}
           />
         )}
       </div>
@@ -89,10 +91,10 @@ export default function Patrones() {
       <div className="rejilla-graficas">
         <div className="tarjeta grafica-panel">
           <CabeceraGrafica
-            titulo="Tu mejor hora"
-            series={[[COLOR_MEJOR, 'Mejor'], [COLOR, 'Otras']]}
+            titulo={t('Tu mejor hora')}
+            series={[[COLOR_MEJOR, t('Mejor')], [COLOR, t('Otras')]]}
             total={mejorHora != null ? `${mejorHora}:00` : '—'}
-            detalle={p.mejor_hora ? `${p.mejor_hora.porcentaje}% enfocado` : ''}
+            detalle={p.mejor_hora ? t('{n}% enfocado', { n: p.mejor_hora.porcentaje }) : ''}
           />
           <Columnas
             datos={p.por_hora}
@@ -100,33 +102,33 @@ export default function Patrones() {
             color={(d) => (d.hora === mejorHora ? COLOR_MEJOR : COLOR)}
             formato={(v) => `${v}%`}
             rotulo={(d) => `${d.hora}:00`}
-            etiqueta="Porcentaje enfocado según la hora en que empiezas"
-            globo={(d) => ({ titulo: `Empezando a las ${d.hora}:00`, filas: [[null, `${d.porcentaje}% enfocado · ${d.sesiones} sesión(es)`]] })}
+            etiqueta={t('Porcentaje enfocado según la hora en que empiezas')}
+            globo={(d) => ({ titulo: t('Empezando a las {h}:00', { h: d.hora }), filas: [[null, t('{n}% enfocado · {s} sesión(es)', { n: d.porcentaje, s: d.sesiones })]] })}
           />
-          <p className="nota">Qué tanto te enfocas según la hora en que empiezas a estudiar.</p>
+          <p className="nota">{t('Qué tanto te enfocas según la hora en que empiezas a estudiar.')}</p>
         </div>
 
         <div className="tarjeta grafica-panel">
           <CabeceraGrafica
-            titulo="Tu mejor día de la semana"
-            series={[[COLOR_MEJOR, 'Mejor'], [COLOR, 'Otros']]}
-            total={mejorDia != null ? DIAS[mejorDia] : '—'}
-            detalle={p.mejor_dia_semana ? `${p.mejor_dia_semana.minutos_por_dia} min por día` : ''}
+            titulo={t('Tu mejor día de la semana')}
+            series={[[COLOR_MEJOR, t('Mejor')], [COLOR, t('Otros')]]}
+            total={mejorDia != null ? dia(mejorDia) : '—'}
+            detalle={p.mejor_dia_semana ? t('{n} min por día', { n: p.mejor_dia_semana.minutos_por_dia }) : ''}
           />
           <Columnas
             datos={p.por_dia_semana}
             valor={(d) => d.minutos_por_dia}
             color={(d) => (d.dia_semana === mejorDia ? COLOR_MEJOR : COLOR)}
             formato={(v) => `${v}`}
-            rotulo={(d) => DIAS[d.dia_semana].slice(0, 3)}
-            etiqueta="Minutos enfocados en promedio por día de la semana"
-            globo={(d) => ({ titulo: DIAS[d.dia_semana], filas: [[null, `${d.minutos_por_dia} min enfocados en promedio`]] })}
+            rotulo={(d) => Array.from(dia(d.dia_semana)).slice(0, 3).join('')}
+            etiqueta={t('Minutos enfocados en promedio por día de la semana')}
+            globo={(d) => ({ titulo: dia(d.dia_semana), filas: [[null, t('{n} min enfocados en promedio', { n: d.minutos_por_dia })]] })}
           />
-          <p className="nota">Minutos enfocados en promedio los días que estudias.</p>
+          <p className="nota">{t('Minutos enfocados en promedio los días que estudias.')}</p>
         </div>
 
         <div className="tarjeta grafica-panel">
-          <h3>Duración que mejor te funciona</h3>
+          <h3>{t('Duración que mejor te funciona')}</h3>
           <Barras
             filas={p.por_duracion.map((d) => ({ ...d, mejor: d.nombre === p.mejor_duracion?.nombre }))}
             valor={(d) => d.porcentaje}
@@ -135,13 +137,13 @@ export default function Patrones() {
           />
           <p className="nota">
             {p.mejor_duracion
-              ? `En sesiones de ${p.mejor_duracion.nombre.toLowerCase()} es cuando más te enfocas.`
-              : 'Haz sesiones de varias duraciones para compararlas.'}
+              ? t('En sesiones de {duracion} es cuando más te enfocas.', { duracion: t(p.mejor_duracion.nombre).toLowerCase() })
+              : t('Haz sesiones de varias duraciones para compararlas.')}
           </p>
         </div>
 
         <div className="tarjeta grafica-panel">
-          <h3>Lo que más te distrae</h3>
+          <h3>{t('Lo que más te distrae')}</h3>
           {p.distractores.length ? (
             <>
               <Barras
@@ -149,10 +151,10 @@ export default function Patrones() {
                 valor={(d) => d.veces}
                 texto={(d) => `${Math.round((100 * d.veces) / totalDistracciones)}%`}
               />
-              <p className="nota">Quitar de tu vista lo primero de la lista es lo que más te ayudaría.</p>
+              <p className="nota">{t('Quitar de tu vista lo primero de la lista es lo que más te ayudaría.')}</p>
             </>
           ) : (
-            <p className="nota">Todavía no hay distracciones registradas. ¡Bien!</p>
+            <p className="nota">{t('Todavía no hay distracciones registradas. ¡Bien!')}</p>
           )}
         </div>
       </div>

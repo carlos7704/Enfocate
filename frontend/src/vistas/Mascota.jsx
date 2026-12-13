@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../idioma.js'
 
 // "Foco": la mascota de Enfócate. Un foquito dibujado en vector (formas redondas,
 // ojos grandes y brillo), que cambia de color y de cara según cómo vas.
@@ -72,11 +73,11 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
   const [indice, setIndice] = useState(0)
   useEffect(() => {
     setIndice(Math.floor(Math.random() * FRASES[animo].length))
-    const t = setInterval(() => setIndice((i) => i + 1), 9000)
-    return () => clearInterval(t)
+    const cambio = setInterval(() => setIndice((i) => i + 1), 9000)
+    return () => clearInterval(cambio)
   }, [animo])
 
-  const frase = mensaje || FRASES[animo][indice % FRASES[animo].length]
+  const frase = mensaje || t(FRASES[animo][indice % FRASES[animo].length])
   const [base, sombra] = COLOR[animo] || COLOR.feliz
   return (
     <div className={`mascota mascota-${animo}`}>
@@ -85,7 +86,7 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
           {frase}
         </div>
       )}
-      <svg width={tamano} height={tamano} viewBox="0 0 100 100" role="img" aria-label={`Foco, la mascota: ${frase}`}>
+      <svg width={tamano} height={tamano} viewBox="0 0 100 100" role="img" aria-label={t('Foco, la mascota: {frase}', { frase })}>
         <circle className="mascota-halo" cx="50" cy="42" r="44" fill={base} />
         <g className="mascota-cuerpo">
           {/* Vidrio del foco */}

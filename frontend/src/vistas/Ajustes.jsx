@@ -6,6 +6,7 @@ import { apariencia, DEFECTO, fijarApariencia, restablecerApariencia } from '../
 import Icono from '../Icono.jsx'
 import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
 import { guardarAlarma, leerAlarma, SONIDOS_ALARMA, sonarAlarma } from '../alarma.js'
+import { cambiarIdioma, idioma, IDIOMAS, t, tServidor } from '../idioma.js'
 
 // Cuánto tiempo seguido tiene que durar cada distracción para dar un strike.
 const UMBRALES = [
@@ -20,7 +21,7 @@ function Deslizador({ etiqueta, valor, min, max, paso = 1, sufijo = ' s', fabric
   return (
     <label className="deslizador">
       <span className="deslizador-cabeza">
-        <span>{etiqueta}</span>
+        <span>{t(etiqueta)}</span>
         <b>
           {valor}
           {sufijo}
@@ -37,7 +38,7 @@ function Deslizador({ etiqueta, valor, min, max, paso = 1, sufijo = ' s', fabric
       />
       {fabrica !== undefined && fabrica !== valor && (
         <small className="nota">
-          De fábrica: {fabrica}
+          {t('De fábrica:')} {fabrica}
           {sufijo}
         </small>
       )}
@@ -68,14 +69,14 @@ function PruebaCamara() {
   useEffect(() => {
     if (!abierta) return
     let vivo = true
-    const t = setInterval(async () => {
+    const sondeo = setInterval(async () => {
       try {
         const r = await fetch('/api/camara/prueba')
         const datos = await r.json()
         if (!vivo) return
         if (!r.ok) {
           setInfo({ estado: 'error', error: datos.detail })
-          clearInterval(t) // por ejemplo, en modo simulado no hay cámara
+          clearInterval(sondeo) // por ejemplo, en modo simulado no hay cámara
           return
         }
         setInfo(datos)
@@ -95,7 +96,7 @@ function PruebaCamara() {
     }, 250)
     return () => {
       vivo = false
-      clearInterval(t)
+      clearInterval(sondeo)
       fetch('/api/camara/prueba/detener', { method: 'POST' }).catch(() => {})
     }
   }, [abierta])
@@ -106,38 +107,37 @@ function PruebaCamara() {
 
   return (
     <div className="tarjeta prueba-camara">
-      <h2>📷 Prueba de cámara</h2>
+      <h2>📷 {t('Prueba de cámara')}</h2>
       <p className="nota">
-        Mira lo que ve la IA: los celulares salen en rojo y las personas en verde. Úsala para acomodar la cámara antes
-        de estudiar.
+        {t('Mira lo que ve la IA: los celulares salen en rojo y las personas en verde. Úsala para acomodar la cámara antes de estudiar.')}
       </p>
       {!abierta ? (
         <button className="primario" onClick={() => setAbierta(true)}>
-          Probar cámara
+          {t('Probar cámara')}
         </button>
       ) : (
         <>
           {info?.estado === 'error' && info.error?.includes('simulado') ? (
-            <p className="nota">⚠️ {info.error} Abre la app normal para probarla.</p>
+            <p className="nota">⚠️ {tServidor(info.error)} {t('Abre la app normal para probarla.')}</p>
           ) : (
           <div className="pantalla-camara">
             {imagen && info?.estado === 'lista' ? (
-              <img src={imagen} alt="Lo que ve la cámara" data-cuadro={cuadro} />
+              <img src={imagen} alt={t('Lo que ve la cámara')} data-cuadro={cuadro} />
             ) : (
               <div className="pantalla-mensaje">
-                {info?.estado === 'error' ? `⚠️ ${info.error}` : 'Cargando la IA y la cámara… (la primera vez tarda)'}
+                {info?.estado === 'error' ? `⚠️ ${tServidor(info.error)}` : t('Cargando la IA y la cámara… (la primera vez tarda)')}
               </div>
             )}
           </div>
           )}
           {info?.estado === 'lista' && (
             <div className="chips">
-              {chip(info.persona, info.persona ? '🙂 Te veo' : '🙂 No veo a nadie', true)}
-              {chip(info.celular, info.celular ? '📱 ¡Celular detectado!' : '📱 Sin celular', false)}
-              {chip(info.tapada, info.tapada ? '⬛ Cámara tapada' : '⬛ Cámara destapada', false)}
+              {chip(info.persona, '🙂 ' + (info.persona ? t('Te veo') : t('No veo a nadie')), true)}
+              {chip(info.celular, '📱 ' + (info.celular ? t('¡Celular detectado!') : t('Sin celular')), false)}
+              {chip(info.tapada, '⬛ ' + (info.tapada ? t('Cámara tapada') : t('Cámara destapada')), false)}
             </div>
           )}
-          <button onClick={() => setAbierta(false)}>Cerrar prueba</button>
+          <button onClick={() => setAbierta(false)}>{t('Cerrar prueba')}</button>
         </>
       )}
     </div>
@@ -160,7 +160,7 @@ function Colores({ perfil, irATienda }) {
   if (!tiene) {
     return (
       <div className="tarjeta colores bloqueado">
-        <h2>🎨 Colores</h2>
+        <h2>🎨 {t('Colores')}</h2>
         <div className="colores-candado">
           <div className="muestras-mini">
             {Object.values(PALETAS).slice(0, 5).map((p) => (
@@ -168,11 +168,10 @@ function Colores({ perfil, irATienda }) {
             ))}
           </div>
           <p>
-            Elige entre {Object.keys(PALETAS).length} paletas con <b>Paleta de colores</b> (tienda, nivel 4). Al mejorarla a
-            nivel 2 también puedes crear la tuya color por color.
+            {t('Elige entre {n} paletas con «Paleta de colores» (tienda, nivel 4). Al mejorarla a nivel 2 también puedes crear la tuya color por color.', { n: Object.keys(PALETAS).length })}
           </p>
           <button className="azul" onClick={irATienda}>
-            Ir a la tienda
+            {t('Ir a la tienda')}
           </button>
         </div>
       </div>
@@ -180,7 +179,7 @@ function Colores({ perfil, irATienda }) {
   }
   return (
     <div className="tarjeta colores">
-      <h2>🎨 Paletas</h2>
+      <h2>🎨 {t('Paletas')}</h2>
       <div className="paletas">
         {Object.entries(PALETAS).map(([id, p]) => (
           <button
@@ -194,12 +193,12 @@ function Colores({ perfil, irATienda }) {
                 <i key={c} style={{ background: p[c] }} />
               ))}
             </span>
-            {p.nombre}
+            {t(p.nombre)}
           </button>
         ))}
       </div>
       <span className="campo-titulo">
-        Colores a tu gusto {libres && !elegida ? '(tu paleta)' : ''} {!libres && <span className="sello-nivel">NIVEL 2</span>}
+        {t('Colores a tu gusto')} {libres && !elegida ? t('(tu paleta)') : ''} {!libres && <span className="sello-nivel">{t('NIVEL {n}', { n: 2 })}</span>}
       </span>
       <div className={`selectores-color ${libres ? '' : 'cerrados'}`}>
         {CAMPOS.map(([c, nombre]) => (
@@ -210,21 +209,21 @@ function Colores({ perfil, irATienda }) {
               disabled={!libres}
               onChange={(e) => cambiar({ ...paleta, [c]: e.target.value })}
             />
-            <span>{nombre}</span>
+            <span>{t(nombre)}</span>
           </label>
         ))}
       </div>
       {libres ? (
-        <small className="nota">Los cambios se ven al instante. El fondo animado también toma tus colores.</small>
+        <small className="nota">{t('Los cambios se ven al instante. El fondo animado también toma tus colores.')}</small>
       ) : (
         <div className="colores-candado">
           <Icono nombre="candado" tamano={34} />
           <p>
-            Mejora <b>Paleta de colores</b> a nivel 2 en la tienda para editar cada color
-            {mejora ? ` (${mejora.precio} monedas, nivel ${mejora.nivel ?? 1}).` : '.'}
+            {t('Mejora «Paleta de colores» a nivel 2 en la tienda para editar cada color')}
+            {mejora ? ' ' + t('({n} monedas, nivel {nivel}).', { n: mejora.precio, nivel: mejora.nivel ?? 1 }) : '.'}
           </p>
           <button className="azul" onClick={irATienda}>
-            Ir a la tienda
+            {t('Ir a la tienda')}
           </button>
         </div>
       )}
@@ -258,49 +257,49 @@ function Imagen({ valores: servidor, poner }) {
   return (
     <>
       <div className="tarjeta">
-        <h2>📺 Tele vieja (CRT)</h2>
-        <p className="nota">Todo en 0 % apaga el efecto. Los cambios se ven al instante.</p>
-        <Intensidad clave="crt_lineas" etiqueta="Líneas de la pantalla" valores={v} cambiar={cambiar} />
-        <Intensidad clave="crt_sombra" etiqueta="Sombra en las orillas" valores={v} cambiar={cambiar} />
-        <Intensidad clave="crt_curva" etiqueta="Esquinas curvas" valores={v} cambiar={cambiar} />
-        <Intensidad clave="crt_resplandor" etiqueta="Resplandor" valores={v} cambiar={cambiar} />
+        <h2>📺 {t('Tele vieja (CRT)')}</h2>
+        <p className="nota">{t('Todo en 0 % apaga el efecto. Los cambios se ven al instante.')}</p>
+        <Intensidad clave="crt_lineas" etiqueta={t('Líneas de la pantalla')} valores={v} cambiar={cambiar} />
+        <Intensidad clave="crt_sombra" etiqueta={t('Sombra en las orillas')} valores={v} cambiar={cambiar} />
+        <Intensidad clave="crt_curva" etiqueta={t('Esquinas curvas')} valores={v} cambiar={cambiar} />
+        <Intensidad clave="crt_resplandor" etiqueta={t('Resplandor')} valores={v} cambiar={cambiar} />
         <div className="acciones-mini">
           <button onClick={() => cambiar({ crt_lineas: 0, crt_sombra: 0, crt_curva: 0, crt_resplandor: 0 })} disabled={crtApagado}>
-            Apagar CRT
+            {t('Apagar CRT')}
           </button>
           <button
             onClick={() =>
               cambiar({ crt_lineas: DEFECTO.crt_lineas, crt_sombra: DEFECTO.crt_sombra, crt_curva: DEFECTO.crt_curva, crt_resplandor: DEFECTO.crt_resplandor })
             }
           >
-            CRT de fábrica
+            {t('CRT de fábrica')}
           </button>
         </div>
       </div>
 
       <div className="tarjeta">
-        <h2>🌊 Fondo animado</h2>
-        <Intensidad clave="fondo_velocidad" etiqueta="Velocidad de la pintura" valores={v} cambiar={cambiar} max={200} />
-        <Intensidad clave="fondo_intensidad" etiqueta="Intensidad de los colores" valores={v} cambiar={cambiar} />
-        <small className="nota">En 0 % de velocidad el fondo se queda quieto; en 0 % de intensidad queda de un solo color.</small>
+        <h2>🌊 {t('Fondo animado')}</h2>
+        <Intensidad clave="fondo_velocidad" etiqueta={t('Velocidad de la pintura')} valores={v} cambiar={cambiar} max={200} />
+        <Intensidad clave="fondo_intensidad" etiqueta={t('Intensidad de los colores')} valores={v} cambiar={cambiar} />
+        <small className="nota">{t('En 0 % de velocidad el fondo se queda quieto; en 0 % de intensidad queda de un solo color.')}</small>
       </div>
 
       <div className="tarjeta">
-        <h2>🃏 Movimiento</h2>
-        <Intensidad clave="cartas" etiqueta="Cartas que se mecen e inclinan" valores={v} cambiar={cambiar} max={150} />
-        <Intensidad clave="particulas" etiqueta="Chispas, monedas y confeti" valores={v} cambiar={cambiar} max={150} />
-        <Intensidad clave="sacudidas" etiqueta="Sacudidas de pantalla" valores={v} cambiar={cambiar} max={150} />
+        <h2>🃏 {t('Movimiento')}</h2>
+        <Intensidad clave="cartas" etiqueta={t('Cartas que se mecen e inclinan')} valores={v} cambiar={cambiar} max={150} />
+        <Intensidad clave="particulas" etiqueta={t('Chispas, monedas y confeti')} valores={v} cambiar={cambiar} max={150} />
+        <Intensidad clave="sacudidas" etiqueta={t('Sacudidas de pantalla')} valores={v} cambiar={cambiar} max={150} />
       </div>
 
       <div className="tarjeta">
-        <h2>🔠 Pantalla</h2>
-        <Intensidad clave="texto" etiqueta="Tamaño del texto" valores={v} cambiar={cambiar} min={80} max={130} />
+        <h2>🔠 {t('Pantalla')}</h2>
+        <Intensidad clave="texto" etiqueta={t('Tamaño del texto')} valores={v} cambiar={cambiar} min={80} max={130} />
         <div className="campo">
-          <span>Abrir en pantalla completa</span>
-          <Interruptor encendido={servidor.pantalla_completa} cambiar={poner('pantalla_completa')} no="No" si="Sí" />
-          <small className="nota">Se aplica la próxima vez que abras la app. F11 entra y sale cuando quieras.</small>
+          <span>{t('Abrir en pantalla completa')}</span>
+          <Interruptor encendido={servidor.pantalla_completa} cambiar={poner('pantalla_completa')} no={t('No')} si={t('Sí')} />
+          <small className="nota">{t('Se aplica la próxima vez que abras la app. F11 entra y sale cuando quieras.')}</small>
         </div>
-        <button onClick={() => { restablecerApariencia(); setV(apariencia()) }}>Imagen de fábrica</button>
+        <button onClick={() => { restablecerApariencia(); setV(apariencia()) }}>{t('Imagen de fábrica')}</button>
       </div>
     </>
   )
@@ -313,9 +312,9 @@ function Sonido({ valores, datos, poner }) {
   return (
     <>
       <div className="tarjeta">
-        <h2>🔊 Efectos</h2>
+        <h2>🔊 {t('Efectos')}</h2>
         <Deslizador
-          etiqueta="Volumen de efectos"
+          etiqueta={t('Volumen de efectos')}
           valor={Math.round(efectos * 100)}
           min={0}
           max={100}
@@ -326,12 +325,12 @@ function Sonido({ valores, datos, poner }) {
             fijarVolumenEfectos(v / 100)
           }}
         />
-        <small className="nota">Clics, monedas, cartas y avisos. En 0 % la app queda en silencio (menos el screamer).</small>
+        <small className="nota">{t('Clics, monedas, cartas y avisos. En 0 % la app queda en silencio (menos el screamer).')}</small>
       </div>
       <div className="tarjeta">
-        <h2>🎵 Música</h2>
+        <h2>🎵 {t('Música')}</h2>
         <div className="campo">
-          <span>Cuándo suena</span>
+          <span>{t('Cuándo suena')}</span>
           <div className="interruptor tres">
             {[
               ['apagada', 'Apagada'],
@@ -346,15 +345,15 @@ function Sonido({ valores, datos, poner }) {
                   fijarModoMusica(id)
                 }}
               >
-                {nombre}
+                {t(nombre)}
               </button>
             ))}
           </div>
-          <small className="nota">Al estudiar se vuelve más lenta y apagada. Se calla sola cuando te distraes o pausas, para que notes el silencio.</small>
+          <small className="nota">{t('Al estudiar se vuelve más lenta y apagada. Se calla sola cuando te distraes o pausas, para que notes el silencio.')}</small>
         </div>
         {musica !== 'apagada' && (
           <Deslizador
-            etiqueta="Volumen de música"
+            etiqueta={t('Volumen de música')}
             valor={Math.round(volMusica * 100)}
             min={0}
             max={100}
@@ -368,9 +367,9 @@ function Sonido({ valores, datos, poner }) {
         )}
       </div>
       <div className="tarjeta">
-        <h2>😱 Screamer</h2>
+        <h2>😱 {t('Screamer')}</h2>
         <Deslizador
-          etiqueta="Volumen del screamer"
+          etiqueta={t('Volumen del screamer')}
           valor={Math.round(valores.volumen_screamer * 100)}
           min={10}
           max={100}
@@ -379,7 +378,7 @@ function Sonido({ valores, datos, poner }) {
           fabrica={Math.round(datos.de_fabrica.volumen_screamer * 100)}
           cambiar={(v) => poner('volumen_screamer')(v / 100)}
         />
-        <small className="nota">Nunca baja de 10 %: el susto es parte del experimento. Se guarda con el botón de abajo.</small>
+        <small className="nota">{t('Nunca baja de 10 %: el susto es parte del experimento. Se guarda con el botón de abajo.')}</small>
       </div>
     </>
   )
@@ -415,62 +414,60 @@ function Pomodoro({ valores, datos, poner }) {
   return (
     <>
       <div className="tarjeta">
-        <h2>⏱️ Temporizador</h2>
+        <h2>⏱️ {t('Temporizador')}</h2>
         <div className="campo">
-          <span>Tiempo (minutos)</span>
+          <span>{t('Tiempo (minutos)')}</span>
           <div className="fila-numeros">
-            <Numero etiqueta="Pomodoro" valor={valores.pomodoro_enfoque} {...lim('pomodoro_enfoque')} cambiar={poner('pomodoro_enfoque')} />
-            <Numero etiqueta="Descanso corto" valor={valores.pomodoro_descanso_corto} {...lim('pomodoro_descanso_corto')} cambiar={poner('pomodoro_descanso_corto')} />
-            <Numero etiqueta="Descanso largo" valor={valores.pomodoro_descanso_largo} {...lim('pomodoro_descanso_largo')} cambiar={poner('pomodoro_descanso_largo')} />
+            <Numero etiqueta={t('Pomodoro')} valor={valores.pomodoro_enfoque} {...lim('pomodoro_enfoque')} cambiar={poner('pomodoro_enfoque')} />
+            <Numero etiqueta={t('Descanso corto')} valor={valores.pomodoro_descanso_corto} {...lim('pomodoro_descanso_corto')} cambiar={poner('pomodoro_descanso_corto')} />
+            <Numero etiqueta={t('Descanso largo')} valor={valores.pomodoro_descanso_largo} {...lim('pomodoro_descanso_largo')} cambiar={poner('pomodoro_descanso_largo')} />
           </div>
         </div>
         <div className="campo">
-          <span>Empezar descansos solos</span>
-          <Interruptor encendido={valores.auto_iniciar_descansos} cambiar={poner('auto_iniciar_descansos')} no="No" si="Sí" />
+          <span>{t('Empezar descansos solos')}</span>
+          <Interruptor encendido={valores.auto_iniciar_descansos} cambiar={poner('auto_iniciar_descansos')} no={t('No')} si={t('Sí')} />
         </div>
         <div className="campo">
-          <span>Empezar pomodoros solos</span>
-          <Interruptor encendido={valores.auto_iniciar_pomodoros} cambiar={poner('auto_iniciar_pomodoros')} no="No" si="Sí" />
+          <span>{t('Empezar pomodoros solos')}</span>
+          <Interruptor encendido={valores.auto_iniciar_pomodoros} cambiar={poner('auto_iniciar_pomodoros')} no={t('No')} si={t('Sí')} />
           <small className="nota">
-            Si está en No, al acabar el descanso la app te espera hasta que le des clic (máximo 10 min; después la sesión
-            termina como "Terminar antes").
+            {t('Si está en No, al acabar el descanso la app te espera hasta que le des clic (máximo 10 min; después la sesión termina como «Terminar antes»).')}
           </small>
         </div>
         <div className="campo">
-          <span>Descanso largo cada</span>
+          <span>{t('Descanso largo cada')}</span>
           <div className="fila-numeros">
-            <Numero etiqueta="pomodoros" valor={valores.pomodoro_largo_cada} {...lim('pomodoro_largo_cada')} cambiar={poner('pomodoro_largo_cada')} />
+            <Numero etiqueta={t('pomodoros')} valor={valores.pomodoro_largo_cada} {...lim('pomodoro_largo_cada')} cambiar={poner('pomodoro_largo_cada')} />
           </div>
         </div>
         <small className="nota">
-          En los descansos no te vigilo: ni cámara ni PC, sin strikes ni monedas, y el combo se congela. Cada pomodoro sin
-          strikes da monedas extra al final.
+          {t('En los descansos no te vigilo: ni cámara ni PC, sin strikes ni monedas, y el combo se congela. Cada pomodoro sin strikes da monedas extra al final.')}
         </small>
       </div>
       <div className="tarjeta">
-        <h2>✅ Tareas</h2>
+        <h2>✅ {t('Tareas')}</h2>
         <div className="campo">
-          <span>Tachar tareas solas</span>
-          <Interruptor encendido={valores.tachar_tareas_solas} cambiar={poner('tachar_tareas_solas')} no="No" si="Sí" />
-          <small className="nota">Si empiezas un pendiente en Pomodoro y terminas todos sus pomodoros, se tacha sin preguntarte.</small>
+          <span>{t('Tachar tareas solas')}</span>
+          <Interruptor encendido={valores.tachar_tareas_solas} cambiar={poner('tachar_tareas_solas')} no={t('No')} si={t('Sí')} />
+          <small className="nota">{t('Si empiezas un pendiente en Pomodoro y terminas todos sus pomodoros, se tacha sin preguntarte.')}</small>
         </div>
         <div className="campo">
-          <span>Hechas al final</span>
-          <Interruptor encendido={valores.hechas_al_final} cambiar={poner('hechas_al_final')} no="No" si="Sí" />
-          <small className="nota">Las tareas tachadas bajan al final de su lista.</small>
+          <span>{t('Hechas al final')}</span>
+          <Interruptor encendido={valores.hechas_al_final} cambiar={poner('hechas_al_final')} no={t('No')} si={t('Sí')} />
+          <small className="nota">{t('Las tareas tachadas bajan al final de su lista.')}</small>
         </div>
       </div>
       <div className="tarjeta">
-        <h2>⏰ Alarma</h2>
+        <h2>⏰ {t('Alarma')}</h2>
         <div className="campo">
-          <span>Sonido</span>
+          <span>{t('Sonido')}</span>
           <select value={alarma.sonido} onChange={(e) => {
             cambiarAlarma({ sonido: e.target.value })
             sonarAlarma({ ...alarma, sonido: e.target.value, repetir: 1 })
           }}>
             {Object.entries(SONIDOS_ALARMA).map(([id, nombre]) => (
               <option key={id} value={id}>
-                {nombre}
+                {t(nombre)}
               </option>
             ))}
           </select>
@@ -478,7 +475,7 @@ function Pomodoro({ valores, datos, poner }) {
         {alarma.sonido !== 'ninguna' && (
           <>
             <Deslizador
-              etiqueta="Volumen"
+              etiqueta={t('Volumen')}
               valor={alarma.volumen}
               min={0}
               max={100}
@@ -487,15 +484,15 @@ function Pomodoro({ valores, datos, poner }) {
               cambiar={(v) => cambiarAlarma({ volumen: v })}
             />
             <div className="campo">
-              <span>Repetir</span>
+              <span>{t('Repetir')}</span>
               <div className="fila-numeros">
-                <Numero etiqueta="veces" valor={alarma.repetir} min={1} max={5} cambiar={(v) => cambiarAlarma({ repetir: v })} />
-                <button onClick={() => sonarAlarma(alarma)}>▶ Probar</button>
+                <Numero etiqueta={t('veces')} valor={alarma.repetir} min={1} max={5} cambiar={(v) => cambiarAlarma({ repetir: v })} />
+                <button onClick={() => sonarAlarma(alarma)}>▶ {t('Probar')}</button>
               </div>
             </div>
           </>
         )}
-        <small className="nota">Suena al terminar cada pomodoro y cada descanso. La alarma se guarda al momento.</small>
+        <small className="nota">{t('Suena al terminar cada pomodoro y cada descanso. La alarma se guarda al momento.')}</small>
       </div>
     </>
   )
@@ -505,38 +502,37 @@ function Experimento({ valores, poner }) {
   return (
     <>
       <div className="tarjeta">
-        <h2>🧪 Experimento</h2>
+        <h2>🧪 {t('Experimento')}</h2>
         <div className="campo">
-          <span>Modo</span>
+          <span>{t('Modo')}</span>
           <Interruptor
             encendido={valores.modo === 'completo'}
             cambiar={(v) => poner('modo')(v ? 'completo' : 'linea_base')}
-            no="Línea base"
-            si="Completo"
+            no={t('Línea base')}
+            si={t('Completo')}
           />
           <small className="nota">
-            Línea base (días 1 a 3): solo registra, sin monedas, avisos ni screamers. Completo (días 4 a 10): todo el juego.
+            {t('Línea base (días 1 a 3): solo registra, sin monedas, avisos ni screamers. Completo (días 4 a 10): todo el juego.')}
           </small>
         </div>
         <div className="campo">
-          <span>Datos secretos en la terminal</span>
+          <span>{t('Datos secretos en la terminal')}</span>
           <Interruptor
             encendido={valores.mostrar_datos_secretos}
             cambiar={poner('mostrar_datos_secretos')}
-            no="Ocultos"
-            si="Visibles"
+            no={t('Ocultos')}
+            si={t('Visibles')}
           />
-          <small className="nota">Para probar. Durante el experimento déjalo en Ocultos para no ver cuántos strikes faltan.</small>
+          <small className="nota">{t('Para probar. Durante el experimento déjalo en Ocultos para no ver cuántos strikes faltan.')}</small>
         </div>
       </div>
       <div className="tarjeta">
-        <h2>🔔 Avisos</h2>
+        <h2>🔔 {t('Avisos')}</h2>
         <div className="campo">
-          <span>Avisarme cuando me detecte</span>
-          <Interruptor encendido={valores.avisar_al_detectar} cambiar={poner('avisar_al_detectar')} no="No" si="Sí" />
+          <span>{t('Avisarme cuando me detecte')}</span>
+          <Interruptor encendido={valores.avisar_al_detectar} cambiar={poner('avisar_al_detectar')} no={t('No')} si={t('Sí')} />
           <small className="nota">
-            Si te detecta con el celular, en una página prohibida o fuera de la cámara, te llega una notificación del sistema. No
-            dice cuántos strikes llevas. En la línea base no avisa.
+            {t('Si te detecta con el celular, en una página prohibida o fuera de la cámara, te llega una notificación del sistema. No dice cuántos strikes llevas. En la línea base no avisa.')}
           </small>
         </div>
       </div>
@@ -548,19 +544,18 @@ function Deteccion({ valores, datos, poner }) {
   return (
     <>
       <div className="tarjeta">
-        <h2>📷 Cámara</h2>
+        <h2>📷 {t('Cámara')}</h2>
         <div className="campo">
-          <span>Usar la cámara</span>
-          <Interruptor encendido={valores.usar_camara} cambiar={poner('usar_camara')} no="Apagada" si="Encendida" />
+          <span>{t('Usar la cámara')}</span>
+          <Interruptor encendido={valores.usar_camara} cambiar={poner('usar_camara')} no={t('Apagada')} si={t('Encendida')} />
           <small className="nota">
-            Apagada: solo se vigila la computadora (páginas y juegos prohibidos), sin celular ni presencia. Se aplica desde la
-            siguiente sesión.
+            {t('Apagada: solo se vigila la computadora (páginas y juegos prohibidos), sin celular ni presencia. Se aplica desde la siguiente sesión.')}
           </small>
         </div>
       </div>
       <div className="tarjeta">
-        <h2>⏱️ Tiempo para dar strike</h2>
-        <p className="nota">Segundos seguidos que debe durar la distracción para contar como strike.</p>
+        <h2>⏱️ {t('Tiempo para dar strike')}</h2>
+        <p className="nota">{t('Segundos seguidos que debe durar la distracción para contar como strike.')}</p>
         {UMBRALES.map(([clave, nombre]) => (
           <Deslizador
             key={clave}
@@ -573,7 +568,7 @@ function Deteccion({ valores, datos, poner }) {
           />
         ))}
         <Deslizador
-          etiqueta="🧊 Descanso después de un strike"
+          etiqueta={t('🧊 Descanso después de un strike')}
           valor={valores.enfriamiento_tras_strike_s}
           min={datos.limites.enfriamiento_tras_strike_s.min}
           max={120}
@@ -586,7 +581,37 @@ function Deteccion({ valores, datos, poner }) {
   )
 }
 
+// Elegir idioma: se guarda en esta computadora y se aplica al instante.
+// Python también lo usa para escribir las notificaciones del sistema.
+function Idioma() {
+  const [actual, setActual] = useState(idioma)
+  return (
+    <div className="tarjeta">
+      <h2>🌐 {t('Idioma')}</h2>
+      <div className="idiomas">
+        {IDIOMAS.map((i) => (
+          <button
+            key={i.codigo}
+            data-sfx="tab"
+            lang={i.codigo}
+            className={`idioma-opcion ${actual === i.codigo ? 'activo' : ''}`}
+            onClick={() => {
+              cambiarIdioma(i.codigo)
+              setActual(i.codigo)
+              enviar('/api/idioma', { idioma: i.codigo }).catch(() => {})
+            }}
+          >
+            {i.nombre}
+          </button>
+        ))}
+      </div>
+      <small className="nota">{t('Lo que tú escribes (misiones, pendientes y recompensas) se queda como lo escribiste.')}</small>
+    </div>
+  )
+}
+
 const PESTAÑAS = [
+  ['idioma', '🌐', 'Idioma'],
   ['pomodoro', '🍅', 'Pomodoro'],
   ['imagen', '📺', 'Imagen'],
   ['sonido', '🔊', 'Sonido'],
@@ -606,10 +631,10 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
         setDatos(d)
         setValores(d.valores)
       })
-      .catch(() => avisar('No pude cargar los ajustes', 'malo'))
+      .catch(() => avisar(t('No pude cargar los ajustes'), 'malo'))
   }, [avisar])
 
-  if (!datos) return <p className="cargando">Cargando…</p>
+  if (!datos) return <p className="cargando">{t('Cargando…')}</p>
   const hayCambios = JSON.stringify(valores) !== JSON.stringify(datos.valores)
   const poner = (clave) => (v) => setValores({ ...valores, [clave]: v })
 
@@ -624,17 +649,17 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
       setDatos(d)
       setValores(d.valores)
       sfx('ok')
-      avisar('Ajustes guardados. Se usan desde la próxima sesión.', 'bueno')
+      avisar(t('Ajustes guardados. Se usan desde la próxima sesión.'), 'bueno')
     } catch (error) {
       sfx('error')
-      avisar(error.message, 'malo')
+      avisar(tServidor(error.message), 'malo')
     }
   }
 
   const props = { valores, datos, poner }
   return (
     <div className="ajustes">
-      <h1>Ajustes</h1>
+      <h1>{t('Ajustes')}</h1>
 
       <div className="pestañas-ajustes" role="tablist">
         {PESTAÑAS.map(([id, icono, nombre]) => (
@@ -646,7 +671,7 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
             className={pestaña === id ? 'activo' : ''}
             onClick={() => elegir(id)}
           >
-            <span aria-hidden="true">{icono}</span> {nombre}
+            <span aria-hidden="true">{icono}</span> {t(nombre)}
           </button>
         ))}
       </div>
@@ -658,18 +683,19 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
         {pestaña === 'colores' && <Colores perfil={perfil} irATienda={irATienda} />}
         {pestaña === 'experimento' && <Experimento {...props} />}
         {pestaña === 'deteccion' && <Deteccion {...props} />}
+        {pestaña === 'idioma' && <Idioma />}
       </div>
 
-      {(pestaña !== 'colores' || hayCambios) && (
+      {((pestaña !== 'colores' && pestaña !== 'idioma') || hayCambios) && (
         <div className={`acciones barra-guardar ${hayCambios ? 'fija' : ''}`}>
-          {hayCambios && <span className="nota">Tienes cambios sin guardar</span>}
+          {hayCambios && <span className="nota">{t('Tienes cambios sin guardar')}</span>}
           <button className="primario" disabled={!hayCambios} onClick={() => guardar('/api/ajustes', valores)}>
-            Guardar cambios
+            {t('Guardar cambios')}
           </button>
           <button disabled={!hayCambios} onClick={() => setValores(datos.valores)}>
-            Deshacer
+            {t('Deshacer')}
           </button>
-          <button onClick={() => guardar('/api/ajustes/restablecer')}>Volver a los de fábrica</button>
+          <button onClick={() => guardar('/api/ajustes/restablecer')}>{t('Volver a los de fábrica')}</button>
         </div>
       )}
     </div>

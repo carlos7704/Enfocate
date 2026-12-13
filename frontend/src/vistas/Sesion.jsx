@@ -6,6 +6,7 @@ import { Pixel } from '../pixel.jsx'
 import Mascota from './Mascota.jsx'
 import Contador from '../Contador.jsx'
 import Icono from '../Icono.jsx'
+import { t, tServidor } from '../idioma.js'
 
 const HITOS = [25, 50, 75]
 const ESCALONES_COMBO = [1, 1.25, 1.5, 1.75]
@@ -16,7 +17,7 @@ const DE_SESION = ['radar', 'escudo', 'potenciador', 'pausa_extra']
 function PasoActual({ pasos, accion }) {
   const [marcado, setMarcado] = useState(null)
   const actual = pasos.actual
-  if (!actual) return <div className="paso-actual listo">✓ Todos los pasos listos ({pasos.total}/{pasos.total})</div>
+  if (!actual) return <div className="paso-actual listo">✓ {t('Todos los pasos listos')} ({pasos.total}/{pasos.total})</div>
   const recien = marcado === actual.id
   return (
     <div className={`paso-actual ${recien ? 'listo' : ''}`}>
@@ -24,7 +25,7 @@ function PasoActual({ pasos, accion }) {
         className="casilla mini"
         data-sfx="ninguno"
         disabled={recien}
-        title="Paso hecho"
+        title={t('Paso hecho')}
         onClick={async () => {
           setMarcado(actual.id)
           sfx('tarea', 1)
@@ -34,7 +35,7 @@ function PasoActual({ pasos, accion }) {
         {recien ? '✓' : ''}
       </button>
       <span>
-        <b>Paso {pasos.hechos + 1}/{pasos.total}:</b> {actual.texto}
+        <b>{t('Paso {n}/{total}:', { n: pasos.hechos + 1, total: pasos.total })}</b> {actual.texto}
       </span>
     </div>
   )
@@ -44,8 +45,8 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   const [confirmarSalida, setConfirmarSalida] = useState(false)
   const [ahora, setAhora] = useState(Date.now())
   useEffect(() => {
-    const t = setInterval(() => setAhora(Date.now()), 1000)
-    return () => clearInterval(t)
+    const reloj1 = setInterval(() => setAhora(Date.now()), 1000)
+    return () => clearInterval(reloj1)
   }, [])
 
   const pausada = estado.fase === 'pausada'
@@ -89,7 +90,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
     if (distraido && !previo.distraido) sfx('alerta')
     if (!distraido && previo.distraido) {
       sfx('ok')
-      textoFlotante(comboRef.current, '¡DE VUELTA!', 'info')
+      textoFlotante(comboRef.current, t('¡DE VUELTA!'), 'info')
     }
     if (estado.monedas_sesion > previo.monedas) {
       sfx('moneda')
@@ -117,7 +118,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
     }
     if (alcanzado > hitoPasado.current && !lineaBase && !pomo) {
       sfx('hito')
-      letrero(alcanzado === 50 ? '¡MITAD DEL CAMINO!' : `¡${alcanzado}%!`, 'info')
+      letrero(alcanzado === 50 ? t('¡MITAD DEL CAMINO!') : `${alcanzado}%!`, 'info')
       estallido(relojRef.current, { simbolo: '★', cantidad: 12 })
     }
     hitoPasado.current = alcanzado
@@ -125,8 +126,8 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
 
   useEffect(() => {
     if (!rebota) return
-    const t = setTimeout(() => setRebota(''), 500)
-    return () => clearTimeout(t)
+    const espera1 = setTimeout(() => setRebota(""), 500)
+    return () => clearTimeout(espera1)
   }, [rebota])
 
   async function comprar(id, boton) {
@@ -135,7 +136,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       sfx('compra')
       estallido(boton, { simbolo: ARTICULOS[id]?.icono || '✨', cantidad: 8 })
     }
-    if (r) avisar(r.strikes !== undefined ? `📡 Llevas ${r.strikes} strike(s) en el contador secreto` : r.mensaje, 'bueno')
+    if (r) avisar(r.strikes !== undefined ? '📡 ' + t('Llevas {n} strike(s) en el contador secreto', { n: r.strikes }) : tServidor(r.mensaje), 'bueno')
   }
 
   async function terminar(forzar = false) {
@@ -150,10 +151,10 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
         <div className="mascota-sesion">
           <Mascota animo={animo} tamano={80} />
         </div>
-        <div className="mision">🎯 {estado.mision}</div>
+        <div className="mision">🎯 {t(estado.mision)}</div>
         {estado.pasos && <PasoActual pasos={estado.pasos} accion={accion} />}
         {pomo && (
-          <div className="tomates" title={`${hechos} de ${pomo.bloques} pomodoros · ${pomo.limpios} sin strikes`}>
+          <div className="tomates" title={t('{n} de {total} pomodoros · {limpios} sin strikes', { n: hechos, total: pomo.bloques, limpios: pomo.limpios })}>
             {Array.from({ length: pomo.bloques }, (_, i) => (
               <span key={i} className={i < hechos ? 'hecho' : i === hechos && estado.fase === 'activa' ? 'actual' : ''}>
                 🍅
@@ -189,32 +190,32 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
             <div className="reloj">{reloj(restante)}</div>
             <div className="anillo-porcentaje">
               {!pomo
-                ? `${Math.floor(progreso)}% completado`
+                ? t('{n}% completado', { n: Math.floor(progreso) })
                 : descanso
-                  ? `Descanso ${pomo.descanso_largo ? 'largo' : 'corto'}`
+                  ? pomo.descanso_largo ? t('Descanso largo') : t('Descanso corto')
                   : espera
-                    ? `Te espero ${reloj(pomo.espera_restante_s)}`
-                    : `Pomodoro ${pomo.bloque} de ${pomo.bloques}`}
+                    ? t('Te espero {t}', { t: reloj(pomo.espera_restante_s) })
+                    : t('Pomodoro {n} de {total}', { n: pomo.bloque, total: pomo.bloques })}
             </div>
           </div>
         </div>
         <div className="estado-texto">
           <Pixel>
             {pausada
-              ? `❚❚ PAUSA · ${reloj(estado.pausa_restante_s)}`
+              ? `❚❚ ${t('PAUSA')} · ${reloj(estado.pausa_restante_s)}`
               : descanso
-                ? '☕ DESCANSO · AQUÍ NO TE VIGILO'
+                ? '☕ ' + t('DESCANSO · AQUÍ NO TE VIGILO')
                 : espera
                   ? pomo.espera === 'enfoque'
-                    ? '⏰ SE ACABÓ EL DESCANSO'
-                    : '🍅 ¡POMODORO TERMINADO!'
+                    ? '⏰ ' + t('SE ACABÓ EL DESCANSO')
+                    : '🍅 ' + t('¡POMODORO TERMINADO!')
                   : distraido
-                ? '⚠ DISTRACCIÓN'
-                : '● ENFOCADO'}
+                ? '⚠ ' + t('DISTRACCIÓN')
+                : '● ' + t('ENFOCADO')}
           </Pixel>
         </div>
         {distraido && (
-          <div className="distracciones">{estado.distracciones.map((m) => MOTIVOS[m] || m).join(' · ')}</div>
+          <div className="distracciones">{estado.distracciones.map((m) => t(MOTIVOS[m]) || m).join(' · ')}</div>
         )}
       </div>
 
@@ -223,7 +224,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <>
             <div ref={comboRef} className={`tarjeta indicador carta combo ${rebota === 'combo' ? 'sube' : ''}`}>
               <div className="valor"><Icono nombre="rayo" tamano={28} />x{estado.multiplicador}</div>
-              <div className="medidor-combo" title="Se llena mientras sigues enfocado sin strikes">
+              <div className="medidor-combo" title={t('Se llena mientras sigues enfocado sin strikes')}>
                 {ESCALONES_COMBO.map((m) => (
                   <span key={m} className={estado.multiplicador >= m ? 'lleno' : ''}>
                     {estado.multiplicador < m && m === ESCALONES_COMBO.find((x) => x > estado.multiplicador) && (
@@ -233,15 +234,15 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
                 ))}
               </div>
               <div className="etiqueta">
-                Combo
+                {t('Combo')}
                 {estado.minutos_para_siguiente_combo != null
-                  ? ` · ${Math.ceil(estado.minutos_para_siguiente_combo)} min para x${ESCALONES_COMBO.find((x) => x > estado.multiplicador)}`
-                  : ' · ¡MÁXIMO!'}
+                  ? ' · ' + t('{n} min para x{x}', { n: Math.ceil(estado.minutos_para_siguiente_combo), x: ESCALONES_COMBO.find((x) => x > estado.multiplicador) })
+                  : ' · ' + t('¡MÁXIMO!')}
               </div>
             </div>
             <div ref={monedasRef} className={`tarjeta indicador carta monedas ${rebota === 'monedas' ? 'sube' : ''}`}>
               <div className="valor"><Icono nombre="moneda" tamano={28} /><Contador valor={estado.monedas_sesion} /></div>
-              <div className="etiqueta">Monedas de esta sesión</div>
+              <div className="etiqueta">{t('Monedas de esta sesión')}</div>
             </div>
           </>
         )}
@@ -249,18 +250,18 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <div className="valor" style={{ color: estado.porcentaje_enfocado >= 80 ? 'var(--bueno)' : estado.porcentaje_enfocado >= 50 ? 'var(--aviso)' : 'var(--malo)' }}>
             <Contador valor={estado.porcentaje_enfocado} golpe={false} />%
           </div>
-          <div className="etiqueta">Tiempo enfocado</div>
+          <div className="etiqueta">{t('Tiempo enfocado')}</div>
         </div>
         {estado.escudo_activo && (
           <div className="tarjeta indicador carta bueno">
             <div className="valor">🛡️</div>
-            <div className="etiqueta">Escudo listo</div>
+            <div className="etiqueta">{t('Escudo listo')}</div>
           </div>
         )}
         {estado.potenciador_restante_s > 0 && (
           <div className="tarjeta indicador carta bueno">
             <div className="valor">⚡ {reloj(estado.potenciador_restante_s)}</div>
-            <div className="etiqueta">Potenciador x2</div>
+            <div className="etiqueta">{t('Potenciador x2')}</div>
           </div>
         )}
       </div>
@@ -269,46 +270,46 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
         {pomo ? (
           espera ? (
             <button className="primario grande" data-sfx="reanudar" onClick={() => accion('/api/sesion/continuar')}>
-              {pomo.espera === 'enfoque' ? `▶ Empezar pomodoro ${pomo.bloque}` : '☕ Empezar descanso'}
+              {pomo.espera === 'enfoque' ? '▶ ' + t('Empezar pomodoro {n}', { n: pomo.bloque }) : '☕ ' + t('Empezar descanso')}
             </button>
           ) : descanso ? (
             <button data-sfx="reanudar" onClick={() => accion('/api/sesion/continuar')}>
-              Saltar descanso
+              {t('Saltar descanso')}
             </button>
           ) : pausada ? (
             <button className="primario" data-sfx="reanudar" onClick={() => accion('/api/sesion/reanudar')}>
-              Reanudar
+              {t('Reanudar')}
             </button>
           ) : (
             <button data-sfx="pausa" onClick={() => accion('/api/sesion/pausar')} disabled={estado.pausas_restantes <= 0}>
-              {estado.pausas_restantes > 0 ? 'Pausa (1 por bloque)' : 'Pausa usada en este bloque'}
+              {estado.pausas_restantes > 0 ? t('Pausa (1 por bloque)') : t('Pausa usada en este bloque')}
             </button>
           )
         ) : pausada ? (
           <button className="primario" data-sfx="reanudar" onClick={() => accion('/api/sesion/reanudar')}>
-            Reanudar
+            {t('Reanudar')}
           </button>
         ) : (
           <button data-sfx="pausa" onClick={() => accion('/api/sesion/pausar')} disabled={estado.pausas_restantes <= 0}>
-            Pausa ({estado.pausas_restantes} restantes)
+            {t('Pausa ({n} restantes)', { n: estado.pausas_restantes })}
           </button>
         )}
-        <button onClick={() => (estado.puede_terminar_antes ? terminar() : setConfirmarSalida(true))}>Terminar antes</button>
+        <button onClick={() => (estado.puede_terminar_antes ? terminar() : setConfirmarSalida(true))}>{t('Terminar antes')}</button>
         {strikeReciente && estado.modo !== 'linea_base' && (
           <button
             className="chico"
             onClick={async () => {
-              if (await accion('/api/sesion/falso-positivo')) avisar('Anotado como falso positivo. ¡Gracias!', 'bueno')
+              if (await accion('/api/sesion/falso-positivo')) avisar(t('Anotado como falso positivo. ¡Gracias!'), 'bueno')
             }}
           >
-            Ese strike fue un error
+            {t('Ese strike fue un error')}
           </button>
         )}
       </div>
 
       {estado.modo !== 'linea_base' && perfil && (
         <div className="tarjeta tienda-sesion">
-          <h3>Tienda de sesión · <Icono nombre="moneda" tamano={20} /> {perfil.saldo}</h3>
+          <h3>{t('Tienda de sesión')} · <Icono nombre="moneda" tamano={20} /> {perfil.saldo}</h3>
           <div className="articulos-sesion">
             {perfil.tienda
               .filter((a) => DE_SESION.includes(a.id))
@@ -317,12 +318,12 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
                   key={a.id}
                   data-sfx="ninguno"
                   disabled={!a.disponible}
-                  title={a.motivo || a.efecto}
+                  title={tServidor(a.motivo) || t(a.efecto)}
                   onClick={(e) => comprar(a.id, e.currentTarget)}
                 >
                   <span className="icono-art"><Icono nombre={ARTICULOS[a.id]?.svg} tamano={34} /></span>
-                  <span>{ARTICULOS[a.id]?.nombre}</span>
-                  <small>{a.disponible ? `${a.precio} 🪙` : a.motivo}</small>
+                  <span>{t(ARTICULOS[a.id]?.nombre)}</span>
+                  <small>{a.disponible ? `${a.precio} 🪙` : tServidor(a.motivo)}</small>
                 </button>
               ))}
           </div>
@@ -332,14 +333,14 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       {confirmarSalida && (
         <div className="modal-fondo">
           <div className="tarjeta modal">
-            <h2>¿Salir ya?</h2>
-            <p>Llevas menos de 10 minutos enfocado. Si terminas ahora pierdes todas las monedas de esta sesión.</p>
+            <h2>{t('¿Salir ya?')}</h2>
+            <p>{t('Llevas menos de 10 minutos enfocado. Si terminas ahora pierdes todas las monedas de esta sesión.')}</p>
             <div className="acciones">
               <button className="primario" onClick={() => setConfirmarSalida(false)}>
-                Seguir estudiando
+                {t('Seguir estudiando')}
               </button>
               <button className="peligro" onClick={() => terminar(true)}>
-                Salir y perder monedas
+                {t('Salir y perder monedas')}
               </button>
             </div>
           </div>

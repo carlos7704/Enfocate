@@ -1,14 +1,15 @@
 // Gráficas hechas a mano con SVG (sin librerías), con el estilo del juego.
 import { useEffect, useRef, useState } from 'react'
+import { fecha, t } from '../idioma.js'
 
 // Colores de las series. Validados para daltonismo sobre el fondo oscuro de los paneles.
 export const COLOR_COMPLETO = '#16a6c4'
 export const COLOR_LINEA_BASE = '#d08a00'
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+// "13 dic", "Dec 13", "12月13日"… según el idioma elegido.
 export function diaCorto(iso) {
-  const [, m, d] = iso.split('-')
-  return `${Number(d)} ${MESES[Number(m) - 1]}`
+  const [a, m, d] = iso.split('-').map(Number)
+  return fecha(new Date(a, m - 1, d), { day: 'numeric', month: 'short' })
 }
 
 const ALTO = 220
@@ -122,10 +123,11 @@ export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqu
 }
 
 // Letra del día de la semana (D L M M J V S), como en las apps de idiomas.
-const LETRAS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+// Iniciales de lunes a domingo (el mismo texto que usa la racha).
+const letras = () => t('L M M J V S D').split(' ')
 function letraDia(iso) {
   const [a, m, d] = iso.split('-').map(Number)
-  return LETRAS[new Date(a, m - 1, d).getDay()]
+  return letras()[(new Date(a, m - 1, d).getDay() + 6) % 7]
 }
 
 // Encabezado de la gráfica: punto + nombre de la serie a la izquierda, total grande a la derecha.

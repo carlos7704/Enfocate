@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { enviar } from '../api.js'
 import { sonarEstilo } from '../screamerSonidos.js'
+import { t } from '../idioma.js'
 
 // Lo que se ve en cada estilo. Se usa a pantalla completa y en miniatura (en la tienda).
 // Los tamaños van en cqh/cqw (relativos a su caja), así sirve en los dos tamaños.
@@ -32,7 +33,7 @@ export function VistaEstilo({ estilo, quieta = false }) {
       return (
         <>
           <Estatica quieta={quieta} />
-          <div className="screamer-texto estatica-texto">SIN SEÑAL</div>
+          <div className="screamer-texto estatica-texto">{t('SIN SEÑAL')}</div>
         </>
       )
     case 'ojos':
@@ -47,13 +48,13 @@ export function VistaEstilo({ estilo, quieta = false }) {
       return (
         <>
           <div className="franjas" />
-          <div className="screamer-texto alarma-texto">¡DESPIERTA!</div>
+          <div className="screamer-texto alarma-texto">{t('¡DESPIERTA!')}</div>
         </>
       )
     case 'glitch':
       return (
-        <div className="screamer-texto glitch-texto" data-texto="VUELVE A ESTUDIAR">
-          VUELVE A ESTUDIAR
+        <div className="screamer-texto glitch-texto" data-texto={t('VUELVE A ESTUDIAR')}>
+          {t('VUELVE A ESTUDIAR')}
         </div>
       )
     default:
@@ -134,10 +135,10 @@ export default function Screamer({ estilo = 'clasico', video, sonido, video_con_
       ) : (
         <VistaEstilo estilo={estilo} />
       )}
-      {prueba && <span className="screamer-prueba">Vista previa</span>}
+      {prueba && <span className="screamer-prueba">{t('Vista previa')}</span>}
       {puedeCerrar && (
         <button className="cerrar-screamer" onClick={terminar}>
-          Cerrar
+          {t('Cerrar')}
         </button>
       )}
     </div>

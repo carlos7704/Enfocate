@@ -14,6 +14,7 @@ import Racha from './Racha.jsx'
 import Misiones from './Misiones.jsx'
 import { PendientesCompacto } from './Pendientes.jsx'
 import Icono from '../Icono.jsx'
+import { t } from '../idioma.js'
 
 export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [mision, setMision] = useState('')
@@ -38,20 +39,20 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
       <div className="columna-principal">
       <form className="tarjeta nueva-sesion" onSubmit={iniciar}>
         <div className="nueva-cabeza">
-          <h1>Nueva misión</h1>
+          <h1>{t('Nueva misión')}</h1>
           <Mascota animo="feliz" tamano={72} />
         </div>
         <label>
-          Misión (opcional: pequeña y concreta)
+          {t('Misión (opcional: pequeña y concreta)')}
           <input
             value={mision}
             onChange={(e) => setMision(e.target.value)}
-            placeholder="Ej: resolver 3 ejercicios de BDD"
+            placeholder={t('Ej: resolver 3 ejercicios de BDD')}
             maxLength={200}
             autoFocus
           />
         </label>
-        <div className="modo-sesion" role="tablist" aria-label="Modo de sesión">
+        <div className="modo-sesion" role="tablist" aria-label={t('Modo de sesión')}>
           {[
             ['pomodoro', '🍅 Pomodoro'],
             ['normal', 'Normal'],
@@ -66,13 +67,13 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
                 fijarModoSesion(id)
               }}
             >
-              {nombre}
+              {t(nombre)}
             </button>
           ))}
         </div>
         {esPomodoro && (
           <label>
-            Pomodoros
+            {t('Pomodoros')}
             <div className="minutos">
               <input type="number" min="1" max="12" value={pomodoros} onChange={(e) => setPomodoros(Math.max(1, Math.min(12, Math.round(Number(e.target.value)) || 1)))} />
               {[1, 2, 3, 4].map((n) => (
@@ -85,13 +86,13 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
         )}
         {esPomodoro && cfg && (
           <p className="nota pomodoro-detalle">
-            {textoPomodoro(pomodoros, cfg)} con descansos de {cfg.corto} min (largo de {cfg.largo} cada {cfg.cada}).
-            Cámbialo en Ajustes → Pomodoro.
+            {t('{texto} con descansos de {corto} min (largo de {largo} cada {cada}).', { texto: textoPomodoro(pomodoros, cfg), corto: cfg.corto, largo: cfg.largo, cada: cfg.cada })}{' '}
+            {t('Cámbialo en Ajustes → Pomodoro.')}
           </p>
         )}
         {!esPomodoro && (
           <label>
-            Minutos
+            {t('Minutos')}
             <div className="minutos">
               <input type="number" min="1" max="600" value={minutos} onChange={(e) => setMinutos(e.target.value)} />
               {[25, 50, 90].map((m) => (
@@ -103,10 +104,10 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
           </label>
         )}
         <button className="primario grande boton-empezar" type="submit" data-sfx="ninguno">
-          <Icono nombre="play" tamano={18} /> Empezar a estudiar
+          <Icono nombre="play" tamano={18} /> {t('Empezar a estudiar')}
         </button>
         <p className="nota">
-          Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.
+          {t('Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.')}
         </p>
       </form>
       <PendientesCompacto avisar={avisar} accion={accion} verTodo={verPendientes} />
@@ -119,20 +120,20 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
         <div className="tarjeta jefe">
           <div className="jefe-cabeza">
             <span className="jefe-icono">{jefe?.cobrado ? '🏆' : '👾'}</span>
-            <h2 style={{ margin: 0 }}>Jefe semanal</h2>
+            <h2 style={{ margin: 0 }}>{t('Jefe semanal')}</h2>
           </div>
           {jefe?.dificultad ? (
             <>
               <p>
-                {jefe.horas_semana} de {jefe.horas} horas esta semana
-                {jefe.cobrado ? ' · ¡Derrotado! 🏆' : ` · premio ${jefe.monedas} 🪙`}
+                {t('{n} de {total} horas esta semana', { n: jefe.horas_semana, total: jefe.horas })}
+                {jefe.cobrado ? ` · ${t('¡Derrotado!')} 🏆` : ` · ${t('premio {n}', { n: jefe.monedas })} 🪙`}
               </p>
               <div className="barra">
                 <span style={{ width: `${Math.min(100, (100 * jefe.horas_semana) / jefe.horas)}%` }} />
               </div>
             </>
           ) : (
-            <p className="nota">Elige la dificultad de esta semana: junta esas horas enfocadas y gana su premio.</p>
+            <p className="nota">{t('Elige la dificultad de esta semana: junta esas horas enfocadas y gana su premio.')}</p>
           )}
           {jefe && (
             <div className="dificultades">
@@ -145,10 +146,10 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
                     type="button"
                     className={`dificultad ${o.id === jefe.dificultad ? 'elegida' : ''}`}
                     disabled={bloqueada || o.id === jefe.dificultad}
-                    title={bloqueada && !jefe.cobrado ? 'Esta semana solo puedes subir la dificultad' : `${o.horas} h enfocadas para ganar ${o.monedas} monedas`}
+                    title={bloqueada && !jefe.cobrado ? t('Esta semana solo puedes subir la dificultad') : t('{h} h enfocadas para ganar {n} monedas', { h: o.horas, n: o.monedas })}
                     onClick={() => accion('/api/jefe-semanal', { dificultad: o.id })}
                   >
-                    <b>{o.nombre}</b>
+                    <b>{t(o.nombre)}</b>
                     <span>{o.horas} h</span>
                     <span className="dificultad-premio">{o.monedas} 🪙</span>
                   </button>
@@ -156,13 +157,13 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
               })}
             </div>
           )}
-          {jefe?.fijada_esta_semana && !jefe.cobrado && <p className="nota chica">Esta semana puedes subir la dificultad, pero no bajarla.</p>}
+          {jefe?.fijada_esta_semana && !jefe.cobrado && <p className="nota chica">{t('Esta semana puedes subir la dificultad, pero no bajarla.')}</p>}
           <div className="inventario">
-            <span title="Salvan tu racha un día que no estudies">
-              🧊 Congeladores<b>{perfil.congeladores}</b>
+            <span title={t('Salvan tu racha un día que no estudies')}>
+              🧊 {t('Congeladores')}<b>{perfil.congeladores}</b>
             </span>
-            <span title="Radares que te dio el cofre">
-              📡 Radares<b>{perfil.radares_gratis}</b>
+            <span title={t('Radares que te dio el cofre')}>
+              📡 {t('Radares')}<b>{perfil.radares_gratis}</b>
             </span>
           </div>
         </div>

@@ -1,6 +1,8 @@
 import Icono from '../Icono.jsx'
+import { t } from '../idioma.js'
 
-const LETRAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+// Iniciales de los días (lunes a domingo). Se traducen juntas como un solo texto.
+const letras = () => t('L M M J V S D').split(' ')
 
 // Calendario de los últimos 7 días con una flama por cada día que estudiaste.
 export default function Racha({ perfil }) {
@@ -11,13 +13,13 @@ export default function Racha({ perfil }) {
           <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} tamano={46} />
         </span>
         <div>
-          <h2 style={{ margin: 0 }}>Racha de {perfil.racha} día(s)</h2>
+          <h2 style={{ margin: 0 }}>{t('Racha de {n} día(s)', { n: perfil.racha })}</h2>
           <p className="nota" style={{ margin: '4px 0 0' }}>
             {perfil.racha_en_peligro
-              ? `¡Tu racha está en peligro! Estudia ${perfil.minutos_para_racha} min hoy para no perderla.`
+              ? t('¡Tu racha está en peligro! Estudia {n} min hoy para no perderla.', { n: perfil.minutos_para_racha })
               : perfil.semana.at(-1)?.estudiado
-                ? 'Hoy ya cuenta. ¡Bien!'
-                : `Estudia ${perfil.minutos_para_racha} min enfocado para que hoy cuente.`}
+                ? t('Hoy ya cuenta. ¡Bien!')
+                : t('Estudia {n} min enfocado para que hoy cuente.', { n: perfil.minutos_para_racha })}
           </p>
         </div>
       </div>
@@ -26,12 +28,12 @@ export default function Racha({ perfil }) {
           <div
             key={d.dia}
             className={`dia ${d.estudiado ? 'estudiado' : ''} ${d.congelado ? 'congelado' : ''} ${d.hoy ? 'hoy' : ''}`}
-            title={`${d.dia}: ${d.minutos} min enfocado`}
+            title={t('{dia}: {n} min enfocado', { dia: d.dia, n: d.minutos })}
           >
             <span className="dia-icono">
               {d.estudiado ? <Icono nombre="llama" tamano={22} /> : d.congelado ? <Icono nombre="hielo" tamano={20} /> : null}
             </span>
-            <span className="dia-letra">{LETRAS[d.semana]}</span>
+            <span className="dia-letra">{letras()[d.semana]}</span>
           </div>
         ))}
       </div>

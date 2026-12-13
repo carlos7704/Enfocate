@@ -13,6 +13,7 @@ import {
 } from '../arranque.js'
 import { sfx } from '../sonido.js'
 import Icono from '../Icono.jsx'
+import { t } from '../idioma.js'
 
 const MINUTOS = [15, 25, 50, 90]
 const POMODOROS = [1, 2, 3, 4]
@@ -45,12 +46,12 @@ export default function ArranqueRapido({ empezar, cerrar }) {
     obtener('/api/tareas')
       .then((listas) => {
         const pendientes = []
-        for (const l of listas) for (const t of l.tareas) if (!t.hecha) pendientes.push({ ...t, lista: t.en_hoy ? `☀ Hoy · ${l.nombre}` : l.nombre })
+        for (const l of listas) for (const x of l.tareas) if (!x.hecha) pendientes.push({ ...x, lista: x.en_hoy ? `☀ ${t('Hoy')} · ${t(l.nombre)}` : t(l.nombre) })
         pendientes.splice(0, pendientes.length, ...ordenarPorUrgencia(pendientes))
         const u = ultimoArranque()
         // Si tu última misión no era un pendiente, también se ofrece.
-        if (u?.mision && !u.tarea_id && !pendientes.some((t) => t.texto === u.mision)) {
-          pendientes.push({ id: null, texto: u.mision, minutos: u.minutos || 25, lista: 'Última misión' })
+        if (u?.mision && !u.tarea_id && !pendientes.some((x) => x.texto === u.mision)) {
+          pendientes.push({ id: null, texto: u.mision, minutos: u.minutos || 25, lista: t('Última misión') })
         }
         setTareas(pendientes.slice(0, 6))
       })
@@ -62,11 +63,11 @@ export default function ArranqueRapido({ empezar, cerrar }) {
   function arrancar(i = marcada) {
     const extra = esPomodoro ? { pomodoros } : {}
     if (texto.trim()) return empezar({ mision: texto.trim(), minutos, ...extra })
-    const t = opciones[i]
-    if (t) {
+    const tarea = opciones[i]
+    if (tarea) {
       // Un pendiente en Pomodoro: sus minutos se vuelven bloques (lo calcula Python).
-      if (t.id) return empezar({ mision: t.texto, minutos: t.minutos, tarea_id: t.id, pomodoro: esPomodoro })
-      return empezar({ mision: t.texto, minutos: t.minutos, ...(esPomodoro ? { pomodoros: bloquesPara(t.minutos, cfg?.enfoque || 25) } : {}) })
+      if (tarea.id) return empezar({ mision: tarea.texto, minutos: tarea.minutos, tarea_id: tarea.id, pomodoro: esPomodoro })
+      return empezar({ mision: tarea.texto, minutos: tarea.minutos, ...(esPomodoro ? { pomodoros: bloquesPara(tarea.minutos, cfg?.enfoque || 25) } : {}) })
     }
     empezar({ mision: '', minutos, ...extra })
   }
@@ -83,13 +84,13 @@ export default function ArranqueRapido({ empezar, cerrar }) {
   return (
     <div className="modal-fondo" onClick={cerrar} onKeyDown={tecla}>
       <div className="tarjeta modal arranque-rapido" onClick={(e) => e.stopPropagation()}>
-        <h2>¿Qué vas a hacer?</h2>
-        <div className="modo-sesion" role="tablist" aria-label="Modo de sesión">
+        <h2>{t('¿Qué vas a hacer?')}</h2>
+        <div className="modo-sesion" role="tablist" aria-label={t('Modo de sesión')}>
           <button type="button" data-sfx="tab" className={esPomodoro ? 'activo' : ''} onClick={() => cambiarModo('pomodoro')}>
-            🍅 Pomodoro
+            🍅 {t('Pomodoro')}
           </button>
           <button type="button" data-sfx="tab" className={!esPomodoro ? 'activo' : ''} onClick={() => cambiarModo('normal')}>
-            Normal
+            {t('Normal')}
           </button>
         </div>
         <form
@@ -103,11 +104,11 @@ export default function ArranqueRapido({ empezar, cerrar }) {
             ref={campo}
             value={texto}
             maxLength={200}
-            placeholder={opciones.length ? 'Escribe una misión nueva… o elige abajo' : 'Escribe tu misión (opcional)'}
+            placeholder={opciones.length ? t('Escribe una misión nueva… o elige abajo') : t('Escribe tu misión (opcional)')}
             onChange={(e) => setTexto(e.target.value)}
           />
           {esPomodoro ? (
-            <div className="minutos" title="Cuántos pomodoros">
+            <div className="minutos" title={t('Cuántos pomodoros')}>
               {POMODOROS.map((n) => (
                 <button type="button" key={n} data-sfx="tab" className={pomodoros === n ? 'activo' : ''} onClick={() => setPomodoros(n)}>
                   {n} 🍅
@@ -125,24 +126,24 @@ export default function ArranqueRapido({ empezar, cerrar }) {
           )}
           {esPomodoro && cfg && (
             <p className="nota pomodoro-detalle">
-              {textoPomodoro(pomodoros, cfg)} · descanso {cfg.corto} min
-              {pomodoros > cfg.cada ? ` (largo de ${cfg.largo} cada ${cfg.cada})` : ''} · cámbialo en Ajustes → Pomodoro
+              {textoPomodoro(pomodoros, cfg)} · {t('descanso {n} min', { n: cfg.corto })}
+              {pomodoros > cfg.cada ? ' ' + t('(largo de {largo} cada {cada})', { largo: cfg.largo, cada: cfg.cada }) : ''} · {t('cámbialo en Ajustes → Pomodoro')}
             </p>
           )}
           {texto.trim() && (
             <button className="primario grande" type="submit" data-sfx="ninguno">
-              <Icono nombre="play" tamano={18} /> Empezar · {esPomodoro ? textoPomodoro(pomodoros, cfg) : `${minutos} min`}
+              <Icono nombre="play" tamano={18} /> {t('Empezar')} · {esPomodoro ? textoPomodoro(pomodoros, cfg) : t('{n} min', { n: minutos })}
             </button>
           )}
         </form>
         {!texto.trim() && (
           <>
             {tareas === null ? (
-              <p className="nota">Cargando tus pendientes…</p>
+              <p className="nota">{t('Cargando tus pendientes…')}</p>
             ) : opciones.length ? (
               <ul className="arranque-lista">
-                {opciones.map((t, i) => (
-                  <li key={`${t.id}-${t.texto}`}>
+                {opciones.map((tarea, i) => (
+                  <li key={`${tarea.id}-${tarea.texto}`}>
                     <button
                       data-sfx="ninguno"
                       className={marcada === i ? 'marcada' : ''}
@@ -153,11 +154,11 @@ export default function ArranqueRapido({ empezar, cerrar }) {
                         <Icono nombre="play" tamano={14} />
                       </span>
                       <span className="arranque-texto">
-                        {t.texto}
-                        <small>{t.lista}</small>
+                        {tarea.texto}
+                        <small>{tarea.lista}</small>
                       </span>
                       <span className="arranque-min">
-                        {esPomodoro ? `🍅 ×${bloquesPara(t.minutos, cfg?.enfoque || 25)}` : `${Math.round(t.minutos)} min`}
+                        {esPomodoro ? `🍅 ×${bloquesPara(tarea.minutos, cfg?.enfoque || 25)}` : t('{n} min', { n: Math.round(tarea.minutos) })}
                       </span>
                     </button>
                   </li>
@@ -165,12 +166,12 @@ export default function ArranqueRapido({ empezar, cerrar }) {
               </ul>
             ) : (
               <button className="primario grande" data-sfx="ninguno" onClick={() => arrancar()}>
-                <Icono nombre="play" tamano={18} /> Sesión libre · {esPomodoro ? textoPomodoro(pomodoros, cfg) : `${minutos} min`}
+                <Icono nombre="play" tamano={18} /> {t('Sesión libre')} · {esPomodoro ? textoPomodoro(pomodoros, cfg) : t('{n} min', { n: minutos })}
               </button>
             )}
           </>
         )}
-        <p className="nota arranque-ayuda">Enter empieza · ↑ ↓ elige · Esc cierra</p>
+        <p className="nota arranque-ayuda">{t('Enter empieza · ↑ ↓ elige · Esc cierra')}</p>
       </div>
     </div>
   )

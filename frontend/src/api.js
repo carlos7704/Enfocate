@@ -17,7 +17,8 @@ export async function enviar(ruta, cuerpo = {}) {
   return datos
 }
 
-// Nombres legibles para mostrar en pantalla.
+// Nombres legibles para mostrar en pantalla (en español; se traducen con t() al mostrarlos).
+export const RESULTADOS = { completa: 'Completa', antes: 'Terminada antes', abandonada: 'Abandonada' }
 export const MOTIVOS = {
   celular_en_mano: 'Celular en la mano',
   pagina_o_juego_prohibido: 'Página o juego prohibido',

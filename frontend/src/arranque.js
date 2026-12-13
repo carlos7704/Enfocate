@@ -1,6 +1,7 @@
 // Empezar a estudiar con la menor fricción posible: la app recuerda tu última
 // misión y sus minutos, y propone tu siguiente pendiente. Un clic (o Enter) y ya.
 import { obtener } from './api.js'
+import { t } from './idioma.js'
 
 export function recordarArranque(datos) {
   // Los pomodoros elegidos se recuerdan aunque esta vez no se usen.
@@ -52,11 +53,11 @@ export async function configPomodoro() {
 export const bloquesPara = (minutos, enfoque) => Math.max(1, Math.min(12, Math.ceil(minutos / enfoque - 1e-9)))
 
 // Texto corto de un Pomodoro: "2 × 25 min".
-export const textoPomodoro = (n, cfg) => `${n} × ${cfg?.enfoque ?? 25} min`
+export const textoPomodoro = (n, cfg) => `${n} × ${t('{n} min', { n: cfg?.enfoque ?? 25 })}`
 
 // Primero lo que pusiste en "Hoy", luego lo que vence antes; el resto conserva su orden.
 export function ordenarPorUrgencia(tareas) {
-  const peso = (t) => (t.en_hoy ? 0 : t.dias_para_limite !== null && t.dias_para_limite !== undefined && t.dias_para_limite <= 1 ? 1 : 2)
+  const peso = (x) => (x.en_hoy ? 0 : x.dias_para_limite !== null && x.dias_para_limite !== undefined && x.dias_para_limite <= 1 ? 1 : 2)
   return [...tareas].sort((a, b) => peso(a) - peso(b))
 }
 
@@ -65,8 +66,8 @@ export function ordenarPorUrgencia(tareas) {
 export async function propuestaRapida() {
   try {
     const listas = await obtener('/api/tareas')
-    const t = ordenarPorUrgencia((listas?.listas || listas || []).flatMap((l) => l.tareas || []).filter((x) => !x.hecha))[0]
-    if (t) return { tipo: 'tarea', tarea_id: t.id, mision: t.texto, minutos: t.minutos, pomodoro: modoSesion() === 'pomodoro' }
+    const x = ordenarPorUrgencia((listas?.listas || listas || []).flatMap((l) => l.tareas || []).filter((y) => !y.hecha))[0]
+    if (x) return { tipo: 'tarea', tarea_id: x.id, mision: x.texto, minutos: x.minutos, pomodoro: modoSesion() === 'pomodoro' }
   } catch {
     /* sin pendientes */
   }

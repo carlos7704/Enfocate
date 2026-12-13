@@ -3,6 +3,7 @@ import Ondula from '../Ondula.jsx'
 import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
 import Icono from '../Icono.jsx'
+import { t } from '../idioma.js'
 
 // "Iniciar" entra al juego con la barra de opciones a la izquierda (como antes).
 // "Empezar ya" sigue aquí para arrancar una sesión sin pasar por esa pantalla.
@@ -52,7 +53,7 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
       <div className="menu-mascota">
         <Mascota animo="feliz" tamano={120} />
       </div>
-      <p className="subtitulo-juego">Estudia. No te distraigas. No sabes cuándo viene el susto.</p>
+      <p className="subtitulo-juego">{t('Estudia. No te distraigas. No sabes cuándo viene el susto.')}</p>
       <nav className="menu-opciones">
         {OPCIONES.map(([id, nombre], i) => (
           <button
@@ -65,18 +66,18 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
             title={
               id === 'empezar'
                 ? propuesta?.mision
-                  ? `Empieza una sesión al instante. Siguiente: ${propuesta.mision}`
-                  : 'Empieza una sesión al instante: elige un pendiente o escribe una misión'
+                  ? t('Empieza una sesión al instante. Siguiente: {mision}', { mision: propuesta.mision })
+                  : t('Empieza una sesión al instante: elige un pendiente o escribe una misión')
                 : undefined
             }
           >
             <span className="flecha">{marcada === i ? '▶' : ''}</span>
-            {nombre}
+            {t(nombre)}
           </button>
         ))}
       </nav>
       {perfil?.racha_en_peligro && (
-        <p className="aviso-racha">🔥 ¡Tu racha de {perfil.racha} día(s) está en peligro! Estudia hoy para no perderla.</p>
+        <p className="aviso-racha">🔥 {t('¡Tu racha de {n} día(s) está en peligro! Estudia hoy para no perderla.', { n: perfil.racha })}</p>
       )}
       {perfil && (
         <p className="menu-perfil">
@@ -87,11 +88,11 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
             <Icono nombre="moneda" /> {perfil.saldo}
           </span>
           <span style={{ color: 'var(--azul)' }}>
-            <Icono nombre="rayo" /> Nivel {perfil.nivel}
+            <Icono nombre="rayo" /> {t('Nivel {n}', { n: perfil.nivel })}
           </span>
         </p>
       )}
-      <p className="menu-ayuda">Enter para iniciar · ↑ ↓ para moverte</p>
+      <p className="menu-ayuda">{t('Enter para iniciar · ↑ ↓ para moverte')}</p>
     </div>
   )
 }

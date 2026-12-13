@@ -3,18 +3,20 @@ import { obtener, reloj } from '../api.js'
 import Contador from '../Contador.jsx'
 import Patrones from './Patrones.jsx'
 import { CabeceraGrafica, COLOR_COMPLETO, COLOR_LINEA_BASE, diaCorto, Linea } from './Graficas.jsx'
+import { t } from '../idioma.js'
 
-const NOMBRE_MODO = { linea_base: 'Línea base', completo: 'Sistema completo' }
+const NOMBRES_MODO = { linea_base: 'Línea base', completo: 'Sistema completo' }
+const nombreModo = (modo) => t(NOMBRES_MODO[modo]) || modo
 const colorModo = (d) => (d.modo === 'linea_base' ? COLOR_LINEA_BASE : COLOR_COMPLETO)
 
 function horas(segundos) {
   const h = segundos / 3600
-  return h >= 1 ? `${h.toFixed(1)} h` : `${Math.round(segundos / 60)} min`
+  return h >= 1 ? `${h.toFixed(1)} h` : t('{n} min', { n: Math.round(segundos / 60) })
 }
 
 // Junta varios días en un total (para las tarjetas y la comparación).
 function totales(dias) {
-  const t = dias.reduce(
+  const tot = dias.reduce(
     (a, d) => ({
       sesiones: a.sesiones + d.sesiones,
       activos: a.activos + d.segundos_activos,
@@ -25,9 +27,9 @@ function totales(dias) {
     }),
     { sesiones: 0, activos: 0, enfocados: 0, strikes: 0, screamers: 0, misiones: 0 },
   )
-  t.porcentaje = t.activos ? Math.round((100 * t.enfocados) / t.activos) : 0
-  t.strikesHora = t.activos ? Math.round((10 * t.strikes) / (t.activos / 3600)) / 10 : 0
-  return t
+  tot.porcentaje = tot.activos ? Math.round((100 * tot.enfocados) / tot.activos) : 0
+  tot.strikesHora = tot.activos ? Math.round((10 * tot.strikes) / (tot.activos / 3600)) / 10 : 0
+  return tot
 }
 
 // Anima el número del principio de un texto como "2.1 h" o "85%".
@@ -46,7 +48,7 @@ function ValorAnimado({ texto }) {
 function Tarjeta({ etiqueta, valor, detalle }) {
   return (
     <div className="tarjeta kpi carta">
-      <div className="kpi-etiqueta">{etiqueta}</div>
+      <div className="kpi-etiqueta">{t(etiqueta)}</div>
       <div className="kpi-valor">{typeof valor === 'number' ? <Contador valor={valor} duracion={900} desdeCero decimales={Number.isInteger(valor) ? 0 : 1} /> : <ValorAnimado texto={valor} />}</div>
       {detalle && <div className="kpi-detalle">{detalle}</div>}
     </div>
@@ -59,10 +61,9 @@ function Comparacion({ dias }) {
   if (!base.length || !completo.length) {
     return (
       <div className="tarjeta comparacion">
-        <h2>Línea base vs sistema completo</h2>
+        <h2>{t('Línea base vs sistema completo')}</h2>
         <p className="nota">
-          La comparación aparece cuando tengas días de los dos modos (días 1 a 3 en línea base y del 4 al 10 con el
-          sistema completo).
+          {t('La comparación aparece cuando tengas días de los dos modos (días 1 a 3 en línea base y del 4 al 10 con el sistema completo).')}
         </p>
       </div>
     )
@@ -77,18 +78,18 @@ function Comparacion({ dias }) {
   ]
   return (
     <div className="tarjeta comparacion">
-      <h2>Línea base vs sistema completo</h2>
+      <h2>{t('Línea base vs sistema completo')}</h2>
       <table className="tabla tabla-comparacion">
         <thead>
           <tr>
             <th />
             <th>
-              <i className="muestra" style={{ background: COLOR_LINEA_BASE }} /> Línea base
+              <i className="muestra" style={{ background: COLOR_LINEA_BASE }} /> {t('Línea base')}
             </th>
             <th>
-              <i className="muestra" style={{ background: COLOR_COMPLETO }} /> Completo
+              <i className="muestra" style={{ background: COLOR_COMPLETO }} /> {t('Completo')}
             </th>
-            <th>Cambio</th>
+            <th>{t('Cambio')}</th>
           </tr>
         </thead>
         <tbody>
@@ -96,7 +97,7 @@ function Comparacion({ dias }) {
             const bueno = cambio === 0 ? null : (cambio > 0) === subirEsBueno
             return (
               <tr key={nombre}>
-                <td>{nombre}</td>
+                <td>{t(nombre)}</td>
                 <td className="num">{va}</td>
                 <td className="num">{vb}</td>
                 <td className={`num cambio ${bueno === null ? '' : bueno ? 'mejor' : 'peor'}`}>
@@ -120,37 +121,37 @@ export default function Metricas() {
   useEffect(() => {
     obtener('/api/metricas').then(setDias).catch(() => setDias([]))
   }, [])
-  if (!dias) return <p className="cargando">Cargando…</p>
+  if (!dias) return <p className="cargando">{t('Cargando…')}</p>
 
-  const t = totales(dias)
+  const tot = totales(dias)
   const hayDosModos = new Set(dias.map((d) => d.modo === 'linea_base')).size > 1
   const seriesModo = hayDosModos
     ? [
-        [COLOR_LINEA_BASE, 'Línea base'],
-        [COLOR_COMPLETO, 'Sistema completo'],
+        [COLOR_LINEA_BASE, t('Línea base')],
+        [COLOR_COMPLETO, t('Sistema completo')],
       ]
-    : [[dias[0]?.modo === 'linea_base' ? COLOR_LINEA_BASE : COLOR_COMPLETO, 'Tú']]
+    : [[dias[0]?.modo === 'linea_base' ? COLOR_LINEA_BASE : COLOR_COMPLETO, t('Tú')]]
 
   return (
     <div className="metricas">
       <div className="titulo-con-accion">
-        <h1>Métricas del experimento</h1>
+        <h1>{t('Métricas del experimento')}</h1>
         {dias.length > 0 && (
           <button className="chico" onClick={() => setVerTabla(!verTabla)}>
-            {verTabla ? '📊 Ver gráficas' : '📋 Ver tabla'}
+            {verTabla ? '📊 ' + t('Ver gráficas') : '📋 ' + t('Ver tabla')}
           </button>
         )}
       </div>
       {!dias.length ? (
-        <p className="nota">Sin datos todavía. Termina tu primera sesión y aquí aparecerán tus estadísticas.</p>
+        <p className="nota">{t('Sin datos todavía. Termina tu primera sesión y aquí aparecerán tus estadísticas.')}</p>
       ) : (
         <>
           <div className="kpis">
-            <Tarjeta etiqueta="Tiempo estudiado" valor={horas(t.activos)} detalle={`${dias.length} día(s)`} />
-            <Tarjeta etiqueta="Tiempo enfocado" valor={`${t.porcentaje}%`} detalle={`${horas(t.enfocados)} sin distraerte`} />
-            <Tarjeta etiqueta="Sesiones" valor={t.sesiones} detalle={`${t.misiones} misiones cumplidas`} />
-            <Tarjeta etiqueta="Strikes por hora" valor={t.strikesHora} detalle={`${t.strikes} strikes en total`} />
-            <Tarjeta etiqueta="Screamers" valor={t.screamers} />
+            <Tarjeta etiqueta={t('Tiempo estudiado')} valor={horas(tot.activos)} detalle={t('{n} día(s)', { n: dias.length })} />
+            <Tarjeta etiqueta={t('Tiempo enfocado')} valor={`${tot.porcentaje}%`} detalle={t('{t} sin distraerte', { t: horas(tot.enfocados) })} />
+            <Tarjeta etiqueta={t('Sesiones')} valor={tot.sesiones} detalle={t('{n} misiones cumplidas', { n: tot.misiones })} />
+            <Tarjeta etiqueta={t('Strikes por hora')} valor={tot.strikesHora} detalle={t('{n} strikes en total', { n: tot.strikes })} />
+            <Tarjeta etiqueta={t('Screamers')} valor={tot.screamers} />
           </div>
 
           {verTabla ? (
@@ -158,22 +159,22 @@ export default function Metricas() {
               <table className="tabla">
                 <thead>
                   <tr>
-                    <th>Día</th>
-                    <th>Modo</th>
-                    <th>Sesiones</th>
-                    <th>Activo</th>
-                    <th>% enfocado</th>
-                    <th>Strikes/hora</th>
-                    <th>Screamers</th>
-                    <th>Misiones</th>
-                    <th>Falsos positivos</th>
+                    <th>{t('Día')}</th>
+                    <th>{t('Modo')}</th>
+                    <th>{t('Sesiones')}</th>
+                    <th>{t('Activo')}</th>
+                    <th>{t('% enfocado')}</th>
+                    <th>{t('Strikes/hora')}</th>
+                    <th>{t('Screamers')}</th>
+                    <th>{t('Misiones')}</th>
+                    <th>{t('Falsos positivos')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {dias.map((d) => (
                     <tr key={d.dia}>
                       <td>{d.dia}</td>
-                      <td>{NOMBRE_MODO[d.modo] || d.modo}</td>
+                      <td>{nombreModo(d.modo)}</td>
                       <td>{d.sesiones}</td>
                       <td>{reloj(d.segundos_activos)}</td>
                       <td>{d.porcentaje_enfocado}%</td>
@@ -190,59 +191,59 @@ export default function Metricas() {
             <div className="rejilla-graficas">
               <div className="tarjeta grafica-panel ancha">
                 <CabeceraGrafica
-                  titulo="Minutos estudiados"
+                  titulo={t('Minutos estudiados')}
                   series={seriesModo}
-                  total={`${Math.round(t.activos / 60)} min`}
-                  detalle="en total"
+                  total={t('{n} min', { n: Math.round(tot.activos / 60) })}
+                  detalle={t('en total')}
                 />
                 <Linea
                   datos={dias}
                   valor={(d) => Math.round(d.segundos_activos / 60)}
                   color={colorModo}
-                  etiqueta="Minutos estudiados por día"
+                  etiqueta={t('Minutos estudiados por día')}
                   globo={(d) => ({
                     titulo: diaCorto(d.dia),
                     filas: [
-                      [colorModo(d), NOMBRE_MODO[d.modo] || d.modo],
-                      [null, `${Math.round(d.segundos_activos / 60)} min · ${d.sesiones} sesión(es)`],
+                      [colorModo(d), nombreModo(d.modo)],
+                      [null, t('{n} min · {s} sesión(es)', { n: Math.round(d.segundos_activos / 60), s: d.sesiones })],
                     ],
                   })}
                 />
               </div>
               <div className="tarjeta grafica-panel">
-                <CabeceraGrafica titulo="Tiempo enfocado" series={seriesModo} total={`${t.porcentaje}%`} detalle="promedio" />
+                <CabeceraGrafica titulo={t('Tiempo enfocado')} series={seriesModo} total={`${tot.porcentaje}%`} detalle={t('promedio')} />
                 <Linea
                   datos={dias}
                   valor={(d) => d.porcentaje_enfocado}
                   color={colorModo}
                   maximo={100}
                   formato={(v) => `${v}%`}
-                  etiqueta="Porcentaje del tiempo enfocado por día"
+                  etiqueta={t('Porcentaje del tiempo enfocado por día')}
                   globo={(d) => ({
                     titulo: diaCorto(d.dia),
                     filas: [
-                      [colorModo(d), NOMBRE_MODO[d.modo] || d.modo],
-                      [null, `${d.porcentaje_enfocado}% enfocado`],
+                      [colorModo(d), nombreModo(d.modo)],
+                      [null, t('{n}% enfocado', { n: d.porcentaje_enfocado })],
                     ],
                   })}
                 />
               </div>
               <div className="tarjeta grafica-panel">
-                <CabeceraGrafica titulo="Strikes por hora" series={seriesModo} total={t.strikesHora} detalle="promedio" />
+                <CabeceraGrafica titulo={t('Strikes por hora')} series={seriesModo} total={tot.strikesHora} detalle={t('promedio')} />
                 <Linea
                   datos={dias}
                   valor={(d) => d.strikes_por_hora}
                   color={colorModo}
-                  etiqueta="Strikes por hora cada día"
+                  etiqueta={t('Strikes por hora cada día')}
                   globo={(d) => ({
                     titulo: diaCorto(d.dia),
                     filas: [
-                      [colorModo(d), NOMBRE_MODO[d.modo] || d.modo],
-                      [null, `${d.strikes_por_hora} por hora · ${d.strikes} strikes`],
+                      [colorModo(d), nombreModo(d.modo)],
+                      [null, t('{n} por hora · {s} strikes', { n: d.strikes_por_hora, s: d.strikes })],
                     ],
                   })}
                 />
-                <p className="nota">Menos es mejor.</p>
+                <p className="nota">{t('Menos es mejor.')}</p>
               </div>
             </div>
           )}

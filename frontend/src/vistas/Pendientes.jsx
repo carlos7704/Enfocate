@@ -4,6 +4,8 @@ import { desbloquearAudio, sfx } from '../sonido.js'
 import { celebrarTarea } from '../efectos.js'
 import { modoSesion, recordarArranque } from '../arranque.js'
 import Icono from '../Icono.jsx'
+// En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
+import { t as tr, tServidor } from '../idioma.js'
 
 const MINUTOS = [15, 25, 50, 90]
 
@@ -13,7 +15,7 @@ function useListas(avisar) {
   useEffect(() => {
     obtener('/api/tareas')
       .then(setListas)
-      .catch(() => avisar('No pude cargar tus pendientes', 'malo'))
+      .catch(() => avisar(tr('No pude cargar tus pendientes'), 'malo'))
   }, [avisar])
   const cambiar = useCallback(
     async (ruta, cuerpo, sonido = 'click') => {
@@ -24,7 +26,7 @@ function useListas(avisar) {
         return l
       } catch (error) {
         sfx('error')
-        avisar(error.message, 'malo')
+        avisar(tServidor(error.message), 'malo')
         return null
       }
     },
@@ -60,13 +62,13 @@ function FormNueva({ listaId, cambiar, compacto, hoy = false }) {
       <input
         value={texto}
         maxLength={200}
-        placeholder={compacto ? 'Agregar pendiente…' : hoy ? 'Agregar algo para hoy…' : 'Ej: leer el capítulo 3 de física'}
+        placeholder={compacto ? tr('Agregar pendiente…') : hoy ? tr('Agregar algo para hoy…') : tr('Ej: leer el capítulo 3 de física')}
         onChange={(e) => setTexto(e.target.value)}
       />
-      <select value={minutos} onChange={(e) => setMinutos(Number(e.target.value))} title="Minutos de la sesión">
+      <select value={minutos} onChange={(e) => setMinutos(Number(e.target.value))} title={tr('Minutos de la sesión')}>
         {MINUTOS.map((m) => (
           <option key={m} value={m}>
-            {m} min
+            {tr('{n} min', { n: m })}
           </option>
         ))}
       </select>
@@ -75,41 +77,41 @@ function FormNueva({ listaId, cambiar, compacto, hoy = false }) {
         className={`icono opciones-nueva ${abiertas ? 'activo' : ''}`}
         data-sfx="abrir"
         onClick={() => setAbiertas(!abiertas)}
-        title="Más opciones: Hoy, fecha límite, repetir y pasos"
+        title={tr('Más opciones: Hoy, fecha límite, repetir y pasos')}
       >
         <Icono nombre="engrane" tamano={18} />
         {cuantas > 0 && <b className="cuantas">{cuantas}</b>}
       </button>
-      <button type="submit" className="azul" disabled={!texto.trim()} title="Agregar">
+      <button type="submit" className="azul" disabled={!texto.trim()} title={tr('Agregar')}>
         <Icono nombre="mas" tamano={20} />
       </button>
       {abiertas && (
         <div className="nueva-opciones">
           <label className="check">
             <input type="checkbox" checked={paraHoy} onChange={(e) => setParaHoy(e.target.checked)} />
-            ☀ Para hoy
+            ☀ {tr('Para hoy')}
           </label>
           <label>
-            Fecha límite
+            {tr('Fecha límite')}
             <input type="date" value={op.fecha_limite} onChange={(e) => setOp({ ...op, fecha_limite: e.target.value })} />
           </label>
           <label>
-            Repetir
+            {tr('Repetir')}
             <select value={op.repetir} onChange={(e) => setOp({ ...op, repetir: e.target.value })}>
               {Object.entries(REPETIR).map(([v, n]) => (
                 <option key={v} value={v}>
-                  {n}
+                  {tr(n)}
                 </option>
               ))}
             </select>
           </label>
           <label className="ancho">
-            Pasos pequeños (uno por línea)
+            {tr('Pasos pequeños (uno por línea)')}
             <textarea
               rows={3}
               maxLength={4000}
               value={op.pasos}
-              placeholder={'Abrir el libro en la página 40\nLeer 2 páginas\nHacer el ejercicio 1'}
+              placeholder={[tr('Abrir el libro en la página 40'), tr('Leer 2 páginas'), tr('Hacer el ejercicio 1')].join('\n')}
               onChange={(e) => setOp({ ...op, pasos: e.target.value })}
             />
           </label>
@@ -124,11 +126,11 @@ export const REPETIR = { '': 'No se repite', diario: 'Cada día', laborables: 'D
 // "vence mañana", "en 3 días"… y si conviene pintarlo de alerta.
 export function textoLimite(dias) {
   if (dias === null || dias === undefined) return null
-  if (dias < 0) return { texto: dias === -1 ? 'venció ayer' : `venció hace ${-dias} días`, clase: 'vencida' }
-  if (dias === 0) return { texto: 'vence hoy', clase: 'vencida' }
-  if (dias === 1) return { texto: 'vence mañana', clase: 'pronto' }
-  if (dias < 7) return { texto: `en ${dias} días`, clase: dias <= 3 ? 'pronto' : '' }
-  return { texto: `en ${dias} días`, clase: '' }
+  if (dias < 0) return { texto: dias === -1 ? tr('venció ayer') : tr('venció hace {n} días', { n: -dias }), clase: 'vencida' }
+  if (dias === 0) return { texto: tr('vence hoy'), clase: 'vencida' }
+  if (dias === 1) return { texto: tr('vence mañana'), clase: 'pronto' }
+  if (dias < 7) return { texto: tr('en {n} días', { n: dias }), clase: dias <= 3 ? 'pronto' : '' }
+  return { texto: tr('en {n} días', { n: dias }), clase: '' }
 }
 
 // Etiquetas chiquitas junto al nombre: pasos, fecha límite, repetición y tomates.
@@ -138,26 +140,26 @@ function Etiquetas({ t, pomodoro }) {
   return (
     <span className="tarea-etiquetas">
       {t.pasos.length > 0 && (
-        <span className="chip-tarea" title="Pasos hechos">
+        <span className="chip-tarea" title={tr('Pasos hechos')}>
           ☰ {pasosHechos}/{t.pasos.length}
         </span>
       )}
       {limite && !t.hecha && (
-        <span className={`chip-tarea ${limite.clase}`} title={`Fecha límite: ${t.fecha_limite}`}>
+        <span className={`chip-tarea ${limite.clase}`} title={tr('Fecha límite: {fecha}', { fecha: t.fecha_limite })}>
           📅 {limite.texto}
         </span>
       )}
       {t.repetir && (
-        <span className="chip-tarea" title={REPETIR[t.repetir]}>
+        <span className="chip-tarea" title={tr(REPETIR[t.repetir])}>
           ↻
         </span>
       )}
       {pomodoro ? (
-        <span className={`chip-tarea ${t.tomates >= t.tomates_estimados ? 'lleno' : ''}`} title="Pomodoros hechos / estimados">
+        <span className={`chip-tarea ${t.tomates >= t.tomates_estimados ? 'lleno' : ''}`} title={tr('Pomodoros hechos / estimados')}>
           🍅 {t.tomates}/{t.tomates_estimados}
         </span>
       ) : (
-        t.sesiones > 0 && <small> · {Math.round(t.minutos_estudiados)} min estudiados</small>
+        t.sesiones > 0 && <small> · {tr('{n} min estudiados', { n: Math.round(t.minutos_estudiados) })}</small>
       )}
     </span>
   )
@@ -173,7 +175,7 @@ function Detalle({ t, cambiar }) {
   return (
     <div className="tarea-detalle">
       <div className="pasos">
-        <span className="nota">Pasos pequeños: el primero debería tomarte menos de 2 minutos.</span>
+        <span className="nota">{tr('Pasos pequeños: el primero debería tomarte menos de 2 minutos.')}</span>
         <ul>
           {t.pasos.map((p) => (
             <li key={p.id} className={p.hecho ? 'hecho' : ''}>
@@ -181,12 +183,12 @@ function Detalle({ t, cambiar }) {
                 className="casilla mini"
                 data-sfx="ninguno"
                 onClick={() => cambiar(`/api/pasos/${p.id}`, { hecho: !p.hecho }, p.hecho ? 'desmarcar' : 'marcar')}
-                title={p.hecho ? 'Desmarcar' : 'Marcar paso'}
+                title={p.hecho ? tr('Desmarcar') : tr('Marcar paso')}
               >
                 {p.hecho ? '✓' : ''}
               </button>
               <span>{p.texto}</span>
-              <button className="chico icono peligro-suave" data-sfx="borrar" onClick={() => cambiar(`/api/pasos/${p.id}/borrar`)} title="Borrar paso">
+              <button className="chico icono peligro-suave" data-sfx="borrar" onClick={() => cambiar(`/api/pasos/${p.id}/borrar`)} title={tr('Borrar paso')}>
                 <Icono nombre="cruz" tamano={12} />
               </button>
             </li>
@@ -202,7 +204,7 @@ function Detalle({ t, cambiar }) {
           <input
             value={paso}
             maxLength={120}
-            placeholder={t.pasos.length ? 'Otro paso…' : 'Ej: abrir el libro en la página 40'}
+            placeholder={t.pasos.length ? tr('Otro paso…') : tr('Ej: abrir el libro en la página 40')}
             onChange={(e) => setPaso(e.target.value)}
             onPaste={(e) => {
               // Pegar varias líneas crea un paso por línea.
@@ -213,25 +215,25 @@ function Detalle({ t, cambiar }) {
               }
             }}
           />
-          <button type="submit" disabled={!paso.trim()} title="Agregar paso">
+          <button type="submit" disabled={!paso.trim()} title={tr('Agregar paso')}>
             <Icono nombre="mas" tamano={16} />
           </button>
         </form>
       </div>
       <div className="tarea-opciones">
         <label>
-          Fecha límite
+          {tr('Fecha límite')}
           <span className="fila">
             <input type="date" value={t.fecha_limite || ''} onChange={(e) => cambiar(`/api/tareas/${t.id}`, { fecha_limite: e.target.value || null })} />
             {t.fecha_limite && (
-              <button className="chico icono" onClick={() => cambiar(`/api/tareas/${t.id}`, { fecha_limite: null })} title="Quitar fecha">
+              <button className="chico icono" onClick={() => cambiar(`/api/tareas/${t.id}`, { fecha_limite: null })} title={tr('Quitar fecha')}>
                 <Icono nombre="cruz" tamano={12} />
               </button>
             )}
           </span>
         </label>
         <label>
-          Repetir
+          {tr('Repetir')}
           <select value={t.repetir || ''} onChange={(e) => cambiar(`/api/tareas/${t.id}`, { repetir: e.target.value })}>
             {Object.entries(REPETIR).map(([v, n]) => (
               <option key={v} value={v}>
@@ -284,7 +286,7 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto, restantes = 2, 
   return (
     <>
     <li className={`tarea ${t.hecha ? 'hecha' : ''} ${t.en_curso ? 'en-curso' : ''} ${celebrando ? 'celebrando' : ''}`}>
-      <button className="casilla" data-sfx="ninguno" onClick={marcar} title={t.hecha ? 'Desmarcar' : 'Marcar como hecha'}>
+      <button className="casilla" data-sfx="ninguno" onClick={marcar} title={t.hecha ? tr('Desmarcar') : tr('Marcar como hecha')}>
         {t.hecha || celebrando ? (
           <svg className="palomita" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -302,47 +304,47 @@ function Tarea({ t, cambiar, empezar, primera, ultima, compacto, restantes = 2, 
           <input value={texto} maxLength={200} autoFocus onChange={(e) => setTexto(e.target.value)} onBlur={() => setEditando(false)} />
         </form>
       ) : (
-        <span className="tarea-texto" onDoubleClick={() => !compacto && setEditando(true)} title={compacto ? t.texto : 'Doble clic para editar'}>
+        <span className="tarea-texto" onDoubleClick={() => !compacto && setEditando(true)} title={compacto ? t.texto : tr('Doble clic para editar')}>
           {t.texto}
-          {lista && <small className="tarea-lista"> · {lista}</small>}
+          {lista && <small className="tarea-lista"> · {tr(lista)}</small>}
         </span>
       )}
       {!editando && <Etiquetas t={t} pomodoro={pomodoro} />}
-      <button className="chico tarea-minutos" data-sfx="tab" onClick={siguienteDuracion} disabled={t.hecha} title="Cambiar duración">
-        {t.minutos} min
+      <button className="chico tarea-minutos" data-sfx="tab" onClick={siguienteDuracion} disabled={t.hecha} title={tr('Cambiar duración')}>
+        {tr('{n} min', { n: t.minutos })}
       </button>
       {!t.hecha && (
         <button
           className={`chico icono tarea-hoy ${t.en_hoy ? 'activo' : ''}`}
           data-sfx="tab"
           onClick={() => cambiar(`/api/tareas/${t.id}`, { hoy: !t.en_hoy })}
-          title={t.en_hoy ? 'Quitar de Hoy' : 'Agregar a Hoy'}
+          title={t.en_hoy ? tr('Quitar de Hoy') : tr('Agregar a Hoy')}
         >
           ☀
         </button>
       )}
       {!compacto && (
         <>
-          <button className={`chico icono ${abierta ? 'activo' : ''}`} data-sfx="abrir" onClick={() => setAbierta(!abierta)} title="Pasos, fecha límite y repetir">
+          <button className={`chico icono ${abierta ? 'activo' : ''}`} data-sfx="abrir" onClick={() => setAbierta(!abierta)} title={tr('Pasos, fecha límite y repetir')}>
             {abierta ? '▾' : '▸'}
           </button>
           {!sinMover && (
             <>
-              <button className="chico icono" data-sfx="mover" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: -1 })} disabled={primera} title="Subir">
+              <button className="chico icono" data-sfx="mover" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: -1 })} disabled={primera} title={tr('Subir')}>
                 <Icono nombre="arriba" tamano={16} />
               </button>
-              <button className="chico icono" data-sfx="mover" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: 1 })} disabled={ultima} title="Bajar">
+              <button className="chico icono" data-sfx="mover" onClick={() => cambiar(`/api/tareas/${t.id}/mover`, { direccion: 1 })} disabled={ultima} title={tr('Bajar')}>
                 <Icono nombre="abajo" tamano={16} />
               </button>
             </>
           )}
-          <button className="chico icono peligro-suave" data-sfx="borrar" onClick={() => cambiar(`/api/tareas/${t.id}/borrar`)} title="Borrar">
+          <button className="chico icono peligro-suave" data-sfx="borrar" onClick={() => cambiar(`/api/tareas/${t.id}/borrar`)} title={tr('Borrar')}>
             <Icono nombre="cruz" tamano={14} />
           </button>
         </>
       )}
       {!t.hecha && (
-        <button className="primario chico tarea-jugar" data-sfx="ninguno" onClick={() => empezar(t)} title="Empezar una sesión con esta tarea">
+        <button className="primario chico tarea-jugar" data-sfx="ninguno" onClick={() => empezar(t)} title={tr('Empezar una sesión con esta tarea')}>
           <Icono nombre="play" tamano={16} />
         </button>
       )}
@@ -391,23 +393,23 @@ export function PendientesCompacto({ avisar, accion, verTodo }) {
   return (
     <div className="tarjeta pendientes compacto">
       <div className="pendientes-cabeza">
-        <h2><Icono nombre="lista" tamano={28} /> Pendientes</h2>
+        <h2><Icono nombre="lista" tamano={28} /> {tr('Pendientes')}</h2>
         {(listas.length > 1 || hayHoy) && (
           <select value={elegida} onChange={(e) => setListaId(e.target.value === 'hoy' ? 'hoy' : Number(e.target.value))}>
-            {hayHoy && <option value="hoy">☀ Hoy</option>}
+            {hayHoy && <option value="hoy">☀ {tr('Hoy')}</option>}
             {listas.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.nombre}
+                {tr(l.nombre)}
               </option>
             ))}
           </select>
         )}
         <button className="chico" data-sfx="tab" onClick={verTodo}>
-          Ver todo
+          {tr('Ver todo')}
         </button>
       </div>
       {total > 0 && (
-        <div className="barra mini" title={`${hechas} de ${total} hechas`}>
+        <div className="barra mini" title={tr('{n} de {total} hechas', { n: hechas, total })}>
           <span style={{ width: `${(100 * hechas) / total}%` }} />
         </div>
       )}
@@ -416,9 +418,9 @@ export function PendientesCompacto({ avisar, accion, verTodo }) {
           <Tarea key={t.id} t={t} cambiar={cambiar} empezar={iniciarTarea(accion)} compacto restantes={pendientes.length} />
         ))}
         {pendientes.length === 0 && (
-          <li className="nota vacia">{lista ? 'Nada pendiente. Agrega algo para empezarlo con un clic.' : '¡Hiciste todo lo de hoy! 🎉'}</li>
+          <li className="nota vacia">{lista ? tr('Nada pendiente. Agrega algo para empezarlo con un clic.') : tr('¡Hiciste todo lo de hoy!') + ' 🎉'}</li>
         )}
-        {pendientes.length > 5 && <li className="nota vacia">y {pendientes.length - 5} más…</li>}
+        {pendientes.length > 5 && <li className="nota vacia">{tr('y {n} más…', { n: pendientes.length - 5 })}</li>}
       </ul>
       <FormNueva listaId={lista ? lista.id : listas[0].id} cambiar={cambiar} compacto hoy={!lista} />
     </div>
@@ -434,9 +436,9 @@ function VistaHoy({ listas, cambiar, accion }) {
   return (
     <section className="tarjeta pendientes">
       <div className="pendientes-cabeza">
-        <h1>☀ Hoy</h1>
+        <h1>☀ {tr('Hoy')}</h1>
         <span className="nota">
-          {pendientes.length} pendiente(s) · {minutosTotales} min
+          {tr('{n} pendiente(s) · {m} min', { n: pendientes.length, m: minutosTotales })}
         </span>
       </div>
 
@@ -448,25 +450,25 @@ function VistaHoy({ listas, cambiar, accion }) {
         ))}
         {pendientes.length === 0 && (
           <li className="nota vacia">
-            {hechas.length ? '¡Hiciste todo lo de hoy! 🎉' : 'Elige de 1 a 3 cosas para hoy con ☀. Menos es más: lo importante es empezar.'}
+            {hechas.length ? tr('¡Hiciste todo lo de hoy!') + ' 🎉' : tr('Elige de 1 a 3 cosas para hoy con ☀. Menos es más: lo importante es empezar.')}
           </li>
         )}
       </ul>
-      {pendientes.length > 3 && <p className="nota aviso-hoy">Llevas {pendientes.length} cosas para hoy. Con 3 bien hechas ya es un gran día.</p>}
+      {pendientes.length > 3 && <p className="nota aviso-hoy">{tr('Llevas {n} cosas para hoy. Con 3 bien hechas ya es un gran día.', { n: pendientes.length })}</p>}
 
       {sugeridas.length > 0 && (
         <div className="sugeridas">
-          <h3>Sugerencias</h3>
+          <h3>{tr('Sugerencias')}</h3>
           <ul className="lista-tareas">
             {sugeridas.map((t) => (
               <li key={t.id} className="tarea sugerida">
-                <span className={`chip-tarea ${t.sugerida === 'quedó pendiente' ? '' : 'vencida'}`}>{t.sugerida}</span>
+                <span className={`chip-tarea ${t.sugerida === 'quedó pendiente' ? '' : 'vencida'}`}>{tServidor(t.sugerida)}</span>
                 <span className="tarea-texto">
                   {t.texto}
-                  <small className="tarea-lista"> · {t.lista}</small>
+                  <small className="tarea-lista"> · {tr(t.lista)}</small>
                 </span>
                 <button className="chico" data-sfx="ok" onClick={() => cambiar(`/api/tareas/${t.id}`, { hoy: true })}>
-                  ☀ A Hoy
+                  ☀ {tr('A Hoy')}
                 </button>
               </li>
             ))}
@@ -477,7 +479,7 @@ function VistaHoy({ listas, cambiar, accion }) {
       {hechas.length > 0 && (
         <div className="hechas">
           <button className="chico" onClick={() => setVerHechas(!verHechas)}>
-            {verHechas ? '▾' : '▸'} Hechas hoy ({hechas.length})
+            {verHechas ? '▾' : '▸'} {tr('Hechas hoy ({n})', { n: hechas.length })}
           </button>
           {verHechas && (
             <ul className="lista-tareas">
@@ -501,7 +503,7 @@ export default function Pendientes({ avisar, accion }) {
   const [nombre, setNombre] = useState('')
   const [verHechas, setVerHechas] = useState(false)
 
-  if (!listas) return <p className="cargando">Cargando…</p>
+  if (!listas) return <p className="cargando">{tr('Cargando…')}</p>
   const hoy = deHoy(listas)
   // Si ya elegiste algo para hoy (o hay algo por vencer), se abre en "Hoy".
   const elegida = listaId ?? (hoy.pendientes.length + hoy.hechas.length + hoy.sugeridas.length > 0 ? 'hoy' : listas[0].id)
@@ -514,17 +516,17 @@ export default function Pendientes({ avisar, accion }) {
   return (
     <div className="pendientes-vista">
       <aside className="tarjeta listas-lado">
-        <h2>Mis listas</h2>
+        <h2>{tr('Mis listas')}</h2>
         <nav>
           <button data-sfx="tab" className={`boton-hoy ${enHoy ? 'activo' : ''}`} onClick={() => setListaId('hoy')}>
-            <span>☀ Hoy</span>
+            <span>☀ {tr('Hoy')}</span>
             <b>{hoy.pendientes.length}</b>
           </button>
           {listas.map((l) => {
             const n = l.tareas.filter((t) => !t.hecha).length
             return (
               <button key={l.id} data-sfx="tab" className={!enHoy && l.id === lista.id ? 'activo' : ''} onClick={() => setListaId(l.id)}>
-                <span>{l.nombre}</span>
+                <span>{tr(l.nombre)}</span>
                 <b>{n}</b>
               </button>
             )
@@ -541,8 +543,8 @@ export default function Pendientes({ avisar, accion }) {
             }
           }}
         >
-          <input value={nombreNueva} maxLength={60} placeholder="Nueva lista" onChange={(e) => setNombreNueva(e.target.value)} />
-          <button type="submit" disabled={!nombreNueva.trim()} title="Crear lista">
+          <input value={nombreNueva} maxLength={60} placeholder={tr('Nueva lista')} onChange={(e) => setNombreNueva(e.target.value)} />
+          <button type="submit" disabled={!nombreNueva.trim()} title={tr('Crear lista')}>
             <Icono nombre="mas" tamano={18} />
           </button>
         </form>
@@ -562,21 +564,21 @@ export default function Pendientes({ avisar, accion }) {
               }}
             >
               <input value={nombre} maxLength={60} autoFocus onChange={(e) => setNombre(e.target.value)} />
-              <button type="submit">Guardar</button>
+              <button type="submit">{tr('Guardar')}</button>
             </form>
           ) : (
             <h1
-              title="Doble clic para renombrar"
+              title={tr('Doble clic para renombrar')}
               onDoubleClick={() => {
                 setNombre(lista.nombre)
                 setRenombrando(true)
               }}
             >
-              {lista.nombre}
+              {tr(lista.nombre)}
             </h1>
           )}
           <span className="nota">
-            {pendientes.length} pendiente(s) · {minutosTotales} min
+            {tr('{n} pendiente(s) · {m} min', { n: pendientes.length, m: minutosTotales })}
           </span>
         </div>
 
@@ -594,13 +596,13 @@ export default function Pendientes({ avisar, accion }) {
               restantes={pendientes.length}
             />
           ))}
-          {pendientes.length === 0 && <li className="nota vacia">¡Todo listo en esta lista! 🎉</li>}
+          {pendientes.length === 0 && <li className="nota vacia">{tr('¡Todo listo en esta lista!')} 🎉</li>}
         </ul>
 
         {hechas.length > 0 && (
           <div className="hechas">
             <button className="chico" onClick={() => setVerHechas(!verHechas)}>
-              {verHechas ? '▾' : '▸'} Hechas ({hechas.length})
+              {verHechas ? '▾' : '▸'} {tr('Hechas ({n})', { n: hechas.length })}
             </button>
             {verHechas && (
               <>
@@ -610,7 +612,7 @@ export default function Pendientes({ avisar, accion }) {
                   ))}
                 </ul>
                 <button className="chico" onClick={() => cambiar(`/api/tareas/listas/${lista.id}/borrar-hechas`)}>
-                  Borrar las hechas
+                  {tr('Borrar las hechas')}
                 </button>
               </>
             )}
@@ -618,7 +620,7 @@ export default function Pendientes({ avisar, accion }) {
         )}
 
         <div className="acciones pie-lista">
-          <span className="nota">Doble clic para editar. ▸ abre pasos, fecha límite y repetir. ☀ lo manda a Hoy. ▶ empieza al instante.</span>
+          <span className="nota">{tr('Doble clic para editar. ▸ abre pasos, fecha límite y repetir. ☀ lo manda a Hoy. ▶ empieza al instante.')}</span>
           {listas.length > 1 && (
             <button
               className="chico peligro-suave"
@@ -628,11 +630,11 @@ export default function Pendientes({ avisar, accion }) {
                   setListaId(null)
                 } else {
                   sfx('alerta')
-                  avisar(`La lista tiene ${lista.tareas.length} tarea(s). Haz clic otra vez para borrarla.`, 'malo')
+                  avisar(tr('La lista tiene {n} tarea(s). Haz clic otra vez para borrarla.', { n: lista.tareas.length }), 'malo')
                 }
               }}
             >
-              Borrar lista
+              {tr('Borrar lista')}
             </button>
           )}
         </div>

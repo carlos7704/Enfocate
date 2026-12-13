@@ -4,6 +4,7 @@ import { estaSilenciado, fijarSilencio, sfx } from '../sonido.js'
 import { textoFlotante } from '../efectos.js'
 import Contador from '../Contador.jsx'
 import Icono from '../Icono.jsx'
+import { t } from '../idioma.js'
 
 const SECCIONES = [
   ['inicio', 'Estudiar', 'inicio'],
@@ -53,20 +54,20 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
           entre sesión y menú no dé un salto. Escondida no se puede usar (inert). */}
       {(
         <aside className={`lateral ${conLateral ? '' : 'escondida'}`} inert={!conLateral} aria-hidden={!conLateral}>
-          <button className="marca" data-sfx="tab" title="Volver al menú principal" onClick={() => setVista('menu')}>
+          <button className="marca" data-sfx="tab" title={t('Volver al menú principal')} onClick={() => setVista('menu')}>
             <span className="marca-carta"><Ondula texto="ENFÓCATE" retraso={110} /></span>
           </button>
           <nav>
             {SECCIONES.map(([id, nombre, icono]) => (
               <button key={id} data-sfx="tab" className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
                 <Icono nombre={icono} tamano={30} />
-                <span>{nombre}</span>
+                <span>{t(nombre)}</span>
               </button>
             ))}
           </nav>
           <button className="boton-salir" data-sfx="tab" onClick={pedirSalir}>
             <Icono nombre="salir" tamano={30} />
-            <span>Salir</span>
+            <span>{t('Salir')}</span>
           </button>
         </aside>
       )}
@@ -76,26 +77,26 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
             className="marca"
             data-sfx="tab"
             disabled={enSesion}
-            title={enSesion ? undefined : 'Volver al menú principal'}
+            title={enSesion ? undefined : t('Volver al menú principal')}
             onClick={() => setVista('menu')}
           >
             <span className="marca-carta"><Ondula texto="ENFÓCATE" retraso={110} /></span>
           </button>
         )}
-        {!conectado && <span className="desconectado">Sin conexión</span>}
+        {!conectado && <span className="desconectado">{t('Sin conexión')}</span>}
         {perfil && (
           <div className="stats">
-            <span className={`stat racha ${perfil.racha > 0 ? 'viva' : ''}`} title={`Racha de días. Bono: +${Math.round(perfil.bono_racha * 100)}%`}>
+            <span className={`stat racha ${perfil.racha > 0 ? 'viva' : ''}`} title={t('Racha de días. Bono: +{n}%', { n: Math.round(perfil.bono_racha * 100) })}>
               <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} tamano={26} />
               <Contador valor={perfil.racha} />
             </span>
-            <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title="Monedas">
+            <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title={t('Monedas')}>
               <Icono nombre="moneda" tamano={26} />
               <Contador valor={perfil.saldo} duracion={900} />
             </span>
             <span className="stat nivel" title={`${perfil.xp} XP`}>
               <Icono nombre="rayo" tamano={26} />
-              <span className="nivel-texto">Nv {perfil.nivel}</span>
+              <span className="nivel-texto">{t('Nv {n}', { n: perfil.nivel })}</span>
               <span className="barra-xp">
                 <span style={{ width: `${progreso}%` }} />
               </span>
@@ -104,7 +105,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
               className="boton-icono"
               data-sfx="ninguno"
               onClick={alternarSonido}
-              title={silencio ? 'Activar sonidos' : 'Silenciar sonidos (el screamer sigue sonando)'}
+              title={silencio ? t('Activar sonidos') : t('Silenciar sonidos (el screamer sigue sonando)')}
             >
               <Icono nombre={silencio ? 'silencio' : 'sonido'} tamano={22} />
             </button>

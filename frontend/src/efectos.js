@@ -4,6 +4,7 @@ import { sfx } from './sonido.js'
 import { llenarPixel } from './pixel.jsx'
 import { llenarOndula } from './Ondula.jsx'
 import { nivel } from './apariencia.js'
+import { t } from './idioma.js'
 
 const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -49,13 +50,13 @@ export function estallido(origen, { simbolo = '🪙', cantidad = 14 } = {}) {
 // Texto que sube y desaparece, como "+5" o "COMBO x1.5".
 export function textoFlotante(origen, texto, tipo = 'bueno') {
   const { x, y } = origen instanceof Element ? centro(origen) : origen || centro()
-  const t = document.createElement('span')
-  t.className = `texto-flotante ${tipo}`
-  llenarPixel(t, texto)
-  t.style.left = `${x}px`
-  t.style.top = `${y}px`
-  capa().appendChild(t)
-  setTimeout(() => t.remove(), 1300)
+  const el = document.createElement('span')
+  el.className = `texto-flotante ${tipo}`
+  llenarPixel(el, texto)
+  el.style.left = `${x}px`
+  el.style.top = `${y}px`
+  capa().appendChild(el)
+  setTimeout(() => el.remove(), 1300)
 }
 
 // Un letrero grande en medio de la pantalla ("¡NIVEL 3!", "MISIÓN INICIADA").
@@ -200,12 +201,12 @@ export function celebrarTarea(casilla, { combo = 1, listaCompleta = false } = {}
       setTimeout(() => p.remove(), 900)
     }
   }
-  const frase = FRASES[Math.floor(Math.random() * FRASES.length)]
+  const frase = t(FRASES[Math.floor(Math.random() * FRASES.length)])
   textoFlotante({ x: x + 60, y: y - 30 }, combo > 1 ? `${frase} x${combo}` : frase, 'exito')
   if (listaCompleta) {
     setTimeout(() => {
       confeti(130)
-      letrero('¡LISTA COMPLETA!')
+      letrero(t('¡LISTA COMPLETA!'))
     }, 350)
   }
 }

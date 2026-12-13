@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { enviar, MOTIVOS, obtener } from '../api.js'
+import { t } from '../idioma.js'
 
 // Solo aparece con "python -m enfocate.app --simulado": prende y apaga distracciones falsas.
 export default function Simulador() {
@@ -16,10 +17,10 @@ export default function Simulador() {
   }
   return (
     <div className="simulador">
-      <b>Simulador (modo prueba):</b>
+      <b>{t('Simulador (modo prueba):')}</b>
       {info.motivos.map((m) => (
         <button key={m} className={activas.includes(m) ? 'activo' : ''} onClick={() => alternar(m)}>
-          {MOTIVOS[m] || m}
+          {t(MOTIVOS[m]) || m}
         </button>
       ))}
     </div>

@@ -3,13 +3,14 @@ import { enviar, obtener } from '../api.js'
 import { estallido } from '../efectos.js'
 import { sfx } from '../sonido.js'
 import Icono from '../Icono.jsx'
+import { fechaHora, t, tServidor } from '../idioma.js'
 
 // Iconos para tus recompensas, por categoría.
 export const ICONOS = {
   Comida: ['🍕', '🍔', '🌮', '🍣', '🍩', '🍪', '🍫', '🍦', '🧋', '☕', '🥤', '🍿', '🍜', '🥐', '🍓'],
   Pantallas: ['📺', '🎮', '🕹️', '📱', '💻', '🎬', '🎧', '🎵', '📻', '👾'],
   Descanso: ['😴', '🛋️', '🛁', '🧘', '🌙', '☀️', '🏖️', '🌳', '🐶', '🐱'],
-  Salir: ['🎉', '🎟️', '🎳', '🛍️', '🚲', '🛹', '⚽', '🏀', '🏊', '🎤', '🎨', '📚'],
+  Salidas: ['🎉', '🎟️', '🎳', '🛍️', '🚲', '🛹', '⚽', '🏀', '🏊', '🎤', '🎨', '📚'],
   Premios: ['🎁', '⭐', '🏆', '💎', '👑', '🔥', '❤️', '🌈', '🚀', '🦄', '🧸', '💸'],
 }
 
@@ -24,12 +25,12 @@ const NOMBRE_PERIODO = { dia: 'hoy', semana: 'esta semana', mes: 'este mes' }
 // Achica la imagen en el navegador (máx. 480 px) para que la base de datos no crezca.
 function leerImagen(archivo) {
   return new Promise((resolver, fallar) => {
-    if (!archivo.type.startsWith('image/')) return fallar(new Error('Eso no es una imagen.'))
+    if (!archivo.type.startsWith('image/')) return fallar(new Error(t('Eso no es una imagen.')))
     const lector = new FileReader()
-    lector.onerror = () => fallar(new Error('No pude leer la imagen.'))
+    lector.onerror = () => fallar(new Error(t('No pude leer la imagen.')))
     lector.onload = () => {
       const img = new Image()
-      img.onerror = () => fallar(new Error('No pude abrir la imagen.'))
+      img.onerror = () => fallar(new Error(t('No pude abrir la imagen.')))
       img.onload = () => {
         const escala = Math.min(1, 480 / Math.max(img.width, img.height))
         const c = document.createElement('canvas')
@@ -58,12 +59,12 @@ function Editor({ inicial, guardar, borrar, cerrar, avisar, reglas }) {
   const claveCambio = `${cuerpo.precio}|${cuerpo.limite}|${cuerpo.periodo}`
   useEffect(() => {
     if (nueva || bajoMinimo || !cuerpo.precio) return setCambio(null)
-    const t = setTimeout(() => {
+    const espera = setTimeout(() => {
       enviar(`/api/recompensas/${inicial.id}/costo`, { precio: cuerpo.precio, limite: cuerpo.limite, periodo: cuerpo.periodo })
         .then(setCambio)
         .catch(() => setCambio(null))
     }, 250)
-    return () => clearTimeout(t)
+    return () => clearTimeout(espera)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveCambio])
   const bloqueado = Boolean(cambio?.libre_desde)
@@ -90,12 +91,12 @@ function Editor({ inicial, guardar, borrar, cerrar, avisar, reglas }) {
           guardar(cuerpo)
         }}
       >
-        <h2>{inicial?.id ? 'Editar recompensa' : 'Nueva recompensa'}</h2>
+        <h2>{inicial?.id ? t('Editar recompensa') : t('Nueva recompensa')}</h2>
         <div className="editor-cuerpo">
           <div className="editor-vista">
             <div className="cupon vista-previa">
               <div className="cupon-arte">{d.imagen ? <img src={d.imagen} alt="" /> : <span>{d.icono}</span>}</div>
-              <b>{d.nombre || 'Tu recompensa'}</b>
+              <b>{d.nombre || t('Tu recompensa')}</b>
               <small>{d.descripcion}</small>
               <span className="cupon-precio">
                 {d.precio || 0} <Icono nombre="moneda" tamano={16} />
@@ -103,47 +104,47 @@ function Editor({ inicial, guardar, borrar, cerrar, avisar, reglas }) {
             </div>
             <input ref={archivo} type="file" accept="image/*" hidden onChange={elegirImagen} />
             <button type="button" className="chico" onClick={() => archivo.current?.click()}>
-              {d.imagen ? 'Cambiar imagen' : 'Subir imagen'}
+              {d.imagen ? t('Cambiar imagen') : t('Subir imagen')}
             </button>
             {d.imagen && (
               <button type="button" className="chico" onClick={() => poner('imagen')(null)}>
-                Quitar imagen
+                {t('Quitar imagen')}
               </button>
             )}
           </div>
           <div className="editor-campos">
             <label>
-              Nombre
-              <input value={d.nombre} maxLength={60} autoFocus placeholder="Ej: un episodio de mi serie" onChange={(e) => poner('nombre')(e.target.value)} />
+              {t('Nombre')}
+              <input value={d.nombre} maxLength={60} autoFocus placeholder={t('Ej: un episodio de mi serie')} onChange={(e) => poner('nombre')(e.target.value)} />
             </label>
             <label>
-              Descripción (opcional)
-              <input value={d.descripcion} maxLength={200} placeholder="Ej: solo después de terminar la tarea" onChange={(e) => poner('descripcion')(e.target.value)} />
+              {t('Descripción (opcional)')}
+              <input value={d.descripcion} maxLength={200} placeholder={t('Ej: solo después de terminar la tarea')} onChange={(e) => poner('descripcion')(e.target.value)} />
             </label>
             <div className="editor-fila">
               <label>
-                Precio
+                {t('Precio')}
                 <input type="number" min={1} max={100000} value={d.precio} onChange={(e) => poner('precio')(e.target.value)} />
               </label>
               <label>
-                Límite
+                {t('Límite')}
                 <div className="editor-limite">
                   <input type="number" min={1} max={99} value={d.limite || 1} disabled={!d.periodo} onChange={(e) => poner('limite')(e.target.value)} />
                   <select value={d.periodo || ''} onChange={(e) => poner('periodo')(e.target.value)}>
-                    {PERIODOS.map(([v, t]) => (
+                    {PERIODOS.map(([v, nombre]) => (
                       <option key={v} value={v}>
-                        {t}
+                        {t(nombre)}
                       </option>
                     ))}
                   </select>
                 </div>
               </label>
             </div>
-            <span className="campo-titulo">Icono</span>
+            <span className="campo-titulo">{t('Icono')}</span>
             <div className="interruptor pestañas-iconos">
               {Object.keys(ICONOS).map((c) => (
                 <button type="button" key={c} data-sfx="tab" className={categoria === c ? 'activo' : ''} onClick={() => setCategoria(c)}>
-                  {c}
+                  {t(c)}
                 </button>
               ))}
             </div>
@@ -158,28 +159,28 @@ function Editor({ inicial, guardar, borrar, cerrar, avisar, reglas }) {
         </div>
         <div className={`candado-aviso ${bloqueado ? 'malo' : cambio?.facilita ? 'caro' : ''}`}>
           {nueva ? (
-            <>🔒 Crear cuesta <b>{reglas?.costo_crear} monedas</b>. Precio mínimo: {reglas?.precio_minimo}. Después, el precio queda sellado: subirlo es gratis, pero bajarlo cuesta la diferencia.</>
+            <>🔒 {t('Crear cuesta {n} monedas. Precio mínimo: {min}. Después, el precio queda sellado: subirlo es gratis, pero bajarlo cuesta la diferencia.', { n: reglas?.costo_crear, min: reglas?.precio_minimo })}</>
           ) : bajoMinimo ? (
-            <>El precio mínimo es {reglas?.precio_minimo} monedas.</>
+            <>{t('El precio mínimo es {n} monedas.', { n: reglas?.precio_minimo })}</>
           ) : bloqueado ? (
-            <>🔒 Candado activo: ya la hiciste más fácil hace poco. Podrás volver a hacerlo el {new Date(cambio.libre_desde).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</>
+            <>🔒 {t('Candado activo: ya la hiciste más fácil hace poco. Podrás volver a hacerlo el {fecha}.', { fecha: fechaHora(cambio.libre_desde, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}</>
           ) : cambio?.facilita ? (
-            <>🔒 Hacerla más fácil cuesta <b>{cambio.costo} monedas</b> y activa un candado de {reglas?.dias_candado} días.</>
+            <>🔒 {t('Hacerla más fácil cuesta {n} monedas y activa un candado de {dias} días.', { n: cambio.costo, dias: reglas?.dias_candado })}</>
           ) : (
-            <>🔒 Precio sellado. Cambiar nombre, icono, imagen o hacerla más cara es gratis.</>
+            <>🔒 {t('Precio sellado. Cambiar nombre, icono, imagen o hacerla más cara es gratis.')}</>
           )}
         </div>
         <div className="acciones">
           {inicial?.id && (
             <button type="button" className="peligro" onClick={borrar}>
-              Borrar
+              {t('Borrar')}
             </button>
           )}
           <button type="button" onClick={cerrar}>
-            Cancelar
+            {t('Cancelar')}
           </button>
           <button type="submit" className="primario" disabled={!d.nombre.trim() || bajoMinimo || bloqueado}>
-            {nueva ? `Crear (−${reglas?.costo_crear ?? 0})` : cambio?.facilita ? `Pagar ${cambio.costo} y guardar` : 'Guardar'}
+            {nueva ? t('Crear (−{n})', { n: reglas?.costo_crear ?? 0 }) : cambio?.facilita ? t('Pagar {n} y guardar', { n: cambio.costo }) : t('Guardar')}
           </button>
         </div>
       </form>
@@ -203,7 +204,7 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
       return r
     } catch (error) {
       sfx('error')
-      avisar(error.message, 'malo')
+      avisar(tServidor(error.message), 'malo')
       return null
     }
   }
@@ -213,18 +214,18 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
     <section className="tienda-propia">
       <div className="toldo" aria-hidden="true" />
       <div className="tienda-propia-cabeza">
-        <h2>🏪 Tu tienda</h2>
-        <p className="nota">Premios reales que tú eliges. Canjéalos con tus monedas cuando no estés en sesión.</p>
+        <h2>🏪 {t('Tu tienda')}</h2>
+        <p className="nota">{t('Premios reales que tú eliges. Canjéalos con tus monedas cuando no estés en sesión.')}</p>
         {datos.espacio && (
           <span className="espacio-tienda">
-            Espacio {datos.recompensas.length}/{datos.espacio}
+            {t('Espacio {n}/{total}', { n: datos.recompensas.length, total: datos.espacio })}
           </span>
         )}
       </div>
       <div className="rejilla cupones">
         {datos.recompensas.map((r, i) => (
           <div key={r.id} className="cupon carta repartida" style={{ '--i': i }}>
-            <button className="cupon-editar chico icono" data-sfx="tab" title="Editar" onClick={() => setEditando(r)}>
+            <button className="cupon-editar chico icono" data-sfx="tab" title={t('Editar')} onClick={() => setEditando(r)}>
               ✏️
             </button>
             <div className="cupon-arte">{r.imagen ? <img src={r.imagen} alt="" /> : <span>{r.icono}</span>}</div>
@@ -232,7 +233,7 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
             {r.descripcion && <small>{r.descripcion}</small>}
             {r.limite && (
               <span className="cupon-limite">
-                {r.usadas}/{r.limite} {NOMBRE_PERIODO[r.periodo]}
+                {r.usadas}/{r.limite} {t(NOMBRE_PERIODO[r.periodo])}
               </span>
             )}
             <button
@@ -245,27 +246,27 @@ export default function TiendaPropia({ perfil, avisar, recargarPerfil }) {
                 if (res) {
                   sfx('compra')
                   estallido(boton, { simbolo: r.icono, cantidad: 12 })
-                  avisar(res.mensaje, 'bueno')
+                  avisar(tServidor(res.mensaje), 'bueno')
                   recargarPerfil()
                 }
               }}
             >
-              <span className="candado-mini" title="Precio sellado">🔒</span>
+              <span className="candado-mini" title={t('Precio sellado')}>🔒</span>
               {r.precio} <Icono nombre="moneda" tamano={18} />
             </button>
-            {r.motivo && <small className="motivo">{r.motivo}</small>}
+            {r.motivo && <small className="motivo">{tServidor(r.motivo)}</small>}
           </div>
         ))}
         {!datos.espacio || datos.recompensas.length < datos.espacio ? (
           <button className="cupon cupon-nuevo carta" data-sfx="abrir" onClick={() => setEditando({})}>
             <span className="cupon-mas">+</span>
-            Crear recompensa
+            {t('Crear recompensa')}
           </button>
         ) : (
           <div className="cupon cupon-nuevo cupon-lleno">
             <Icono nombre="candado" tamano={40} />
-            Tu tienda está llena
-            <small>Mejora la Tienda personalizada (arriba) para tener más espacio.</small>
+            {t('Tu tienda está llena')}
+            <small>{t('Mejora la Tienda personalizada (arriba) para tener más espacio.')}</small>
           </div>
         )}
       </div>

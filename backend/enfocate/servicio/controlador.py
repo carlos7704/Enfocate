@@ -34,6 +34,7 @@ from enfocate.economia.reglas import (
     xp_para_nivel,
 )
 from enfocate.economia.logros import nuevos, progreso
+from enfocate.idioma import IDIOMAS, tr
 from enfocate.motor import screamer_propio
 from enfocate.motor.reproductor import listar_screamers
 from enfocate.motor.screamers import elegir_screamer
@@ -106,6 +107,8 @@ class Controlador:
         self.reglas = reglas
         self.economia = economia
         self.db = db
+        # Idioma de las notificaciones del sistema (la interfaz lo elige en Ajustes → Idioma).
+        self.idioma = self.db.ajuste("idioma") or "es"
         self._aplicar_ajustes()
         self._carpeta_screamers = carpeta_screamers
         # Donde se guardan el sonido y el video que sube el usuario (junto a la base de datos).
@@ -301,12 +304,12 @@ class Controlador:
 
     # ------------------------------------------------------------------ pomodoro
 
-    def _notificar(self, titulo: str, mensaje: str) -> None:
-        """Notificación del sistema (por si estás en otra ventana)."""
+    def _notificar(self, titulo: str, mensaje: str, **datos) -> None:
+        """Notificación del sistema (por si estás en otra ventana), en el idioma elegido."""
         if not self.al_detectar or not self.reglas.get("ventana", {}).get("avisar_al_detectar", True):
             return
         try:
-            self.al_detectar(titulo, mensaje)
+            self.al_detectar(tr(titulo, self.idioma), tr(mensaje, self.idioma, **datos))
         except Exception as error:
             print("No pude mandar la notificación:", error)
 
@@ -360,7 +363,8 @@ class Controlador:
         self._emitir("descanso", largo=p["descanso_largo"], segundos=round(duracion))
         self._notificar(
             "Enfócate: ¡a descansar!",
-            f"Descanso {'largo' if p['descanso_largo'] else 'corto'} de {round(duracion / 60)} min. Aquí no te vigilo.",
+            "Descanso largo de {n} min. Aquí no te vigilo." if p["descanso_largo"] else "Descanso corto de {n} min. Aquí no te vigilo.",
+            n=round(duracion / 60),
         )
 
     def _empezar_bloque(self, t: float, solo: bool = False) -> None:
@@ -373,7 +377,7 @@ class Controlador:
         p["espera"] = None
         self.fase = "activa"
         self._emitir("bloque", bloque=p["bloque"], solo=solo)
-        self._notificar("Enfócate: a estudiar", f"Pomodoro {p['bloque']} de {p['bloques']}. Ya te estoy vigilando.")
+        self._notificar("Enfócate: a estudiar", "Pomodoro {n} de {total}. Ya te estoy vigilando.", n=p["bloque"], total=p["bloques"])
 
     def continuar(self) -> None:
         """El botón del Pomodoro: empieza lo que estaba esperando o se salta el descanso."""
@@ -453,9 +457,12 @@ class Controlador:
             if t - self._ultimo_aviso.get(motivo, float("-inf")) < espera:
                 continue
             self._ultimo_aviso[motivo] = t
-            nombre = NOMBRES_DISTRACCION.get(motivo, motivo)
+            nombre = tr(NOMBRES_DISTRACCION.get(motivo, motivo), self.idioma)
             try:
-                self.al_detectar("Enfócate: te detecté", f"{nombre}. Regresa a estudiar antes de que llegue un strike.")
+                self.al_detectar(
+                    tr("Enfócate: te detecté", self.idioma),
+                    tr("{nombre}. Regresa a estudiar antes de que llegue un strike.", self.idioma, nombre=nombre),
+                )
             except Exception as error:  # una notificación nunca debe tumbar la sesión
                 print("No pude mandar la notificación:", error)
 
@@ -657,6 +664,15 @@ class Controlador:
         semana = self._semana(dia)
         segundos = sum(s for d, s in self.db.segundos_enfocados_por_dia().items() if self._semana(date.fromisoformat(d)) == semana)
         return segundos / 3600
+
+    def fijar_idioma(self, codigo: str) -> dict:
+        """Guarda el idioma elegido en la interfaz para que las notificaciones salgan igual."""
+        if codigo not in IDIOMAS:
+            raise ErrorJuego("Ese idioma no está disponible.")
+        with self._lock:
+            self.idioma = codigo
+            self.db.guardar_ajuste("idioma", codigo)
+        return {"idioma": codigo}
 
     def jefe_semanal(self, hoy: date | None = None) -> dict:
         """Jefe de la semana: una dificultad con horas mínimas y su premio (de economia.json)."""

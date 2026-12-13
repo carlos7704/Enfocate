@@ -43,8 +43,11 @@
   --malo-oscuro: var(--rojo-osc);
   --aviso: var(--naranja);
 
-  --ui: 'Nunito', system-ui, sans-serif;
-  --pixel: 'Pixel Suave', 'Nunito', monospace;
+  /* Chino e hindi: Nunito y la letra pixel no traen esas letras, así que el navegador
+     usa la primera letra del sistema que sí las tenga (Windows, macOS o Linux). */
+  --letras-mundo: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Nirmala UI', 'Kohinoor Devanagari', 'Noto Sans Devanagari';
+  --ui: 'Nunito', var(--letras-mundo), system-ui, sans-serif;
+  --pixel: 'Pixel Suave', 'Nunito', var(--letras-mundo), monospace;
   --radio: 14px;
   --rebote: cubic-bezier(.34, 1.56, .64, 1);
   --suave-curva: cubic-bezier(.4, 0, .2, 1);
@@ -1389,3 +1392,8 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .detalle-flotante > * { width: 100%; }
 .detalle-flotante > button { width: auto; }
 .detalle-flotante:not(:has(.desglose)) > .cifras-chicas { grid-column: 1 / -1; max-width: 520px; }
+
+/* Ajustes → Idioma: un botón por idioma, escrito en su propio idioma. */
+.idiomas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.idioma-opcion { font-family: var(--ui); font-size: 1.05rem; justify-content: center; }
+.idioma-opcion.activo { background: var(--azul); color: #fff; border-color: var(--azul-osc); }
