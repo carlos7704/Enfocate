@@ -434,12 +434,33 @@ main.sacudida-suave { animation: sacudida-suave .3s; }
 .tabla-comparacion .cambio.mejor { color: var(--verde); }
 .tabla-comparacion .cambio.peor { color: var(--rojo); }
 
-/* ---------- Fondo: remolino de pintura (WebGL) ---------- */
-.fondo { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse at 40% 40%, #1f4a44, var(--fondo) 75%); }
-.fondo-menu { background: radial-gradient(ellipse at 30% 30%, #7a2a27, #173a5e 55%, var(--fondo)); }
-.fondo-distraido { background: radial-gradient(ellipse at 50% 50%, #7a1a16, #200608 75%); }
-.fondo-pausa { background: radial-gradient(ellipse at 50% 50%, #6b4510, #170f06 75%); }
-.fondo-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* ---------- Fondo: luces de colores que flotan al azar ---------- */
+@property --c { syntax: '<color>'; inherits: false; initial-value: #2c9df0; }
+.fondo { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--fondo); transition: background 1.2s; }
+.fondo-distraido { background: #1a0b0c; }
+.fondo-pausa { background: #17120a; }
+.luz {
+  position: absolute; left: 0; top: 0; width: 46vmax; height: 46vmax; margin: -23vmax 0 0 -23vmax;
+  border-radius: 50%; opacity: .4;
+  background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 40%, transparent) 30%, transparent 68%);
+  transition-property: transform, --c, opacity; transition-timing-function: ease-in-out, ease, ease;
+  will-change: transform;
+}
+.luz:nth-child(2n) { width: 34vmax; height: 34vmax; margin: -17vmax 0 0 -17vmax; opacity: .34; }
+.luz:nth-child(3n) { width: 26vmax; height: 26vmax; margin: -13vmax 0 0 -13vmax; opacity: .38; }
+.fondo-sesion .luz { opacity: .26; }
+.fondo-distraido .luz { opacity: .42; }
+/* Chispas de pixel: cuadritos que parpadean. */
+.chispas {
+  position: absolute; inset: 0; opacity: .55;
+  background-image:
+    linear-gradient(#fff, #fff), linear-gradient(#fff, #fff), linear-gradient(#fdb53a, #fdb53a),
+    linear-gradient(#fff, #fff), linear-gradient(#2c9df0, #2c9df0), linear-gradient(#fff, #fff);
+  background-size: 3px 3px; background-repeat: no-repeat;
+  background-position: 12% 22%, 78% 14%, 34% 72%, 88% 64%, 56% 38%, 22% 88%;
+  animation: titila 3.5s steps(2) infinite;
+}
+.chispas.lentas { background-position: 64% 82%, 6% 56%, 92% 30%, 46% 12%, 70% 52%, 30% 40%; animation-duration: 5.5s; opacity: .35; }
 .fondo-viñeta { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 80% at 50% 45%, transparent 55%, #000a); }
 .fondo.warp::after { content: ''; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; border-radius: 50%; border: 6px solid var(--oro); transform: translate(-50%, -50%); animation: onda .8s ease-out forwards; }
 
@@ -688,6 +709,7 @@ button {
   border: 3px solid var(--b-borde); border-radius: 12px;
   padding: 9px 18px 10px;
   text-shadow: 0 2px 0 #0007;
+  max-width: 100%; min-width: 0; line-height: 1.1; overflow-wrap: break-word;
   box-shadow: 0 5px 0 var(--b-sombra), inset 0 2px 0 #ffffff26;
   transition: transform var(--m-out) var(--m-entra), box-shadow var(--m-out), filter var(--m-out), background var(--m-out);
 }
@@ -772,8 +794,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .menu-ayuda { font-family: var(--pixel); font-size: 1.05rem; color: #ffffff80; }
 .menu-principal { gap: 10px; padding-bottom: 2vh; min-height: calc(100vh - 100px); }
 .menu-principal .titulo-juego { font-size: clamp(3.8rem, 9vw, 7rem) !important; margin-top: -40px !important; }
-.menu-opciones { grid-template-columns: repeat(4, 1fr); width: min(820px, 92vw); gap: 14px; }
-.opcion-menu { padding: 12px 10px; font-size: 1.2rem; }
+.menu-opciones { grid-template-columns: repeat(4, 1fr); width: min(900px, 92vw); gap: 14px; }
+@media (max-width: 760px) { .menu-opciones { grid-template-columns: 1fr 1fr; } }
+.opcion-menu { padding: 12px 28px; font-size: 1.12rem; }
+.opcion-menu .flecha { left: 10px; width: 14px; }
 .opcion-menu.opcion-iniciar { padding: 14px; font-size: 1.8rem; }
 
 /* Letreros grandes con letra pixel y ola. */
