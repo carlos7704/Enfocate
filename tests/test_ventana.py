@@ -35,24 +35,60 @@ def cliente(tmp_path):
     avisos = []
     ventana = Ventana()
     ventana.ventana = VentanaFalsa()
-    app = crear_app(c, tmp_path, tmp_path / "x", FuenteSimulada(), ventana=ventana, notificar=lambda t, m: avisos.append((t, m)))
+    c.al_detectar = lambda t, m: avisos.append((t, m))
+    app = crear_app(c, tmp_path, tmp_path / "x", FuenteSimulada(), ventana=ventana)
     cli = TestClient(app)
-    cli.avisos, cli.ventana = avisos, ventana
+    cli.avisos, cli.ventana, cli.controlador = avisos, ventana, c
     return cli
 
 
-def test_solo_notifica_en_sesion_y_una_vez_por_minuto(cliente):
-    assert cliente.post("/api/ventana/fuera").json()["notificado"] is False  # sin sesión
+def test_notifica_al_detectar_y_espera_entre_avisos(cliente):
+    c = cliente.controlador
+    c.tick({"celular_en_mano"})  # sin sesión: nada
+    assert cliente.avisos == []
     cliente.post("/api/sesion/iniciar", json={"mision": "x", "minutos": 25})
-    assert cliente.post("/api/ventana/fuera").json()["notificado"] is True
-    assert cliente.post("/api/ventana/fuera").json()["notificado"] is False  # espera entre avisos
+    c.tick({"celular_en_mano"})
+    assert len(cliente.avisos) == 1 and "Celular" in cliente.avisos[0][1]
+    assert "strike" not in cliente.avisos[0][0]
+    c.tick({"celular_en_mano"})  # sigue igual: no repite
+    c.tick(set())
+    c.tick({"celular_en_mano"})  # vuelve enseguida: espera entre avisos
     assert len(cliente.avisos) == 1
+    c.tick({"celular_en_mano", "pagina_o_juego_prohibido"})  # otra distracción distinta sí avisa
+    assert len(cliente.avisos) == 2 and "prohibid" in cliente.avisos[1][1]
 
 
 def test_se_puede_apagar_el_aviso(cliente):
-    cliente.post("/api/ajustes", json={"avisar_si_sales": False})
+    cliente.post("/api/ajustes", json={"avisar_al_detectar": False})
     cliente.post("/api/sesion/iniciar", json={"mision": "x", "minutos": 25})
-    assert cliente.post("/api/ventana/fuera").json()["notificado"] is False
+    cliente.controlador.tick({"celular_en_mano"})
+    assert cliente.avisos == []
+
+
+def test_camara_apagada_solo_vigila_la_pc(cliente, monkeypatch):
+    from enfocate.servicio import fuentes
+
+    cliente.post("/api/ajustes", json={"usar_camara": False})
+    c = cliente.controlador
+    assert c.reglas["camara"]["usar_camara"] is False
+
+    class VigilanteFalso:
+        motivos = ()
+
+        def __init__(self, *a):
+            pass
+
+        def start(self):
+            pass
+
+        def detener(self):
+            pass
+
+    monkeypatch.setattr(fuentes, "VigilantePC", VigilanteFalso)
+    monkeypatch.setattr(fuentes, "ClasificadorPC", lambda *a: None)
+    f = fuentes.FuenteReal(c.reglas, usar_camara=lambda: c.reglas["camara"]["usar_camara"])
+    f.iniciar()
+    assert f._hilo is None  # no abrió la cámara
 
 
 def test_screamer_no_quita_la_pantalla_completa():

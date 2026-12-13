@@ -260,6 +260,14 @@ export default function Ajustes({ avisar }) {
             </small>
           </div>
           <div className="campo">
+            <span>Usar la cámara</span>
+            <Interruptor encendido={valores.usar_camara} cambiar={poner('usar_camara')} no="Apagada" si="Encendida" />
+            <small className="nota">
+              Apagada: solo se vigila la computadora (páginas y juegos prohibidos), sin celular ni presencia. Se aplica
+              desde la siguiente sesión.
+            </small>
+          </div>
+          <div className="campo">
             <span>Datos secretos en la terminal</span>
             <Interruptor
               encendido={valores.mostrar_datos_secretos}
@@ -277,9 +285,9 @@ export default function Ajustes({ avisar }) {
             <small className="nota">Se aplica la próxima vez que abras la app. F11 entra y sale cuando quieras.</small>
           </div>
           <div className="campo">
-            <span>Avisarme si salgo de la ventana</span>
-            <Interruptor encendido={valores.avisar_si_sales} cambiar={poner('avisar_si_sales')} no="No" si="Sí" />
-            <small className="nota">Durante una sesión, si cambias a otra ventana te llega una notificación de Windows (máximo una por minuto).</small>
+            <span>Avisarme cuando me detecte</span>
+            <Interruptor encendido={valores.avisar_al_detectar} cambiar={poner('avisar_al_detectar')} no="No" si="Sí" />
+            <small className="nota">Si te detecta con el celular, en una página prohibida o fuera de la cámara, te llega una notificación de Windows. No dice cuántos strikes llevas. En la línea base no avisa.</small>
           </div>
           <Deslizador
             etiqueta="Volumen del screamer"

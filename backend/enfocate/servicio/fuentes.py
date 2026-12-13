@@ -87,8 +87,10 @@ class FuenteSimuladaConPC(FuenteSimulada):
 class FuenteReal:
     """Cámara (en un hilo propio, sin ventana) y PC (en otro hilo)."""
 
-    def __init__(self, reglas: dict, listas=None):
+    def __init__(self, reglas: dict, listas=None, usar_camara=None):
         self._reglas = reglas
+        # Función que dice si Carlos tiene la cámara encendida en Ajustes (se lee al iniciar cada sesión).
+        self._usar_camara = usar_camara or (lambda: True)
         # Función que da las listas de programas y sitios que Carlos editó en la app.
         self._listas = listas or (lambda: {})
         self._ajustes = reglas["camara"]
@@ -105,6 +107,9 @@ class FuenteReal:
         self.error_camara = None
         self._vigilante = VigilantePC(ClasificadorPC({**self._reglas, **self._listas()}))
         self._vigilante.start()
+        if not self._usar_camara():
+            print("Cámara apagada en Ajustes: solo vigilo la computadora.")
+            return
         self._hilo = threading.Thread(target=self._ciclo_camara, daemon=True)
         self._hilo.start()
 

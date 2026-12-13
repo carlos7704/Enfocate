@@ -50,11 +50,22 @@ AJUSTES_OTROS = {
     "modo": (("modo_experimento", "modo"), ("linea_base", "completo")),
     "mostrar_datos_secretos": (("depuracion", "mostrar_datos_secretos"), (True, False)),
     "pantalla_completa": (("ventana", "pantalla_completa_al_iniciar"), (True, False)),
-    "avisar_si_sales": (("ventana", "avisar_si_sales"), (True, False)),
+    "avisar_al_detectar": (("ventana", "avisar_al_detectar"), (True, False)),
+    "usar_camara": (("camara", "usar_camara"), (True, False)),
 }
 
 LISTAS_PC = ("lista_negra_procesos", "sitios_prohibidos", "sitios_permitidos")
 MAXIMO_POR_LISTA = 200
+
+
+# Cómo se llama cada distracción en las notificaciones del sistema.
+NOMBRES_DISTRACCION = {
+    "celular_en_mano": "Celular en la mano",
+    "pagina_o_juego_prohibido": "Página o juego prohibido",
+    "nadie_frente_a_camara": "No hay nadie frente a la cámara",
+    "camara_tapada": "Cámara tapada",
+    "mirada_fuera": "Mirada fuera",
+}
 
 
 class ErrorJuego(Exception):
@@ -91,6 +102,8 @@ class Controlador:
         self.ultimo_resumen: dict | None = None
         # Funciones opcionales que la app conecta (por ejemplo, poner la ventana al frente).
         self.al_screamer = None
+        self.al_detectar = None  # función (titulo, mensaje) para notificaciones del sistema
+        self._ultimo_aviso: dict[str, float] = {}
         self._limpiar_sesion()
 
     # ------------------------------------------------------------------ utilidades
@@ -241,7 +254,10 @@ class Controlador:
     def tick_interno(self, t: float, activas: set[str]) -> None:
         dt = max(0.0, t - (self._ultimo_tick if self._ultimo_tick is not None else t))
         self._ultimo_tick = t
+        nuevas = set(activas) - self._activas
         self._activas = set(activas)
+        if nuevas:
+            self._avisar_deteccion(nuevas, t)
         distraido = bool(activas)
         self.sesion.tick(t, distraido)
 
@@ -258,6 +274,22 @@ class Controlador:
 
         if self.fase == "activa" and self.sesion.terminada_por_tiempo():
             self._pasar_a_por_cerrar("completa")
+
+    def _avisar_deteccion(self, nuevas: set[str], t: float) -> None:
+        """Notificación del sistema cuando empieza una distracción (no dice cuántos strikes llevas)."""
+        conf = self.reglas.get("ventana", {})
+        if self.linea_base or not self.al_detectar or not conf.get("avisar_al_detectar", True):
+            return
+        espera = conf.get("segundos_entre_avisos", 30)
+        for motivo in sorted(nuevas):
+            if t - self._ultimo_aviso.get(motivo, float("-inf")) < espera:
+                continue
+            self._ultimo_aviso[motivo] = t
+            nombre = NOMBRES_DISTRACCION.get(motivo, motivo)
+            try:
+                self.al_detectar("Enfócate: te detecté", f"{nombre}. Regresa a estudiar antes de que llegue un strike.")
+            except Exception as error:  # una notificación nunca debe tumbar la sesión
+                print("No pude mandar la notificación:", error)
 
     def _multiplicador(self) -> float:
         extra = self._articulos["potenciador"]["multiplicador"] if self._potenciador_hasta is not None else 1

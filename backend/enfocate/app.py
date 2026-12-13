@@ -149,9 +149,13 @@ def main() -> None:
 
     controlador = Controlador(reglas, economia, db, MEDIA_DIR, rng=random.Random(args.semilla))
     simulador = FuenteSimuladaConPC(reglas, listas=controlador.listas_pc) if args.simulado else None
-    fuente = simulador or FuenteReal(reglas, listas=controlador.listas_pc)
+    fuente = simulador or FuenteReal(
+        reglas, listas=controlador.listas_pc,
+        usar_camara=lambda: controlador.reglas["camara"].get("usar_camara", True),
+    )
     ventana = Ventana()
     controlador.al_screamer = ventana.screamer
+    controlador.al_detectar = notificar
 
     import uvicorn
 
@@ -160,7 +164,7 @@ def main() -> None:
     vista_previa = None if args.simulado else VistaPrevia(reglas)
     app = crear_app(
         controlador, MEDIA_DIR, FRONTEND_DIST, simulador, ventana.fin_screamer, fuente, vista_previa,
-        ventana=ventana, notificar=notificar,
+        ventana=ventana,
     )
     servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning"))
     threading.Thread(target=servidor.run, daemon=True).start()

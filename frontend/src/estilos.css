@@ -780,7 +780,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   animation-delay: calc(var(--i, 0) * -0.9s);
 }
 .carta.inclinada { will-change: transform; }
-.carta::before { content: ''; position: absolute; inset: -4px -4px -14px; }
+.carta::before { content: ''; position: absolute; inset: -4px -4px -14px; z-index: -1; } /* zona extra para el mouse, DETRÁS de los botones */
 .carta::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background:
