@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { t } from '../idioma.js'
+import Sprite from '../mascotas/Sprite.jsx'
+import { useMascota } from '../mascotas/estado.js'
+import { vestido } from './MiMascota.jsx'
 
 // "Foco": la mascota de Enfócate. Un foquito dibujado en vector (formas redondas,
 // ojos grandes y brillo), que cambia de color y de cara según cómo vas.
@@ -79,6 +82,7 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
 
   const frase = mensaje || t(FRASES[animo][indice % FRASES[animo].length])
   const [base, sombra] = COLOR[animo] || COLOR.feliz
+  const elegida = useMascota()
   return (
     <div className={`mascota mascota-${animo}`}>
       {!sinGlobo && (
@@ -86,7 +90,7 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
           {frase}
         </div>
       )}
-      <svg width={tamano} height={tamano} viewBox="0 0 100 100" role="img" aria-label={t('Foco, la mascota: {frase}', { frase })}>
+      {elegida ? <Sprite {...vestido(elegida)} tamano={tamano * 1.25} /> : <svg width={tamano} height={tamano} viewBox="0 0 100 100" role="img" aria-label={t('Foco, la mascota: {frase}', { frase })}>
         <circle className="mascota-halo" cx="50" cy="42" r="44" fill={base} />
         <g className="mascota-cuerpo">
           {/* Vidrio del foco */}
@@ -108,7 +112,7 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
           <Ojo x={61} animo={animo} />
           {BOCAS[animo] || BOCAS.feliz}
         </g>
-      </svg>
+      </svg>}
       {animo === 'dormido' && <span className="zzz">z z z</span>}
     </div>
   )

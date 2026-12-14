@@ -1458,3 +1458,72 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .opcion-menu.marcada:not(.opcion-iniciar) { --b-fondo: color-mix(in srgb, var(--azul-osc) 80%, #000); --b-sombra: #0a2238; --b-texto: #fff; }
 .menu-principal .menu-perfil { font-size: 1.3rem; opacity: .85; }
 .menu-principal .titulo-juego { margin: 0 0 28px !important; }
+
+/* ===== MUESTRA: mascotas en pixel art con cosméticos ===== */
+.sprite { display: block; image-rendering: pixelated; overflow: visible; }
+.sprite-vivo .sprite-cuerpo { animation: sprite-respira 1.6s steps(2, jump-none) infinite; }
+@keyframes sprite-respira { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@media (prefers-reduced-motion: reduce) { .sprite-vivo .sprite-cuerpo { animation: none; } }
+.mascota svg.sprite { animation: none; filter: drop-shadow(0 6px 0 #0005); }
+
+.vestidor h1 { margin-top: 0; }
+.vestidor-cuerpo { display: grid; grid-template-columns: minmax(340px, 1fr) 1.25fr; gap: 16px; align-items: stretch; }
+.vestidor-escenario { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; overflow: hidden; background: radial-gradient(ellipse at 50% 38%, #2f5a4c 0%, var(--panel-2) 62%); }
+.escenario-luz { position: absolute; inset: auto 15% 34% 15%; height: 36px; border-radius: 50%; background: #0a121566; filter: blur(2px); }
+.vestidor-escenario .sprite { position: relative; margin-top: 4px; }
+.escenario-nombre { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.escenario-nombre b { font-family: var(--pixel); font-weight: 400; font-size: 2.4rem; color: var(--texto); text-shadow: 0 4px 0 var(--contorno); }
+.escenario-nombre span { color: var(--suave); font-weight: 800; margin-top: 4px; }
+.ranuras-puestas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.ranura-puesta { display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; text-transform: none; letter-spacing: 0; --b-fondo: var(--panel); }
+.ranura-puesta small { color: var(--suave); font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.ranura-puesta b { font-family: var(--pixel); font-weight: 400; font-size: 1.15rem; }
+.ranura-puesta.activa { --b-borde: var(--verde); }
+.probando { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; background: #0a121580; border: 2px dashed var(--oro); }
+.probando b { color: var(--oro); }
+.probando button { padding: 8px 14px; display: inline-flex; align-items: center; gap: 6px; }
+
+.vestidor-armario { display: flex; flex-direction: column; gap: 14px; }
+.pestanas-armario { display: flex; gap: 8px; }
+.pestanas-armario button { flex: 1; min-width: 0; padding-inline: 6px; font-family: var(--pixel); font-weight: 400; font-size: 1.05rem; --b-fondo: var(--panel-2); }
+.pestanas-armario button.activo { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); --b-texto: #fff; }
+.rejilla-armario { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+.prenda { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 12px; text-transform: none; letter-spacing: 0; --b-fondo: var(--panel-2); position: relative; }
+.prenda::after { content: ''; position: absolute; left: 10px; right: 10px; top: 6px; height: 4px; border-radius: 4px; background: var(--rareza); opacity: .9; }
+.prenda b { font-family: var(--pixel); font-weight: 400; font-size: 1.15rem; }
+.prenda small { color: var(--suave); font-weight: 800; }
+.prenda.puesta { --b-borde: var(--verde); --b-fondo: color-mix(in srgb, var(--verde) 16%, var(--panel-2)); }
+.prenda.puesta small { color: var(--verde); }
+.prenda.probada { --b-borde: var(--oro); }
+.precio-prenda { display: inline-flex; align-items: center; gap: 4px; color: var(--oro) !important; }
+
+.fila-mascotas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.mascota-carta { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; text-transform: none; letter-spacing: 0; --b-fondo: var(--panel); }
+.mascota-carta b { font-family: var(--pixel); font-weight: 400; font-size: 1.4rem; }
+.mascota-carta small { display: inline-flex; align-items: center; gap: 4px; color: var(--suave); font-weight: 800; }
+.mascota-carta.activa { --b-borde: var(--verde); }
+.mascota-carta.ajena .sprite { filter: brightness(0) opacity(.45); }
+.mascota-carta.ajena small { color: var(--oro); }
+
+.rejilla-cosmeticos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important; }
+.cosmetico { align-items: stretch; }
+.cosmetico-vitrina .rareza { position: absolute; top: 8px; left: 8px; z-index: 1; font-size: .9rem; }
+.cosmetico-vitrina { position: relative; display: grid; place-items: center; border-radius: 12px; padding: 4px 0; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--rareza) 28%, var(--panel-2)) 0%, var(--panel-2) 70%); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rareza) 45%, transparent); }
+.cosmetico-texto { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cosmetico-texto h3 { margin: 0; font-size: 1.2rem; }
+.rareza { font-family: var(--pixel); font-size: 1rem; color: var(--contorno); background: var(--rareza); padding: 0 8px; border-radius: 6px; box-shadow: 0 2px 0 var(--contorno); white-space: nowrap; }
+.cosmetico .nota { margin: -4px 0 0; }
+@media (max-width: 1100px) { .vestidor-cuerpo { grid-template-columns: 1fr; } .fila-mascotas { grid-template-columns: repeat(3, 1fr); } }
+.colores-mascota { display: flex; flex-direction: column; gap: 14px; }
+.colores-bloqueado { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 30px 16px; border-radius: 12px; background: var(--panel-2); color: var(--suave); }
+.colores-bloqueado b { font-family: var(--pixel); font-weight: 400; font-size: 1.6rem; color: var(--texto); }
+.colores-bloqueado p { margin: 0 0 6px; }
+.a-tu-gusto { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--panel-2); border: 2px dashed var(--morado); }
+.a-tu-gusto.bloqueado { border-color: var(--borde); opacity: .75; }
+.a-tu-gusto-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.a-tu-gusto-cabeza b { font-family: var(--pixel); font-weight: 400; font-size: 1.4rem; color: var(--morado); }
+.a-tu-gusto-cabeza small { display: inline-flex; align-items: center; gap: 4px; color: var(--suave); font-weight: 800; }
+.a-tu-gusto-fila { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.a-tu-gusto-fila label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; color: var(--suave); font-size: .85rem; }
+.a-tu-gusto-fila input[type=color] { width: 64px; height: 40px; padding: 2px; border: 2px solid var(--contorno); border-radius: 10px; background: var(--panel); cursor: pointer; }
+.a-tu-gusto-fila button { margin-left: auto; }

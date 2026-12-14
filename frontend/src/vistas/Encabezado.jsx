@@ -10,6 +10,7 @@ const SECCIONES = [
   ['inicio', 'Estudiar', 'inicio'],
   ['pendientes', 'Pendientes', 'lista'],
   ['logros', 'Logros', 'logros'],
+  ['mascota', 'Mascota', 'estrella'],
   ['tienda', 'Tienda', 'tienda'],
   ['metricas', 'Métricas', 'grafica'],
   ['historial', 'Historial', 'historial'],

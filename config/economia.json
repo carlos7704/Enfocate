@@ -198,6 +198,20 @@
           "efecto": "Colores a tu gusto: edita cada color de tu paleta"
         }
       ]
+    },
+    {
+      "id": "temas_mascota",
+      "precio": 150,
+      "limite": "permanente",
+      "nivel": 2,
+      "efecto": "Desbloquea temas de colores para cada mascota",
+      "mejoras": [
+        {
+          "precio": 200,
+          "nivel": 5,
+          "efecto": "Mascota a tu gusto: elige los colores de cada mascota"
+        }
+      ]
     }
   ],
   "misiones_diarias": {
@@ -264,5 +278,26 @@
   "oferta_del_dia": {
     "_nota": "Cada día un artículo sale con descuento (no aplica a mejoras).",
     "descuento": 0.2
+  },
+  "mascotas": {
+    "_nota": "Mascotas y cosméticos: SOLO visuales, no dan monedas ni bonos. Cada compra es un movimiento compra:mascota:<id> o compra:cosmetico:<id>. Los dibujos y los colores de cada tema viven en frontend/src/mascotas/.",
+    "mascotas": [
+      { "id": "foco", "nombre": "Foco", "especie": "Foquito", "precio": 0, "nivel": 1, "temas": ["original", "menta", "rubi", "noche"] },
+      { "id": "michi", "nombre": "Michi", "especie": "Gato", "precio": 300, "nivel": 2, "temas": ["original", "gris", "negro", "siames"] },
+      { "id": "lechu", "nombre": "Lechu", "especie": "Búho", "precio": 300, "nivel": 2, "temas": ["original", "nieve", "cafe", "cielo"] },
+      { "id": "gota", "nombre": "Gota", "especie": "Slime", "precio": 400, "nivel": 3, "temas": ["original", "agua", "lava", "uva"] },
+      { "id": "bit", "nombre": "Bit", "especie": "Robot", "precio": 500, "nivel": 4, "temas": ["original", "rojo", "oro", "menta"] }
+    ],
+    "cosmeticos": [
+      { "id": "gorro", "nombre": "Gorro de lana", "ranura": "cabeza", "precio": 80, "nivel": 1, "rareza": "comun" },
+      { "id": "birrete", "nombre": "Birrete", "ranura": "cabeza", "precio": 150, "nivel": 2, "rareza": "raro" },
+      { "id": "mago", "nombre": "Sombrero de mago", "ranura": "cabeza", "precio": 250, "nivel": 3, "rareza": "epico" },
+      { "id": "corona", "nombre": "Corona", "ranura": "cabeza", "precio": 400, "nivel": 5, "rareza": "legendario" },
+      { "id": "lentes", "nombre": "Lentes de lectura", "ranura": "ojos", "precio": 60, "nivel": 1, "rareza": "comun" },
+      { "id": "sol", "nombre": "Lentes de sol", "ranura": "ojos", "precio": 120, "nivel": 2, "rareza": "raro" },
+      { "id": "corazon", "nombre": "Lentes de corazón", "ranura": "ojos", "precio": 200, "nivel": 3, "rareza": "epico" },
+      { "id": "bufanda", "nombre": "Bufanda", "ranura": "cuello", "precio": 70, "nivel": 1, "rareza": "comun" },
+      { "id": "mono", "nombre": "Moño", "ranura": "cuello", "precio": 90, "nivel": 1, "rareza": "comun" }
+    ]
   }
 }

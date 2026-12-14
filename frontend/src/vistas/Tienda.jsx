@@ -5,6 +5,11 @@ import { sfx } from '../sonido.js'
 import Icono from '../Icono.jsx'
 import TiendaPropia from './TiendaPropia.jsx'
 import MiScreamer from './MiScreamer.jsx'
+import { Rareza, vestido } from './MiMascota.jsx'
+import Sprite from '../mascotas/Sprite.jsx'
+import { MASCOTAS } from '../mascotas/mascotas.js'
+import { RAREZAS } from '../mascotas/cosmeticos.js'
+import { comprarMascota, useMascota } from '../mascotas/estado.js'
 import { t, tServidor } from '../idioma.js'
 
 const DE_SESION = ['radar', 'pausa_extra', 'potenciador', 'escudo']
@@ -168,6 +173,88 @@ function Articulo({ a, perfil, i, comprar, mejorar }) {
   )
 }
 
+// Mascotas y cosméticos: la vista previa es TU mascota con la prenda puesta.
+function CartaMascota({ x, tipo, m, i, comprar }) {
+  const d = tipo === 'mascota' ? MASCOTAS.find((y) => y.id === x.id) : null
+  if (tipo === 'mascota' && !d) return null
+  const dibujo =
+    tipo === 'mascota'
+      ? { ...vestido(m, x.id) }
+      : { ...vestido(m), puesto: { ...m.puesto, [x.ranura]: x.id } }
+  const caro = x.motivo?.startsWith('Te faltan')
+  return (
+    <div
+      className={`tarjeta articulo carta repartida cosmetico ${x.tuyo ? 'es-tuyo' : ''} ${x.desbloqueado ? '' : 'bloqueado'}`}
+      style={{ '--i': i, '--rareza': (RAREZAS[x.rareza] || { color: 'var(--verde)' }).color }}
+    >
+      <div className="cosmetico-vitrina">
+        {x.rareza && <Rareza id={x.rareza} />}
+        <Sprite {...dibujo} tamano={150} anima={false} />
+      </div>
+      <div className="cosmetico-texto">
+        <h3>{t(x.nombre)}</h3>
+      </div>
+      <small className="nota">{tipo === 'mascota' ? t(d.especie) : t({ cabeza: 'Sombrero', ojos: 'Lentes', cuello: 'Cuello' }[x.ranura])}</small>
+      {x.tuyo ? (
+        <span className="sello-tuyo">
+          <Icono nombre="check" tamano={18} /> {t('Es tuyo')}
+        </span>
+      ) : !x.desbloqueado ? (
+        <div className="falta-nivel">
+          <span>{t('Se desbloquea en nivel {n}', { n: x.nivel })}</span>
+        </div>
+      ) : (
+        <>
+          <BotonCompra precio={x.precio} disabled={!x.disponible} caro={caro} onComprar={(b) => comprar(tipo, x, b)} />
+          {x.motivo && <small className={`motivo ${caro ? 'falta' : ''}`}>{tServidor(x.motivo)}</small>}
+        </>
+      )}
+    </div>
+  )
+}
+
+function TiendaMascotas({ avisar, recargarPerfil }) {
+  const m = useMascota()
+  if (!m) return null
+  async function comprar(tipo, x, boton) {
+    try {
+      const r = await comprarMascota(tipo, x.id)
+      sfx('compra')
+      estallido(boton, { simbolo: '✨', cantidad: 10 })
+      avisar(tServidor(r.mensaje), 'bueno')
+      recargarPerfil?.()
+    } catch (e) {
+      avisar(tServidor(e.message), 'malo')
+    }
+  }
+  return (
+    <>
+      <section className="seccion-tienda">
+        <div className="seccion-cabeza">
+          <h2>{t('Mascotas')}</h2>
+          <p className="nota">{t('Te acompañan en la sesión. Solo se ven: no dan bonos.')}</p>
+        </div>
+        <div className="rejilla rejilla-cosmeticos">
+          {m.mascotas.filter((x) => x.precio > 0).map((x, i) => (
+            <CartaMascota key={x.id} x={x} tipo="mascota" m={m} i={i} comprar={comprar} />
+          ))}
+        </div>
+      </section>
+      <section className="seccion-tienda">
+        <div className="seccion-cabeza">
+          <h2>{t('Cosméticos')}</h2>
+          <p className="nota">{t('Solo se ven: no dan bonos. La vista previa es tu mascota de hoy.')}</p>
+        </div>
+        <div className="rejilla rejilla-cosmeticos">
+          {m.cosmeticos.map((x, i) => (
+            <CartaMascota key={x.id} x={x} tipo="cosmetico" m={m} i={i} comprar={comprar} />
+          ))}
+        </div>
+      </section>
+    </>
+  )
+}
+
 function tiempoHastaMedianoche() {
   const ahora = new Date()
   const fin = new Date(ahora)
@@ -264,6 +351,8 @@ export default function Tienda({ perfil, accion, avisar, recargarPerfil }) {
           ))}
         </div>
       </section>
+
+      <TiendaMascotas avisar={avisar} recargarPerfil={recargarPerfil} />
 
       <MiScreamer perfil={perfil} avisar={avisar} />
 

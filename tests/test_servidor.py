@@ -51,7 +51,7 @@ def test_perfil_y_meta_semanal(cliente):
     perfil = cliente.post("/api/jefe-semanal", json={"dificultad": "normal"}).json()
     assert perfil["jefe"]["dificultad"] == "normal" and perfil["jefe"]["horas"] == 6
     assert cliente.post("/api/jefe-semanal", json={"dificultad": "facil"}).status_code == 400
-    assert len(perfil["tienda"]) == 8
+    assert len(perfil["tienda"]) == 9
 
 
 def test_simulador_y_media(cliente):
@@ -128,3 +128,10 @@ def test_tu_screamer_sube_y_entrega_archivos_locales(cliente, tmp_path):
     r = cliente.post("/api/screamer-propio/archivo/video?nombre=v.mp4", content=b"\x00\x00\x00\x18ftypisom")
     assert r.status_code == 400
     assert cliente.get("/api/screamer-propio/archivo/video").status_code == 404
+
+
+def test_mascota_por_la_api(cliente):
+    m = cliente.get("/api/mascota").json()
+    assert m["elegida"] == "foco" and len(m["mascotas"]) == 5
+    assert cliente.post("/api/mascota/vestir", json={"elegida": "bit"}).status_code == 400
+    assert cliente.post("/api/mascota/comprar", json={"tipo": "cosmetico", "id": "corona"}).status_code == 400

@@ -13,6 +13,8 @@ import Sesion from './vistas/Sesion.jsx'
 import Cierre from './vistas/Cierre.jsx'
 import Resumen from './vistas/Resumen.jsx'
 import Tienda from './vistas/Tienda.jsx'
+import MiMascota from './vistas/MiMascota.jsx'
+import { recargarMascota } from './mascotas/estado.js'
 import Historial from './vistas/Historial.jsx'
 import Metricas from './vistas/Metricas.jsx'
 import Bloqueos from './vistas/Bloqueos.jsx'
@@ -253,6 +255,8 @@ export default function App() {
     contenido = <MenuPrincipal perfil={perfil} elegir={elegirDelMenu} propuesta={propuesta} />
   } else if (vista === 'tienda') {
     contenido = <Tienda perfil={perfil} accion={accion} avisar={avisar} recargarPerfil={recargarPerfil} />
+  } else if (vista === 'mascota') {
+    contenido = <MiMascota irATienda={() => setVista('tienda')} avisar={avisar} />
   } else if (vista === 'historial') {
     contenido = <Historial />
   } else if (vista === 'metricas') {
@@ -297,6 +301,8 @@ export default function App() {
       : 'juego'
 
   useEffect(() => musicaEscena(screamer ? 'susto' : escena), [escena, screamer])
+  // Si cambian tus monedas o tu nivel (compras, mejoras, subir de nivel), la mascota se vuelve a leer.
+  useEffect(() => { recargarMascota() }, [perfil?.saldo, perfil?.xp])
 
 
   // F11: pantalla completa (en la ventana de la app la maneja Python; en el navegador, el navegador).

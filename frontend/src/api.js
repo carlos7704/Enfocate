@@ -37,6 +37,7 @@ export const ARTICULOS = {
   tienda_personalizada: { nombre: 'Tienda personalizada', icono: '🏪', svg: 'tienda' },
   skin: { nombre: 'Paleta de colores', icono: '🎨', svg: 'paleta' },
   screamer_personalizado: { nombre: 'Tu screamer', icono: '👻', svg: 'fantasma' },
+  temas_mascota: { nombre: 'Temas de mascota', icono: '🐾', svg: 'paleta' },
 }
 
 export const DESGLOSE = {

@@ -1364,7 +1364,7 @@ class Controlador:
                 self.db.registrar_evento(self.sesion_id, ahora, "radar")
                 return respuesta
 
-            usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada", "screamer_personalizado")
+            usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada", "screamer_personalizado", "temas_mascota")
             self.db.agregar_movimiento(ahora, -self._precio(articulo), 0, f"compra:{articulo_id}", self.sesion_id)
             self.db.agregar_articulo(articulo_id, ahora, self.sesion_id, usado=usado_al_comprar)
             self.db.registrar_evento(self.sesion_id, ahora, "compra", articulo_id)
@@ -1392,11 +1392,146 @@ class Controlador:
                 respuesta["mensaje"] = "¡Tu tienda está abierta! Crea tu primera recompensa abajo."
             elif articulo_id == "skin":
                 respuesta["mensaje"] = "¡Colores desbloqueados! Personalízalos en Ajustes → Colores."
+            elif articulo_id == "temas_mascota":
+                respuesta["mensaje"] = "¡Temas desbloqueados! Cámbiale los colores a tu mascota en «Mascota»."
             elif articulo_id == "screamer_personalizado":
                 respuesta["mensaje"] = "¡Tu screamer es tuyo! Elige cómo se ve y cómo suena abajo, en «Tu screamer»."
             else:
                 respuesta["mensaje"] = f"Canjeado: {articulo['efecto']}. Disfrútalo."
             return respuesta
+
+    # ------------------------------------------------------------------ mascotas y cosméticos
+    # Todo es SOLO visual: nada de esto da monedas, bonos ni cambia los strikes.
+    # Comprar una mascota o un cosmético es un movimiento del ledger y un artículo
+    # "mascota:<id>" o "cosmetico:<id>" en el inventario. Lo que traes puesto vive en
+    # el ajuste "mascota" de la DB.
+
+    ARTICULO_TEMAS = "temas_mascota"
+    RANURAS_MASCOTA = ("cabeza", "ojos", "cuello")
+    PARTES_COLOR = ("cuerpo", "detalle")
+    _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+    def _catalogo_mascotas(self) -> dict:
+        return self.economia.get("mascotas", {"mascotas": [], "cosmeticos": []})
+
+    def _nivel_temas(self) -> int:
+        """0 = sin comprar; 1 = temas de fábrica; 2 = + colores a tu gusto."""
+        if not self.db.articulos(self.ARTICULO_TEMAS):
+            return 0
+        return 1 + self._nivel_mejora(self.ARTICULO_TEMAS)
+
+    def _es_tuya(self, tipo: str, item: dict) -> bool:
+        return item.get("precio", 0) <= 0 or bool(self.db.articulos(f"{tipo}:{item['id']}"))
+
+    def _config_mascota(self) -> dict:
+        try:
+            guardada = json.loads(self.db.ajuste("mascota", "{}") or "{}")
+        except ValueError:
+            guardada = {}
+        lista = self._catalogo_mascotas()["mascotas"]
+        base = {"elegida": lista[0]["id"] if lista else "foco", "puesto": {}, "temas": {}, "colores": {}}
+        return {**base, **guardada}
+
+    def _motivo_mascota(self, tipo: str, item: dict, nivel: int, saldo: int) -> str | None:
+        if self._es_tuya(tipo, item):
+            return "Ya es tuyo"
+        if nivel < item.get("nivel", 1):
+            return f"Se desbloquea en nivel {item['nivel']}"
+        if saldo < item["precio"]:
+            return f"Te faltan {item['precio'] - saldo} monedas"
+        return None
+
+    def mascota(self) -> dict:
+        """Lo que necesitan el vestidor y la tienda de cosméticos."""
+        with self._lock:
+            nivel = nivel_para_xp(self.db.xp_total())
+            saldo = self.db.saldo()
+            catalogo = self._catalogo_mascotas()
+
+            def con_estado(tipo: str, item: dict) -> dict:
+                motivo = self._motivo_mascota(tipo, item, nivel, saldo)
+                return {**item, "tuyo": self._es_tuya(tipo, item), "disponible": motivo is None,
+                        "motivo": motivo, "desbloqueado": nivel >= item.get("nivel", 1)}
+
+            return {
+                **self._config_mascota(),
+                "mascotas": [con_estado("mascota", m) for m in catalogo["mascotas"]],
+                "cosmeticos": [con_estado("cosmetico", c) for c in catalogo["cosmeticos"]],
+                "nivel_temas": self._nivel_temas(),
+            }
+
+    def comprar_mascota(self, tipo: str, item_id: str) -> dict:
+        with self._lock:
+            if tipo not in ("mascota", "cosmetico"):
+                raise ErrorJuego("Eso no se vende aquí.")
+            lista = self._catalogo_mascotas()["mascotas" if tipo == "mascota" else "cosmeticos"]
+            item = next((x for x in lista if x["id"] == item_id), None)
+            if item is None:
+                raise ErrorJuego("Ese artículo no existe.")
+            motivo = self._motivo_mascota(tipo, item, nivel_para_xp(self.db.xp_total()), self.db.saldo())
+            if motivo:
+                raise ErrorJuego(motivo + ".")
+            ahora = self._ahora_dt()
+            self.db.agregar_movimiento(ahora, -item["precio"], 0, f"compra:{tipo}:{item_id}", self.sesion_id)
+            self.db.agregar_articulo(f"{tipo}:{item_id}", ahora, self.sesion_id, usado=False)
+            self.db.registrar_evento(self.sesion_id, ahora, "compra", f"{tipo}:{item_id}")
+            # Lo que compras te lo pones de una vez.
+            config = self._config_mascota()
+            if tipo == "mascota":
+                config["elegida"] = item_id
+            else:
+                config["puesto"] = {**config["puesto"], item["ranura"]: item_id}
+            self.db.guardar_ajuste("mascota", json.dumps(config))
+            return {"mensaje": f"¡{item['nombre']} es tuyo!"}
+
+    def vestir_mascota(self, cambios: dict) -> dict:
+        """Cambia la mascota elegida, lo que trae puesto, su tema o sus colores propios."""
+        with self._lock:
+            catalogo = self._catalogo_mascotas()
+            mascotas = {m["id"]: m for m in catalogo["mascotas"]}
+            cosmeticos = {c["id"]: c for c in catalogo["cosmeticos"]}
+            config = self._config_mascota()
+
+            if "elegida" in cambios:
+                m = mascotas.get(cambios["elegida"])
+                if m is None or not self._es_tuya("mascota", m):
+                    raise ErrorJuego("Esa mascota no es tuya todavía.")
+                config["elegida"] = m["id"]
+
+            for ranura, cid in (cambios.get("puesto") or {}).items():
+                if ranura not in self.RANURAS_MASCOTA:
+                    raise ErrorJuego("Esa ranura no existe.")
+                if cid is None:
+                    config["puesto"] = {k: v for k, v in config["puesto"].items() if k != ranura}
+                    continue
+                c = cosmeticos.get(cid)
+                if c is None or c["ranura"] != ranura or not self._es_tuya("cosmetico", c):
+                    raise ErrorJuego("Ese cosmético no es tuyo todavía.")
+                config["puesto"] = {**config["puesto"], ranura: cid}
+
+            if "tema" in cambios:
+                if self._nivel_temas() < 1:
+                    raise ErrorJuego("Primero compra «Temas de mascota» en la tienda.")
+                m = mascotas[config["elegida"]]
+                tema = cambios["tema"]
+                if tema not in m.get("temas", []) and not (tema == "propio" and self._nivel_temas() >= 2):
+                    raise ErrorJuego("Ese tema no existe.")
+                config["temas"] = {**config["temas"], m["id"]: tema}
+
+            if "colores" in cambios:
+                if self._nivel_temas() < 2:
+                    raise ErrorJuego("Los colores a tu gusto se desbloquean con la mejora de «Temas de mascota».")
+                colores = cambios["colores"] or {}
+                if set(colores) - set(self.PARTES_COLOR) or not all(
+                    isinstance(v, str) and self._HEX.match(v) for v in colores.values()
+                ):
+                    raise ErrorJuego("Ese color no es válido.")
+                m_id = config["elegida"]
+                config["colores"] = {**config["colores"], m_id: {**config["colores"].get(m_id, {}), **colores}}
+                config["temas"] = {**config["temas"], m_id: "propio"}
+
+            self.db.guardar_ajuste("mascota", json.dumps(config))
+            return {"mensaje": "Listo."}
 
     # ------------------------------------------------------------------ screamer personalizado
     # Nivel 1 (comprarlo): elegir un estilo de fábrica (cómo se ve y cómo suena).

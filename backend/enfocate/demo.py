@@ -104,6 +104,15 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
     personal = db.crear_lista("Personal", ahora - timedelta(days=5))
     guitarra = db.agregar_tarea(personal, "Practicar guitarra", 25, ahora - timedelta(days=2))
     db.actualizar_tarea(guitarra, repetir="diario", hoy=hoy.isoformat())
+    # Mascota: temas de colores y dos cosméticos puestos (todo es solo visual).
+    for dias, motivo, articulo, precio in [
+        (8, "compra:temas_mascota", "temas_mascota", 150),
+        (6, "compra:cosmetico:gorro", "cosmetico:gorro", 80),
+        (6, "compra:cosmetico:bufanda", "cosmetico:bufanda", 70),
+    ]:
+        db.agregar_movimiento(ahora - timedelta(days=dias), -precio, 0, motivo)
+        db.agregar_articulo(articulo, ahora - timedelta(days=dias), None)
+    db.guardar_ajuste("mascota", json.dumps({"elegida": "foco", "puesto": {"cabeza": "gorro", "cuello": "bufanda"}}))
     # En la demo el experimento ya va en el sistema completo.
     db.guardar_ajuste("ajustes", json.dumps({"modo": "completo"}))
     return True

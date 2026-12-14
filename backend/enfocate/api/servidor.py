@@ -49,6 +49,18 @@ class Compra(BaseModel):
     articulo: str
 
 
+class CompraMascota(BaseModel):
+    tipo: str = Field(..., max_length=20)
+    id: str = Field(..., max_length=40)
+
+
+class VestirMascota(BaseModel):
+    elegida: str | None = Field(None, max_length=40)
+    puesto: dict[str, str | None] | None = None
+    tema: str | None = Field(None, max_length=40)
+    colores: dict[str, str] | None = None
+
+
 class Jefe(BaseModel):
     dificultad: str
 
@@ -171,6 +183,18 @@ def crear_app(
     @app.post("/api/tienda/comprar")
     def comprar(datos: Compra):
         return accion(c.comprar, datos.articulo)
+
+    @app.get("/api/mascota")
+    def ver_mascota():
+        return c.mascota()
+
+    @app.post("/api/mascota/comprar")
+    def comprar_mascota(datos: CompraMascota):
+        return accion(c.comprar_mascota, datos.tipo, datos.id)
+
+    @app.post("/api/mascota/vestir")
+    def vestir_mascota(datos: VestirMascota):
+        return accion(c.vestir_mascota, datos.model_dump(exclude_unset=True))
 
     @app.post("/api/tienda/mejorar")
     def mejorar(datos: Compra):
