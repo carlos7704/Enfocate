@@ -3,8 +3,9 @@ import { sfx } from './sonido.js'
 
 // Número que "corre" hasta su nuevo valor en vez de cambiar de golpe,
 // como los marcadores de los videojuegos. Cuando sube, da un golpe: crece,
-// se ladea y se acomoda (clase "golpe" en estilos.css).
-export default function Contador({ valor, duracion = 600, decimales = 0, formato, desdeCero = false, golpe = true }) {
+// se ladea y se acomoda (clase "golpe" en estilos.css). Con sonido={false}
+// el golpe se ve pero no suena.
+export default function Contador({ valor, duracion = 600, decimales = 0, formato, desdeCero = false, golpe = true, sonido = true }) {
   const inicial = desdeCero ? 0 : valor
   const [mostrado, setMostrado] = useState(inicial)
   const [golpes, setGolpes] = useState(0)
@@ -16,7 +17,7 @@ export default function Contador({ valor, duracion = 600, decimales = 0, formato
     if (typeof valor !== 'number' || Number.isNaN(valor)) return
     if (golpe && typeof previo.current === 'number' && valor > previo.current) {
       setGolpes((g) => g + 1)
-      sfx('golpe')
+      if (sonido) sfx('golpe')
     }
     previo.current = valor
     desde.current = actual.current
@@ -32,7 +33,7 @@ export default function Contador({ valor, duracion = 600, decimales = 0, formato
     }
     marco = requestAnimationFrame(paso)
     return () => cancelAnimationFrame(marco)
-  }, [valor, duracion, golpe])
+  }, [valor, duracion, golpe, sonido])
 
   const numero = typeof mostrado === 'number' ? Number(mostrado.toFixed(decimales)) : mostrado
   const texto = formato ? formato(numero) : numero

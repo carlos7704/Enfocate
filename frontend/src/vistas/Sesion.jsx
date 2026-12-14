@@ -92,8 +92,8 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
       sfx('ok')
       textoFlotante(comboRef.current, t('¡DE VUELTA!'), 'info')
     }
+    // Las monedas suben sin sonido: durante el estudio cualquier ruido distrae.
     if (estado.monedas_sesion > previo.monedas) {
-      sfx('moneda')
       textoFlotante(monedasRef.current, `+${estado.monedas_sesion - previo.monedas}`, 'bueno')
       setRebota('monedas')
     }
@@ -241,7 +241,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
               </div>
             </div>
             <div ref={monedasRef} className={`tarjeta indicador carta monedas ${rebota === 'monedas' ? 'sube' : ''}`}>
-              <div className="valor"><Icono nombre="moneda" tamano={28} /><Contador valor={estado.monedas_sesion} /></div>
+              <div className="valor"><Icono nombre="moneda" tamano={28} /><Contador valor={estado.monedas_sesion} sonido={false} /></div>
               <div className="etiqueta">{t('Monedas de esta sesión')}</div>
             </div>
           </>

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Ondula from '../Ondula.jsx'
 import { sfx } from '../sonido.js'
-import Mascota from './Mascota.jsx'
 import Icono from '../Icono.jsx'
 import { t } from '../idioma.js'
 
@@ -22,8 +21,8 @@ const OPCIONES = [
 ]
 const CHICAS = ['tutorial', 'salir'] // van abajo, pequeñas
 
-// Pantalla de título, como la de un videojuego. Se maneja con el mouse o con
-// las flechas del teclado y Enter.
+// Pantalla de título minimalista: solo el nombre, las opciones y tu racha,
+// monedas y nivel. Se maneja con el mouse o con las flechas del teclado y Enter.
 export default function MenuPrincipal({ perfil, elegir, propuesta }) {
   const [marcada, setMarcada] = useState(0)
   const marcadaRef = useRef(0)
@@ -50,10 +49,6 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
       <h1 className="titulo-juego">
         <Ondula texto="ENFÓCATE" retraso={120} />
       </h1>
-      <div className="menu-mascota">
-        <Mascota animo="feliz" tamano={120} />
-      </div>
-      <p className="subtitulo-juego">{t('Estudia. No te distraigas. No sabes cuándo viene el susto.')}</p>
       <nav className="menu-opciones">
         {OPCIONES.map(([id, nombre], i) => (
           <button
@@ -76,12 +71,12 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
           </button>
         ))}
       </nav>
-      {perfil?.racha_en_peligro && (
-        <p className="aviso-racha">🔥 {t('¡Tu racha de {n} día(s) está en peligro! Estudia hoy para no perderla.', { n: perfil.racha })}</p>
-      )}
       {perfil && (
         <p className="menu-perfil">
-          <span style={{ color: 'var(--naranja)' }}>
+          <span
+            style={{ color: 'var(--naranja)' }}
+            title={perfil.racha_en_peligro ? t('¡Tu racha de {n} día(s) está en peligro! Estudia hoy para no perderla.', { n: perfil.racha }) : undefined}
+          >
             <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} /> {perfil.racha}
           </span>
           <span style={{ color: 'var(--oro)' }}>
@@ -92,7 +87,6 @@ export default function MenuPrincipal({ perfil, elegir, propuesta }) {
           </span>
         </p>
       )}
-      <p className="menu-ayuda">{t('Enter para iniciar · ↑ ↓ para moverte')}</p>
     </div>
   )
 }

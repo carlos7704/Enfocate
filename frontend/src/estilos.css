@@ -1433,3 +1433,28 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .idiomas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .idioma-opcion { font-family: var(--ui); font-size: 1.05rem; justify-content: center; }
 .idioma-opcion.activo { background: var(--azul); color: #fff; border-color: var(--azul-osc); }
+
+/* Ajustes: letra legible. La letra pixel con negrita falsa se veía ancha y
+   costaba leerla, así que las etiquetas y textos de Ajustes usan Nunito. Los
+   títulos de cada tarjeta y los porcentajes siguen en pixel. */
+.ajustes label, .ajustes .campo > span, .ajustes .campo-titulo, .ajustes .deslizador-cabeza {
+  font-family: var(--ui); font-weight: 700; font-size: 1rem; letter-spacing: 0; text-transform: none; text-shadow: none; line-height: 1.3;
+}
+.ajustes .deslizador-cabeza b { font-family: var(--pixel); font-weight: 400; }
+.ajustes .tarjeta p, .ajustes small, .ajustes .nota { font-size: .95rem; line-height: 1.45; }
+.pestañas-ajustes button { font-size: 1.1rem; text-transform: none; letter-spacing: .02em; }
+
+/* Pantalla de inicio minimalista: verde y azul oscuro, sin letrero ni frase. */
+.menu-principal { gap: 22px; }
+.titulo-juego { color: var(--verde) !important; rotate: 0deg; letter-spacing: .06em;
+  text-shadow: 3px 0 0 var(--contorno), -3px 0 0 var(--contorno), 0 -3px 0 var(--contorno),
+    0 4px 0 var(--verde-osc), 0 8px 0 color-mix(in srgb, var(--azul-osc) 70%, #000), 0 11px 0 var(--contorno), 0 16px 24px #000a; }
+.titulo-juego::after { content: none; }
+.titulo-juego .ondula > span { animation-duration: 5s; }
+.opcion-menu { --b-fondo: color-mix(in srgb, var(--azul-osc) 35%, var(--panel-2)); }
+.opcion-iniciar { --b-fondo: var(--verde); --b-sombra: var(--verde-osc); --b-texto: var(--contorno); }
+.opcion-iniciar .flecha { color: var(--contorno); }
+.opcion-menu .flecha { color: var(--verde); }
+.opcion-menu.marcada:not(.opcion-iniciar) { --b-fondo: color-mix(in srgb, var(--azul-osc) 80%, #000); --b-sombra: #0a2238; --b-texto: #fff; }
+.menu-principal .menu-perfil { font-size: 1.3rem; opacity: .85; }
+.menu-principal .titulo-juego { margin: 0 0 28px !important; }

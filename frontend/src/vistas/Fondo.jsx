@@ -11,7 +11,8 @@ import { useEffect, useRef } from 'react'
 let ESCENAS = {}
 function calcularEscenas() {
   ESCENAS = {
-    menu: { a: colorGL('rojo', 0.92), b: colorGL('azul', 0.7), fondo: colorGL('fondo', 1.1), giro: 1 },
+    // Menú: verde y azul oscuro, tranquilo (pantalla de inicio minimalista).
+    menu: { a: colorGL('verde', 0.5), b: colorGL('azul', 0.32), fondo: colorGL('fondo', 0.75), giro: 0.5 },
     juego: { a: colorGL('verde', 0.6), b: colorGL('azul', 0.55), fondo: colorGL('fondo', 1.1), giro: 0.6 },
     sesion: { a: colorGL('azul', 0.5), b: colorGL('verde', 0.5), fondo: colorGL('fondo', 0.9), giro: 0.45 },
     distraido: { a: [0.85, 0.18, 0.16], b: [0.45, 0.06, 0.1], fondo: [0.1, 0.03, 0.04], giro: 1.8 },

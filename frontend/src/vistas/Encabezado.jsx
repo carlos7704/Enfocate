@@ -92,7 +92,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
             </span>
             <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title={t('Monedas')}>
               <Icono nombre="moneda" tamano={26} />
-              <Contador valor={perfil.saldo} duracion={900} />
+              <Contador valor={perfil.saldo} duracion={900} sonido={!enSesion} />
             </span>
             <span className="stat nivel" title={`${perfil.xp} XP`}>
               <Icono nombre="rayo" tamano={26} />
