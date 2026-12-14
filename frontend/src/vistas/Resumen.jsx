@@ -293,6 +293,7 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
     resumen.dias_congelados.length > 0 && '🧊 ' + t('Un congelador salvó tu racha ({dias}).', { dias: resumen.dias_congelados.join(', ') }),
   ].filter(Boolean)
 
+  const tachadas = resumen.tareas_completadas || (resumen.tarea_completada ? [resumen.tarea_completada] : [])
   return (
     <div className="tarjeta resumen" onClick={saltarAnimacion}>
       <div className="resumen-cabeza">
@@ -301,7 +302,12 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
           <h1 className={bien ? 'titulo-victoria' : ''}><Ondula texto={bien ? t('¡Sesión superada!') : t('Fin de la partida')} /></h1>
           <p className="mision">
             🎯 {t(resumen.mision)} {resumen.mision_cumplida ? '✅' : ''}
-            {resumen.tarea_completada && <span className="tarea-tachada"> · 📋 {t('Tachada de tus pendientes')}</span>}
+            {tachadas.length > 0 && (
+              <span className="tarea-tachada">
+                {' · 📋 '}
+                {tachadas.length === 1 && tachadas[0] === resumen.mision ? t('Tachada de tus pendientes') : t('Tachaste: {lista}', { lista: tachadas.join(' · ') })}
+              </span>
+            )}
           </p>
         </div>
       </div>

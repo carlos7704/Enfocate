@@ -89,6 +89,10 @@
     "tachar_tareas_solas": true,
     "hechas_al_final": true
   },
+  "tareas": {
+    "_nota": "Al retomar un pendiente a medias, la sesión dura lo que falta, pero nunca menos de esto.",
+    "minutos_minimos_al_retomar": 15
+  },
   "pausa": {
     "minutos": 5,
     "maximo_por_sesion": 2

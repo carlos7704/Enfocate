@@ -752,6 +752,17 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .paso-actual b { font-family: var(--pixel); font-weight: 400; color: var(--oro); }
 .paso-actual.listo { color: var(--verde); }
 .paso-actual.listo .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); }
+.pregunta-tarea { flex-wrap: wrap; row-gap: 6px; }
+.pregunta-tarea > span { flex-basis: 100%; text-align: center; }
+.pregunta-tarea b { color: var(--texto, inherit); font-family: var(--ui); font-weight: 800; }
+.paso-falta input { width: min(340px, 70vw); padding: 6px 10px; }
+.tareas-tachadas { margin-top: 4px; color: var(--verde); font-weight: 700; text-decoration: line-through; text-decoration-thickness: 2px; }
+.aviso-excedida { margin-top: 4px; color: var(--aviso); }
+.que-sigue { width: min(520px, 94vw); display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.que-sigue h2, .que-sigue h3 { margin: 0; }
+.que-sigue h2 { color: var(--verde); }
+.que-sigue > .nota { margin: 0; }
+.que-sigue .acciones { justify-content: flex-end; }
 @media (max-width: 900px) { .tarea-detalle { grid-template-columns: 1fr; padding-left: 4px; } }
 .pendientes.compacto .tarea { padding: 7px 8px; }
 .pendientes-vista { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }

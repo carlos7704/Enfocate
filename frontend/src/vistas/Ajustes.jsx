@@ -470,7 +470,7 @@ function Pomodoro({ valores, datos, poner }) {
         <div className="campo">
           <span>{t('Tachar tareas solas')}</span>
           <Interruptor encendido={valores.tachar_tareas_solas} cambiar={poner('tachar_tareas_solas')} no={t('No')} si={t('Sí')} />
-          <small className="nota">{t('Si empiezas un pendiente en Pomodoro y terminas todos sus pomodoros, se tacha sin preguntarte.')}</small>
+          <small className="nota">{t('Si al acabar el tiempo ya marcaste todos los pasos del pendiente, se tacha sin preguntarte. Si no, siempre te pregunta.')}</small>
         </div>
         <div className="campo">
           <span>{t('Hechas al final')}</span>

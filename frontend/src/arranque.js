@@ -76,7 +76,8 @@ export async function propuestaRapida() {
   try {
     const listas = await obtener('/api/tareas')
     const x = ordenarPorUrgencia((listas?.listas || listas || []).flatMap((l) => l.tareas || []).filter((y) => !y.hecha))[0]
-    if (x) return { tipo: 'tarea', tarea_id: x.id, mision: x.texto, minutos: x.minutos, pomodoro: modoSesion() === 'pomodoro' }
+    // Si la tarea va a medias, se retoma con lo que falta.
+    if (x) return { tipo: 'tarea', tarea_id: x.id, mision: x.texto, minutos: x.minutos_faltan ?? x.minutos, tomates: x.tomates_faltan, pomodoro: modoSesion() === 'pomodoro' }
   } catch {
     /* sin pendientes */
   }

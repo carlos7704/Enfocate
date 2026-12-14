@@ -106,12 +106,16 @@ def calcular_bonos(
     minutos_planeados: float,
     strikes: int,
     rng: random.Random,
+    mision_antes: bool = False,
 ) -> Bonos:
-    """Bonos al cerrar la sesión. Terminar antes o abandonar no da bonos."""
+    """Bonos al cerrar la sesión. Terminar antes o abandonar no da bonos, salvo el de misión
+    al terminar antes si tachaste un pendiente en la sesión (mision_antes): terminar rápido no castiga."""
     bonos = Bonos()
-    if resultado != "completa":
-        return bonos
     minutos_enfocados = segundos_enfocados / 60
+    if resultado != "completa":
+        if resultado == "antes" and mision_antes and mision_cumplida and minutos_enfocados >= cfg["mision_cumplida"]["min_enfocados"]:
+            bonos.lista.append(("bono_mision", cfg["mision_cumplida"]["monedas"]))
+        return bonos
     larga = minutos_planeados >= cfg["duracion_minima_min"]
 
     if mision_cumplida and minutos_enfocados >= cfg["mision_cumplida"]["min_enfocados"]:

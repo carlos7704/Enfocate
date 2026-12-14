@@ -175,6 +175,17 @@ def crear_app(
     def cerrar(datos: Cierre):
         return accion(c.cerrar, datos.mision_cumplida)
 
+    @app.post("/api/sesion/terminar-tarea")
+    def terminar_tarea():
+        return accion(c.terminar_tarea)
+
+    @app.post("/api/sesion/cambiar-tarea")
+    def cambiar_tarea(datos: dict):
+        tarea_id = datos.get("tarea_id")
+        if not isinstance(tarea_id, int) or isinstance(tarea_id, bool):
+            raise HTTPException(status_code=400, detail="Elige un pendiente.")
+        return accion(c.cambiar_tarea, tarea_id)
+
     @app.post("/api/sesion/falso-positivo")
     def falso_positivo():
         accion(c.marcar_falso_positivo)

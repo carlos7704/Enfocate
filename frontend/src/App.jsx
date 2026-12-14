@@ -243,9 +243,10 @@ export default function App() {
         alCerrar={() => conTransicion(() => setResumen(null))}
         otraRonda={() => {
           const u = ultimoArranque() || {}
-          const p = { mision: resumen.mision === '(sin misión)' ? '' : resumen.mision, minutos: u.minutos || 25 }
+          const p = { mision: resumen.mision === '(sin misión)' || resumen.mision === '(estudio libre)' ? '' : resumen.mision, minutos: u.minutos || 25 }
           if (resumen.pomodoros) p.pomodoros = resumen.pomodoros.bloques // otra ronda igual de Pomodoro
-          if (u.tarea_id && !resumen.tarea_completada) p.tarea_id = u.tarea_id
+          // Si un pendiente quedó a medias, «Otra ronda» lo retoma con lo que falta.
+          if (resumen.tarea_pendiente) p.tarea_id = resumen.tarea_pendiente
           desbloquearAudio()
           empezar(accion, p) // el resumen se limpia al empezar la sesión (abajo)
         }}

@@ -158,7 +158,9 @@ export default function ArranqueRapido({ empezar, cerrar }) {
                         <small>{tarea.lista}</small>
                       </span>
                       <span className="arranque-min">
-                        {esPomodoro ? `🍅 ×${bloquesPara(tarea.minutos, cfg?.enfoque || 25)}` : t('{n} min', { n: Math.round(tarea.minutos) })}
+                        {esPomodoro
+                          ? `🍅 ×${tarea.tomates_faltan ?? bloquesPara(tarea.minutos, cfg?.enfoque || 25)}`
+                          : t('{n} min', { n: Math.round(tarea.minutos_faltan ?? tarea.minutos) })}
                       </span>
                     </button>
                   </li>

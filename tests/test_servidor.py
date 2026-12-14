@@ -135,3 +135,18 @@ def test_mascota_por_la_api(cliente):
     assert m["elegida"] == "foco" and len(m["mascotas"]) == 5
     assert cliente.post("/api/mascota/vestir", json={"elegida": "bit"}).status_code == 400
     assert cliente.post("/api/mascota/comprar", json={"tipo": "cosmetico", "id": "corona"}).status_code == 400
+
+
+def test_termine_la_tarea_y_que_sigue_por_http(cliente):
+    lista = cliente.get("/api/tareas").json()[0]["id"]
+    tareas = cliente.post("/api/tareas", json={"lista_id": lista, "texto": "Leer", "minutos": 25}).json()
+    cliente.post("/api/tareas", json={"lista_id": lista, "texto": "Resumir", "minutos": 25})
+    a = tareas[0]["tareas"][0]["id"]
+    assert cliente.post("/api/sesion/terminar-tarea").status_code == 400  # no hay sesión
+    cliente.post(f"/api/tareas/{a}/iniciar", json={"pomodoro": False})
+    e = cliente.post("/api/sesion/terminar-tarea").json()
+    assert e["tarea"] is None and e["tareas_hechas"] == ["Leer"]
+    assert cliente.post("/api/sesion/cambiar-tarea", json={"tarea_id": "x"}).status_code == 400
+    b = next(t["id"] for t in cliente.get("/api/tareas").json()[0]["tareas"] if t["texto"] == "Resumir")
+    e = cliente.post("/api/sesion/cambiar-tarea", json={"tarea_id": b}).json()
+    assert e["mision"] == "Resumir" and e["tarea"]["id"] == b

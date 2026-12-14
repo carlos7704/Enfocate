@@ -168,6 +168,10 @@ class Controlador:
         self._ultimo_strike: str | None = None
         self._radar_usado = False
         self._tarea_id: int | None = None
+        # Pendientes tachados con «Terminé la tarea» en esta sesión ({"id", "texto"}).
+        self._tareas_hechas: list[dict] = []
+        # Desde dónde cuenta la tarea en curso (al cambiar de tarea a media sesión).
+        self._tarea_base = {"activos": 0.0, "tomates": 0}
         self._pomo: dict | None = None  # datos del Pomodoro; None = sesión normal
 
     def _requiere(self, *fases: str) -> None:
@@ -222,6 +226,8 @@ class Controlador:
             self.fase = "activa"
             self.ultimo_resumen = None
             self._tarea_id = tarea_id
+            self._tareas_hechas = []
+            self._tarea_base = {"activos": 0.0, "tomates": 0}
             self._pomo = pomo
             self._emitir("sesion_iniciada")
 
@@ -269,6 +275,8 @@ class Controlador:
             enfocados_min = self.sesion.resumen().segundos_enfocados / 60
             if enfocados_min >= minimo:
                 self._pasar_a_por_cerrar("antes")
+                if self._cierre_automatico():
+                    return self._cerrar(mision_cumplida=True)
                 return None
             if not forzar:
                 raise ErrorJuego(
@@ -323,8 +331,8 @@ class Controlador:
         self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "pomodoro", str(hecho), "limpio" if limpio else None)
         if hecho >= p["bloques"]:
             self._pasar_a_por_cerrar("completa")
-            if self._tarea_id is not None and p["tachar"]:
-                self._cerrar(mision_cumplida=True)  # la tarea se tacha sola
+            if self._cierre_automatico():
+                self._cerrar(mision_cumplida=True)
             return
         p["bloque"] = hecho + 1
         p["descanso_largo"] = hecho % p["largo_cada"] == 0
@@ -446,6 +454,8 @@ class Controlador:
             return
         if self.fase == "activa" and self.sesion.terminada_por_tiempo():
             self._pasar_a_por_cerrar("completa")
+            if self._cierre_automatico():
+                self._cerrar(mision_cumplida=True)
 
     def _avisar_deteccion(self, nuevas: set[str], t: float) -> None:
         """Notificación del sistema cuando empieza una distracción (no dice cuántos strikes llevas)."""
@@ -513,6 +523,10 @@ class Controlador:
         r = self.sesion.resumen()
         sin_premio = self._resultado == "abandonada" or self.linea_base
         cfg_racha = self.economia["racha"]
+        # mision_cumplida habla de la misión (o el pendiente) en curso; si ya tachaste
+        # pendientes a media sesión, la sesión cuenta como misión cumplida igual.
+        tarea_en_curso_hecha = mision_cumplida and self._tarea_id is not None
+        mision_cumplida = mision_cumplida or bool(self._tareas_hechas)
 
         self.db.cerrar_sesion(
             self.sesion_id, ahora,
@@ -528,6 +542,8 @@ class Controlador:
             bonos = calcular_bonos(
                 self.economia["bonos"], self._resultado, mision_cumplida,
                 r.segundos_enfocados, r.minutos_planeados, r.strikes, self._rng,
+                mision_antes=bool(self._tareas_hechas)
+                and self.economia["terminar_antes"].get("conserva_bono_mision_si_tachaste", True),
             )
             ganadas += bonos.lista
             radar_cofre = bonos.radar_del_cofre
@@ -573,14 +589,17 @@ class Controlador:
                 ganadas.append(("mision_diaria", sum(m["monedas"] for m in misiones_ganadas)))
 
         # Si la sesión salió de una lista de pendientes, se anota ahí (y se tacha si la cumpliste).
-        tarea_completada = None
+        tareas_completadas = [x["texto"] for x in self._tareas_hechas]
+        tarea_pendiente = None  # el pendiente que quedó a medias (para «Otra ronda»)
         if self._tarea_id is not None and self.db.tarea(self._tarea_id):
-            completada = mision_cumplida and self._resultado != "abandonada"
-            tomates = self._pomodoros_hechos() if self._pomo else 0
-            self.db.sumar_sesion_a_tarea(self._tarea_id, r.segundos_activos / 60, completada, ahora, tomates)
+            completada = tarea_en_curso_hecha and self._resultado != "abandonada"
+            minutos, tomates = self._aporte_tarea()
+            self.db.sumar_sesion_a_tarea(self._tarea_id, minutos, completada, ahora, tomates)
             if completada:
-                tarea_completada = self.db.tarea(self._tarea_id)["texto"]
+                tareas_completadas.append(self.db.tarea(self._tarea_id)["texto"])
                 self._anotar_tarea_hecha(self._tarea_id)
+            elif self._resultado != "abandonada":
+                tarea_pendiente = self._tarea_id
 
         logros_despues = self.logros()
         logros_nuevos = nuevos(logros_antes, logros_despues)
@@ -623,7 +642,9 @@ class Controlador:
             "nivel_despues": nivel_para_xp(xp_despues),
             "logros_nuevos": logros_nuevos,
             "misiones_cumplidas": [{"id": m["id"], "nombre": m["nombre"], "icono": m["icono"], "monedas": m["monedas"]} for m in misiones_ganadas],
-            "tarea_completada": tarea_completada,
+            "tarea_completada": tareas_completadas[0] if tareas_completadas else None,
+            "tareas_completadas": tareas_completadas,
+            "tarea_pendiente": tarea_pendiente,
             "pomodoros": {"hechos": self._pomodoros_hechos(), "bloques": self._pomo["bloques"], "limpios": self._pomo["limpios"]}
             if self._pomo else None,
             "tomates": list(self._pomo["tomates"]) if self._pomo else None,
@@ -656,6 +677,68 @@ class Controlador:
             "segundos_enfocados_hoy": round(self.db.segundos_enfocados_por_dia().get(hoy.isoformat(), 0.0)),
             "distractor": distractor,
         }
+
+    # ------------------------------------------------------------------ pendientes dentro de la sesión
+
+    def _aporte_tarea(self) -> tuple[float, int]:
+        """Minutos y pomodoros que lleva la tarea en curso (desde que la empezaste en esta sesión)."""
+        minutos = max(0.0, self.sesion.segundos_activos() - self._tarea_base["activos"]) / 60
+        tomates = len(self._pomo["tomates"]) - self._tarea_base["tomates"] if self._pomo else 0
+        return minutos, max(0, tomates)
+
+    def _pasos_todos_hechos(self, tarea_id: int) -> bool:
+        pasos = self.db.pasos(tarea_id)
+        return bool(pasos) and all(p["hecho"] for p in pasos)
+
+    def _cierre_automatico(self) -> bool:
+        """Al acabar el tiempo, ¿hace falta preguntarte si terminaste? Solo se cierra sin preguntar
+        si no hay tarea en curso pero ya tachaste alguna, o si la tarea en curso tiene todos sus
+        pasos hechos (y está encendido «tachar tareas solas»). Que se acabe el tiempo no basta."""
+        if self._tarea_id is None:
+            return bool(self._tareas_hechas)
+        tachar = self.reglas["pomodoro"].get("tachar_tareas_solas", True)
+        return tachar and self._pasos_todos_hechos(self._tarea_id)
+
+    def terminar_tarea(self) -> dict:
+        """«Terminé la tarea»: tacha el pendiente en curso sin acabar la sesión. El reloj, el combo
+        y los strikes siguen igual; luego eliges qué sigue (otro pendiente, estudio libre o terminar)."""
+        with self._lock:
+            self._requiere("activa", "pausada", "descanso", "espera")
+            if self._tarea_id is None:
+                raise ErrorJuego("Esta sesión no tiene un pendiente en curso.")
+            if self.fase == "activa":
+                self.tick_interno(self._reloj(), self._activas)
+            tarea = self.db.tarea(self._tarea_id)
+            if tarea:
+                minutos, tomates = self._aporte_tarea()
+                self.db.sumar_sesion_a_tarea(self._tarea_id, minutos, True, self._ahora_dt(), tomates)
+                self._anotar_tarea_hecha(self._tarea_id)
+                self._tareas_hechas.append({"id": tarea["id"], "texto": tarea["texto"]})
+                self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "tarea_hecha", str(tarea["id"]))
+            self._tarea_id = None
+            self.sesion.mision = "(estudio libre)"
+            self._emitir("tarea_terminada", texto=tarea["texto"] if tarea else "")
+            return self.estado_publico()
+
+    def cambiar_tarea(self, tarea_id: int) -> dict:
+        """Después de «Terminé la tarea»: sigues con otro pendiente en la misma sesión."""
+        with self._lock:
+            self._requiere("activa", "pausada", "descanso", "espera")
+            if self._tarea_id is not None:
+                raise ErrorJuego("Primero termina el pendiente en curso.")
+            t = self._tarea_existe(tarea_id)
+            if t["hecha"]:
+                raise ErrorJuego("Esa tarea ya está hecha. Desmárcala si quieres repetirla.")
+            if self.fase == "activa":
+                self.tick_interno(self._reloj(), self._activas)
+            self._tarea_id = tarea_id
+            self._tarea_base = {
+                "activos": self.sesion.segundos_activos(),
+                "tomates": len(self._pomo["tomates"]) if self._pomo else 0,
+            }
+            self.sesion.mision = t["texto"]
+            self._emitir("tarea_cambiada")
+            return self.estado_publico()
 
     def _pomodoros_hechos(self) -> int:
         p = self._pomo
@@ -860,6 +943,8 @@ class Controlador:
                     )
                     t["tomates"] = t["tomates"] or 0
                     t["tomates_estimados"] = self.pomodoros_para(t["minutos"])
+                    t["tomates_faltan"] = self._tomates_faltan(t)
+                    t["minutos_faltan"] = self._minutos_faltan(t)
                 if al_final:  # las tachadas bajan al final (sort estable: el resto conserva su orden)
                     lista["tareas"].sort(key=lambda t: bool(t["hecha"]))
             return listas
@@ -1057,10 +1142,21 @@ class Controlador:
             t = self._tarea_existe(tarea_id)
             if t["hecha"]:
                 raise ErrorJuego("Esa tarea ya está hecha. Desmárcala si quieres repetirla.")
+            # Se retoma donde te quedaste: solo lo que falta, no el total otra vez.
             if pomodoro:
-                self.iniciar(t["texto"], tarea_id=tarea_id, pomodoros=self.pomodoros_para(t["minutos"]))
+                self.iniciar(t["texto"], tarea_id=tarea_id, pomodoros=self._tomates_faltan(t))
             else:
-                self.iniciar(t["texto"], t["minutos"], tarea_id=tarea_id)
+                self.iniciar(t["texto"], self._minutos_faltan(t), tarea_id=tarea_id)
+
+    def _tomates_faltan(self, t: dict) -> int:
+        """Pomodoros que faltan según lo estimado (al menos 1, aunque ya te hayas pasado)."""
+        return max(1, self.pomodoros_para(t["minutos"]) - (t["tomates"] or 0))
+
+    def _minutos_faltan(self, t: dict) -> float:
+        """Minutos que faltan de la tarea, nunca menos de los minutos mínimos al retomar."""
+        minimo = self.reglas.get("tareas", {}).get("minutos_minimos_al_retomar", 15)
+        falta = t["minutos"] - (t["minutos_estudiados"] or 0)
+        return float(min(t["minutos"], max(minimo, math.ceil(falta - 1e-9))))
 
     # ------------------------------------------------------------------ ajustes
 
@@ -1913,7 +2009,23 @@ class Controlador:
                 "resultado": self._resultado,
                 "pomodoro": self._estado_pomodoro(t, r.segundos_activos),
                 "pasos": self._pasos_en_curso(),
+                "tarea": self._tarea_en_curso(),
+                "tareas_hechas": [x["texto"] for x in self._tareas_hechas],
             }
+
+    def _tarea_en_curso(self) -> dict | None:
+        """El pendiente de esta sesión (para «Terminé la tarea»); excedida = ya pasaste lo estimado."""
+        if self._tarea_id is None:
+            return None
+        t = self.db.tarea(self._tarea_id)
+        if not t:
+            return None
+        # En la DB aún está solo lo de sesiones anteriores (esta se suma al cerrar).
+        if self._pomo:
+            excedida = (t["tomates"] or 0) >= self.pomodoros_para(t["minutos"])
+        else:
+            excedida = (t["minutos_estudiados"] or 0) >= t["minutos"]
+        return {"id": t["id"], "texto": t["texto"], "excedida": excedida}
 
     def _estado_pomodoro(self, t: float, activos: float) -> dict | None:
         p = self._pomo

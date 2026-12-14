@@ -53,7 +53,9 @@
   },
   "terminar_antes": {
     "min_enfocados": 10,
-    "conserva_bonos": false
+    "conserva_bonos": false,
+    "_nota": "Si tachaste un pendiente con «Terminé la tarea», terminar antes conserva el bono de misión (con sus minutos mínimos).",
+    "conserva_bono_mision_si_tachaste": true
   },
   "cerrar_a_media_sesion": {
     "pierde_monedas_de_la_sesion": true

@@ -119,7 +119,7 @@ def test_strike_quita_el_tomate_limpio_de_ese_bloque():
     assert resumen["pomodoros"]["limpios"] == 1
 
 
-def test_tarea_en_pomodoro_se_convierte_en_bloques_y_se_tacha_sola():
+def test_tarea_en_pomodoro_se_convierte_en_bloques_y_pregunta_al_final():
     c, reloj = crear()
     pomodoro(c, enfoque=1, auto_pomodoros=True)
     lista = c.listas_tareas()[0]["id"]
@@ -127,8 +127,11 @@ def test_tarea_en_pomodoro_se_convierte_en_bloques_y_se_tacha_sola():
     c.iniciar_tarea(tid, pomodoro=True)
     assert c.estado_publico()["pomodoro"]["bloques"] == 3
     avanzar(c, reloj, 3 * 60 + 2 * 5 * 60)
-    assert c.fase == "inicio"  # sin preguntar: la tarea se tachó sola
-    assert c.ultimo_resumen["tarea_completada"] == "Leer"
+    # Que se acabe el tiempo no significa que la terminaste: se pregunta.
+    assert c.fase == "por_cerrar"
+    assert not c.listas_tareas()[0]["tareas"][0]["hecha"]
+    resumen = c.cerrar(True)
+    assert resumen["tarea_completada"] == "Leer"
     assert c.listas_tareas()[0]["tareas"][0]["hecha"]
 
 

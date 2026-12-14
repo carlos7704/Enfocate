@@ -6,6 +6,7 @@ import { Pixel } from '../pixel.jsx'
 import Mascota from './Mascota.jsx'
 import Contador from '../Contador.jsx'
 import Icono from '../Icono.jsx'
+import QueSigue from './QueSigue.jsx'
 import { t, tServidor } from '../idioma.js'
 
 const HITOS = [25, 50, 75]
@@ -13,11 +14,49 @@ const ESCALONES_COMBO = [1, 1.25, 1.5, 1.75]
 
 const DE_SESION = ['radar', 'escudo', 'potenciador', 'pausa_extra']
 
+// Cuando tachas el último paso: ¿terminaste la tarea? «Todavía no» deja agregar el paso que falta.
+function PasosListos({ pasos, tarea, accion, terminarTarea }) {
+  const [falta, setFalta] = useState(false)
+  const [paso, setPaso] = useState('')
+  if (!tarea) return <div className="paso-actual listo">✓ {t('Todos los pasos listos')} ({pasos.total}/{pasos.total})</div>
+  if (falta)
+    return (
+      <form
+        className="paso-actual paso-falta"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!paso.trim()) return
+          if (await accion(`/api/tareas/${tarea.id}/pasos`, { texto: paso })) {
+            sfx('ok')
+            setPaso('')
+            setFalta(false)
+          }
+        }}
+      >
+        <input value={paso} maxLength={120} autoFocus placeholder={t('¿Qué te falta? Escribe el siguiente paso')} onChange={(e) => setPaso(e.target.value)} />
+        <button type="submit" className="chico" disabled={!paso.trim()} title={t('Agregar paso')}>
+          <Icono nombre="mas" tamano={16} />
+        </button>
+      </form>
+    )
+  return (
+    <div className="paso-actual listo pregunta-tarea">
+      <span>✓ {t('Todos los pasos listos')} · <b>{t('¿Terminaste la tarea?')}</b></span>
+      <button className="chico primario" data-sfx="ninguno" onClick={terminarTarea}>
+        {t('Sí, terminé')}
+      </button>
+      <button className="chico" data-sfx="abrir" onClick={() => setFalta(true)}>
+        {t('Todavía no')}
+      </button>
+    </div>
+  )
+}
+
 // El paso pequeño en el que vas de tu pendiente: se tacha aquí mismo sin salir de la sesión.
-function PasoActual({ pasos, accion }) {
+function PasoActual({ pasos, tarea, accion, terminarTarea }) {
   const [marcado, setMarcado] = useState(null)
   const actual = pasos.actual
-  if (!actual) return <div className="paso-actual listo">✓ {t('Todos los pasos listos')} ({pasos.total}/{pasos.total})</div>
+  if (!actual) return <PasosListos pasos={pasos} tarea={tarea} accion={accion} terminarTarea={terminarTarea} />
   const recien = marcado === actual.id
   return (
     <div className={`paso-actual ${recien ? 'listo' : ''}`}>
@@ -43,6 +82,7 @@ function PasoActual({ pasos, accion }) {
 
 export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike }) {
   const [confirmarSalida, setConfirmarSalida] = useState(false)
+  const [tachada, setTachada] = useState(null) // texto del pendiente recién tachado: abre «¿Qué sigue?»
   const [ahora, setAhora] = useState(Date.now())
   useEffect(() => {
     const reloj1 = setInterval(() => setAhora(Date.now()), 1000)
@@ -145,6 +185,23 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
     await accion('/api/sesion/terminar', { forzar })
   }
 
+  // «Terminé la tarea»: se tacha sin acabar la sesión y eliges qué sigue.
+  async function terminarTarea(e) {
+    const texto = estado.tarea?.texto
+    const boton = e?.currentTarget
+    if (await accion('/api/sesion/terminar-tarea')) {
+      sfx('tarea', 1)
+      if (boton) estallido(boton, { simbolo: '✓', cantidad: 10 })
+      setTachada(texto)
+    }
+  }
+
+  function terminarAqui() {
+    setTachada(null)
+    if (estado.puede_terminar_antes) terminar()
+    else setConfirmarSalida(true)
+  }
+
   return (
     <div className={`sesion ${distraido ? 'distraido' : ''} ${pausada || espera ? 'pausada' : ''} ${descanso ? 'en-descanso' : ''}`}>
       <div className="tarjeta reloj-tarjeta">
@@ -152,7 +209,13 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <Mascota animo={animo} tamano={80} />
         </div>
         <div className="mision">🎯 {t(estado.mision)}</div>
-        {estado.pasos && <PasoActual pasos={estado.pasos} accion={accion} />}
+        {estado.tareas_hechas?.length > 0 && (
+          <div className="tareas-tachadas nota">✓ {estado.tareas_hechas.join(' · ')}</div>
+        )}
+        {estado.tarea?.excedida && (
+          <div className="nota aviso-excedida">{t('Ya pasaste el tiempo que estimaste. Prueba dividirla en pasos pequeños.')}</div>
+        )}
+        {estado.pasos && <PasoActual pasos={estado.pasos} tarea={estado.tarea} accion={accion} terminarTarea={terminarTarea} />}
         {pomo && (
           <div className="tomates" title={t('{n} de {total} pomodoros · {limpios} sin strikes', { n: hechos, total: pomo.bloques, limpios: pomo.limpios })}>
             {Array.from({ length: pomo.bloques }, (_, i) => (
@@ -294,7 +357,14 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
             {t('Pausa ({n} restantes)', { n: estado.pausas_restantes })}
           </button>
         )}
-        <button onClick={() => (estado.puede_terminar_antes ? terminar() : setConfirmarSalida(true))}>{t('Terminar antes')}</button>
+        {estado.tarea && (
+          <button className="azul" data-sfx="ninguno" onClick={terminarTarea} title={t('Tacha el pendiente y elige qué sigue, sin acabar la sesión')}>
+            ✓ {t('Terminé la tarea')}
+          </button>
+        )}
+        <button onClick={() => (estado.puede_terminar_antes ? terminar() : setConfirmarSalida(true))}>
+          {estado.tareas_hechas?.length && !estado.tarea ? t('Terminar aquí') : t('Terminar antes')}
+        </button>
         {strikeReciente && estado.modo !== 'linea_base' && (
           <button
             className="chico"
@@ -328,6 +398,10 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
               ))}
           </div>
         </div>
+      )}
+
+      {tachada !== null && (
+        <QueSigue texto={tachada} accion={accion} terminarAqui={terminarAqui} cerrar={() => setTachada(null)} />
       )}
 
       {confirmarSalida && (
