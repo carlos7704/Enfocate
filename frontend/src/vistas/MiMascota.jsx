@@ -159,6 +159,17 @@ export default function MiMascota({ irATienda, avisar }) {
               )
             })}
           </div>
+          {Object.values(m.puesto).some(Boolean) && !probando && (
+            <button
+              className="quitar-todo"
+              onClick={() => {
+                sfx('carta')
+                cambiar({ puesto: { cabeza: null, ojos: null, cuello: null } })
+              }}
+            >
+              {t('Quitar todo')}
+            </button>
+          )}
           {probando && (
             <div className="probando">
               <span>
@@ -191,6 +202,20 @@ export default function MiMascota({ irATienda, avisar }) {
             <Colores m={m} avisar={avisar} irATienda={irATienda} />
           ) : (
             <div className="rejilla-armario">
+              {/* "Nada": la ranura vacía, para dejar a tu mascota sin nada puesto. */}
+              <button
+                className={`prenda ${!m.puesto[pestana] ? 'puesta' : ''}`}
+                data-sfx="ninguno"
+                onClick={() => {
+                  sfx('carta')
+                  setProbando(null)
+                  cambiar({ puesto: { [pestana]: null } })
+                }}
+              >
+                <Sprite {...vestido(m)} puesto={{}} tamano={104} anima={false} />
+                <b>{t('Nada')}</b>
+                <small>{!m.puesto[pestana] ? t('✓ Puesto') : t('Quitártelo')}</small>
+              </button>
               {m.cosmeticos
                 .filter((c) => c.ranura === pestana)
                 .map((c) => {

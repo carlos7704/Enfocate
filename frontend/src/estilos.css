@@ -1527,3 +1527,4 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .a-tu-gusto-fila label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; color: var(--suave); font-size: .85rem; }
 .a-tu-gusto-fila input[type=color] { width: 64px; height: 40px; padding: 2px; border: 2px solid var(--contorno); border-radius: 10px; background: var(--panel); cursor: pointer; }
 .a-tu-gusto-fila button { margin-left: auto; }
+.quitar-todo { padding: 8px 16px; font-size: .95rem; --b-fondo: var(--panel); }
