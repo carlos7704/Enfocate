@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { estaSilenciado, fijarSilencio, sfx } from '../sonido.js'
 import { textoFlotante } from '../efectos.js'
 import Contador from '../Contador.jsx'
+import LlamaViva from './LlamaViva.jsx'
 import Icono from '../Icono.jsx'
 import { t } from '../idioma.js'
 
@@ -88,7 +89,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
         {perfil && (
           <div className="stats">
             <span className={`stat racha ${perfil.racha > 0 ? 'viva' : ''}`} title={t('Racha de días. Bono: +{n}%', { n: Math.round(perfil.bono_racha * 100) })}>
-              <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} tamano={26} />
+              {perfil.racha > 0 ? <LlamaViva dias={perfil.racha} peligro={perfil.racha_en_peligro} tamano={32} /> : <Icono nombre="llama_gris" tamano={26} />}
               <Contador valor={perfil.racha} />
             </span>
             <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title={t('Monedas')}>

@@ -562,7 +562,7 @@ main.sacudida-suave { animation: sacudida-suave .3s; }
 .racha-cabeza { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .racha-cabeza h2 { color: var(--naranja); }
 .racha-flama { display: inline-grid; }
-.racha-flama.viva { animation: llama 1.2s ease-in-out infinite; }
+.racha-flama.viva { animation: none; }
 .racha-tarjeta.en-peligro { border-color: var(--naranja); animation: alarma-ambar 1.6s ease-in-out infinite; }
 .semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .dia { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 6px; background: var(--panel-2); border: 2px solid transparent; border-radius: 14px; }
@@ -1180,7 +1180,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 }
 .tarea.celebrando::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, #ffffff40 50%, transparent 80%); transform: translateX(-100%); animation: barrido .5s .08s ease-out forwards; pointer-events: none; }
 @keyframes barrido { to { transform: translateX(100%); } }
-.tarea.celebrando .tarea-texto { color: var(--verde); text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--verde); transition: color .15s; }
+.tarea.celebrando .tarea-texto { color: var(--verde); text-decoration: none; transition: color .15s; background: linear-gradient(var(--verde), var(--verde)) no-repeat 0 55% / 0% 3px; animation: raya-tarea .32s .12s cubic-bezier(.22, 1, .36, 1) forwards; }
+@keyframes raya-tarea { to { background-size: 100% 3px; } }
+/* La fila se encoge antes de irse a «Hechas» (la altura la anima Pendientes.jsx). */
+.se-encoge { overflow: hidden !important; pointer-events: none; }
 .onda-tarea { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--verde); transform: translate(-50%, -50%) scale(.6); animation: onda-tarea .7s ease-out forwards; }
 @keyframes onda-tarea { to { transform: translate(-50%, -50%) scale(4.2); opacity: 0; border-width: 1px; } }
 .chispa { position: absolute; width: var(--tam); height: var(--tam); border-radius: 2px; transform: translate(-50%, -50%); box-shadow: 0 0 6px currentColor; animation: chispa .8s cubic-bezier(.15, .8, .35, 1) forwards; }
@@ -2042,3 +2045,34 @@ body.arrastrando-algo [data-soltar="fila"]:not(.arrastre-fantasma), body.arrastr
 .resumen-col .distractor { margin: 0; }
 .heroe-enfoque .fila-tomates { margin-top: 12px; padding-top: 12px; border-top: 2px dashed var(--borde); align-self: stretch; }
 .resumen-columnas > .resumen-col:last-child { justify-content: center; }
+
+/* ===== Números que ruedan (Rodillo.jsx) ===== */
+.rodillo { display: inline-flex; font-variant-numeric: tabular-nums; vertical-align: bottom; }
+.rodillo-cifra { display: inline-block; height: 1.15em; line-height: 1.15em; overflow: hidden; position: relative; }
+.rodillo-tira { display: flex; flex-direction: column; will-change: transform; }
+.rodillo-tira > span { height: 1.15em; line-height: 1.15em; text-align: center; }
+.contador.con-rodillo.golpe { animation: golpe-rodillo .45s var(--rebote) .5s; }
+@keyframes golpe-rodillo { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+/* ===== Botones con resorte (resorte.js) ===== */
+button.resorte:not(:disabled) { transform: perspective(500px) rotateX(var(--bx, 0deg)) rotateY(var(--by, 0deg)); transform-style: preserve-3d; }
+button.resorte:active:not(:disabled) { transform: perspective(500px) rotateX(var(--bx, 0deg)) rotateY(var(--by, 0deg)) translateY(5px) scale(.985); }
+
+/* ===== Mascota que reacciona (mascotas/mirada.js) ===== */
+.sprite-dormido .sprite-cuerpo { animation-duration: 3.2s; }
+.sprite-zzz { transform-box: fill-box; animation: zzz-sube 2.4s cubic-bezier(.22, 1, .36, 1) infinite; }
+@keyframes zzz-sube { 0% { transform: translate(-2px, 3px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(2px, -3px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sprite-zzz { animation: none; } }
+
+/* ===== Racha viva (LlamaViva.jsx) ===== */
+.llama-viva { display: block; image-rendering: pixelated; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--naranja) 45%, transparent)); }
+.llama-viva.en-peligro { filter: none; }
+
+/* ===== Gráficas que se dibujan (Graficas.jsx) ===== */
+@keyframes traza-tramo { from { stroke-dashoffset: var(--largo); } to { stroke-dashoffset: 0; } }
+.grafica-punto { transform-box: fill-box; transform-origin: center; transition: r .22s cubic-bezier(.34, 1.3, .64, 1); animation: punto-crece .4s cubic-bezier(.34, 1.3, .64, 1) backwards; }
+@keyframes punto-crece { from { transform: scale(0); } }
+.grafica-barra { transform-box: fill-box; transform-origin: 50% 100%; animation: barra-crece .7s cubic-bezier(.22, 1, .36, 1) backwards; }
+@keyframes barra-crece { from { transform: scaleY(0); } }
+.stat.racha .llama-viva, .racha-flama .llama-viva { margin: -4px 0; }
+.grafica.sin-ver .grafica-tramo, .grafica.sin-ver .grafica-punto, .grafica.sin-ver .grafica-barra { animation-play-state: paused; }

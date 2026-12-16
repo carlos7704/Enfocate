@@ -279,7 +279,7 @@ export default function MiMascota({ irATienda, avisar, recargarPerfil }) {
               {ensayo}
             </div>
           )}
-          <Sprite {...vestido(m)} puesto={puestoVista} tamano={270} />
+          <Sprite {...vestido(m)} puesto={puestoVista} tamano={270} mirada dormir />
           <div className="escenario-nombre">
             <b>{t(dibujo.nombre)}</b>
             <span>{t(dibujo.especie)}</span>

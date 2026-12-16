@@ -8,18 +8,21 @@ import { useEffect, useRef } from 'react'
 // Si la computadora no tiene WebGL, queda un degradado fijo con los mismos colores.
 
 // Las escenas normales toman sus colores de la paleta elegida (temas.js).
+// "rapidez" = qué tan rápido corren las corrientes: se aceleran al estudiar y
+// casi se detienen en el descanso. El cambio de rapidez es lento (≈1.5 s) y
+// suma tiempo poco a poco, así nunca da un salto.
 let ESCENAS = {}
 function calcularEscenas() {
   ESCENAS = {
     // Menú: verde y azul oscuro, tranquilo (pantalla de inicio minimalista).
-    menu: { a: colorGL('verde', 0.5), b: colorGL('azul', 0.32), fondo: colorGL('fondo', 0.75), giro: 0.5 },
-    juego: { a: colorGL('verde', 0.6), b: colorGL('azul', 0.55), fondo: colorGL('fondo', 1.1), giro: 0.6 },
-    sesion: { a: colorGL('azul', 0.5), b: colorGL('verde', 0.5), fondo: colorGL('fondo', 0.9), giro: 0.45 },
-    distraido: { a: [0.85, 0.18, 0.16], b: [0.45, 0.06, 0.1], fondo: [0.1, 0.03, 0.04], giro: 1.8 },
-    pausa: { a: [0.86, 0.55, 0.12], b: [0.45, 0.25, 0.08], fondo: [0.09, 0.07, 0.04], giro: 0.15 },
+    menu: { a: colorGL('verde', 0.5), b: colorGL('azul', 0.32), fondo: colorGL('fondo', 0.75), giro: 0.5, rapidez: 0.7 },
+    juego: { a: colorGL('verde', 0.6), b: colorGL('azul', 0.55), fondo: colorGL('fondo', 1.1), giro: 0.6, rapidez: 1 },
+    sesion: { a: colorGL('azul', 0.5), b: colorGL('verde', 0.5), fondo: colorGL('fondo', 0.9), giro: 0.45, rapidez: 1.7 },
+    distraido: { a: [0.85, 0.18, 0.16], b: [0.45, 0.06, 0.1], fondo: [0.1, 0.03, 0.04], giro: 1.8, rapidez: 2.4 },
+    pausa: { a: [0.86, 0.55, 0.12], b: [0.45, 0.25, 0.08], fondo: [0.09, 0.07, 0.04], giro: 0.15, rapidez: 0.35 },
     // Descanso del Pomodoro: verde agua tranquilo, casi sin movimiento.
-    descanso: { a: [0.2, 0.72, 0.6], b: [0.12, 0.38, 0.5], fondo: [0.03, 0.08, 0.09], giro: 0.2 },
-    descanso_fin: { a: [0.2, 0.72, 0.6], b: [0.12, 0.38, 0.5], fondo: [0.03, 0.08, 0.09], giro: 0.2 },
+    descanso: { a: [0.2, 0.72, 0.6], b: [0.12, 0.38, 0.5], fondo: [0.03, 0.08, 0.09], giro: 0.2, rapidez: 0.22 },
+    descanso_fin: { a: [0.2, 0.72, 0.6], b: [0.12, 0.38, 0.5], fondo: [0.03, 0.08, 0.09], giro: 0.2, rapidez: 0.5 },
   }
 }
 calcularEscenas()
@@ -113,7 +116,7 @@ export default function Fondo({ escena, warp }) {
     const u = Object.fromEntries(['res', 't', 'giro', 'pulso', 'ca', 'cb', 'cf'].map((n) => [n, gl.getUniformLocation(prog, n)]))
 
     const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    let actual = { ...destino.current }
+    let actual = { rapidez: 1, ...destino.current }
     let marco
     let anterior = performance.now()
     let tiempo = 40
@@ -136,8 +139,9 @@ export default function Fondo({ escena, warp }) {
         b: mezclar(actual.b, d.b, k),
         fondo: mezclar(actual.fondo, d.fondo, k),
         giro: actual.giro + (d.giro - actual.giro) * k,
+        rapidez: actual.rapidez + ((d.rapidez ?? 1) - actual.rapidez) * Math.min(1, dt * 1.6),
       }
-      tiempo += dt * (nivel('fondo_velocidad') + pulso.current * 6)
+      tiempo += dt * (nivel('fondo_velocidad') * actual.rapidez + pulso.current * 6)
       pulso.current = Math.max(0, pulso.current - dt * 1.3)
       gl.uniform2f(u.res, c.width, c.height)
       gl.uniform1f(u.t, tiempo)

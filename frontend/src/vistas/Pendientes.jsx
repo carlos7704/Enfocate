@@ -256,8 +256,28 @@ function useMarcar(t, cambiar, restantes) {
     sfx('tarea', comboTareas)
     if (listaCompleta) setTimeout(() => sfx('listaCompleta'), 380)
     celebrarTarea(e.currentTarget, { combo: comboTareas, listaCompleta })
-    await new Promise((r) => setTimeout(r, 850))
+    // La fila se encoge suave al final, así la lista se cierra sin brincar.
+    const fila = e.currentTarget.closest('li') || e.currentTarget.closest('.tarea')
+    let encoge = null
+    await new Promise((r) => setTimeout(r, 600))
+    if (fila && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      fila.classList.add('se-encoge')
+      const cs = getComputedStyle(fila)
+      encoge = fila.animate(
+        [
+          { height: `${fila.offsetHeight}px`, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginBottom: cs.marginBottom },
+          { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginBottom: '0px' },
+        ],
+        { duration: 300, easing: 'cubic-bezier(.5, 0, .75, 0)', fill: 'forwards' },
+      )
+      await encoge.finished.catch(() => {})
+    } else await new Promise((r) => setTimeout(r, 250))
     const ok = await cambiar(`/api/tareas/${t.id}`, { hecha: true }, null)
+    // Ya está en «Hechas»: se quita el encogido (React puede reusar el mismo elemento).
+    requestAnimationFrame(() => {
+      encoge?.cancel()
+      fila?.classList.remove('se-encoge')
+    })
     if (!ok) setCelebrando(false)
   }
   return [celebrando, marcar]

@@ -94,7 +94,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
       <form className="tarjeta nueva-sesion compacta" onSubmit={iniciar}>
         <div className="nueva-cabeza">
           <h2>{t('Nueva misión')}</h2>
-          <Mascota animo="feliz" tamano={44} sinGlobo />
+          <Mascota animo="feliz" tamano={44} sinGlobo dormir />
         </div>
         <div className="en-que">
           <span className="etiqueta-campo">{t('¿En qué vas a trabajar?')}</span>

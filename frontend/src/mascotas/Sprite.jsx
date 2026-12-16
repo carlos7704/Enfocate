@@ -1,18 +1,21 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { aRects, contorno, TAM } from './pixel.js'
 import { COSMETICOS, RANURAS, REF } from './cosmeticos.js'
-import { MASCOTAS, paleta } from './mascotas.js'
+import { conCara, MASCOTAS, paleta } from './mascotas.js'
+import { useMirada } from './mirada.js'
 
 const cache = new Map()
 
 // Arma las capas: cuerpo → cuello → lentes → sombrero. Cada cosmético se mueve
 // desde su punto de referencia hasta el punto de anclaje de ESA mascota.
-export function capas(mascotaId, puesto = {}, tema = 'original', propios = null) {
+// `cara` = hacia dónde miran los ojos y si están cerrados (mirada.js).
+export function capas(mascotaId, puesto = {}, tema = 'original', propios = null, cara = null) {
   const pal = paleta(mascotaId, tema, propios)
-  const clave = `${mascotaId}|${RANURAS.map((r) => puesto[r.id] || '').join('|')}|${pal.cuerpo[1]}|${pal.detalle[1]}`
+  const ojos = cara ? `${cara.dx},${cara.dy},${cara.cerrado ? 1 : 0}` : ''
+  const clave = `${mascotaId}|${RANURAS.map((r) => puesto[r.id] || '').join('|')}|${pal.cuerpo[1]}|${pal.detalle[1]}|${ojos}`
   if (cache.has(clave)) return cache.get(clave)
   const m = MASCOTAS.find((x) => x.id === mascotaId) || MASCOTAS[0]
-  const lista = [m.dibuja(pal)]
+  const lista = [conCara(cara, () => m.dibuja(pal))]
   if (m.extraSinSombrero && !puesto.cabeza) lista.unshift(m.extraSinSombrero())
   for (const r of RANURAS) {
     const c = COSMETICOS.find((x) => x.id === puesto[r.id])
@@ -25,14 +28,21 @@ export function capas(mascotaId, puesto = {}, tema = 'original', propios = null)
   return resultado
 }
 
-export default function Sprite({ mascota = 'foco', puesto = {}, tema, propios, tamano = 128, anima = true, className = '' }) {
+// mirada: los ojos siguen al cursor y parpadea. dormir: además se duerme si
+// dejas el mouse quieto (no en la sesión, ahí manda el ánimo).
+export default function Sprite({ mascota = 'foco', puesto = {}, tema, propios, tamano = 128, anima = true, mirada = false, dormir = false, cerrado = false, className = '' }) {
+  const ref = useRef(null)
+  const vista = useMirada(ref, { activa: mirada, dormir })
+  const cara = cerrado ? { ...vista, cerrado: true } : vista
+  const usaCara = (mirada || cerrado) && (cara.dx || cara.dy || cara.cerrado) ? cara : null
   const lista = useMemo(
-    () => capas(mascota, puesto, tema, propios),
-    [mascota, puesto.cabeza, puesto.ojos, puesto.cuello, tema, propios?.cuerpo, propios?.detalle],
+    () => capas(mascota, puesto, tema, propios, usaCara),
+    [mascota, puesto.cabeza, puesto.ojos, puesto.cuello, tema, propios?.cuerpo, propios?.detalle, usaCara?.dx, usaCara?.dy, usaCara?.cerrado],
   )
   return (
     <svg
-      className={`sprite ${anima ? 'sprite-vivo' : ''} ${className}`}
+      ref={ref}
+      className={`sprite ${anima ? 'sprite-vivo' : ''} ${cara.dormido ? 'sprite-dormido' : ''} ${className}`}
       width={tamano}
       height={tamano}
       viewBox={`-2 -2 ${TAM + 4} ${TAM + 4}`}
@@ -48,6 +58,11 @@ export default function Sprite({ mascota = 'foco', puesto = {}, tema, propios, t
           </g>
         ))}
       </g>
+      {cara.dormido && (
+        <g className="sprite-zzz" fill="#f4f1e8">
+          <rect x="25" y="2" width="4" height="1" /><rect x="27" y="3" width="1" height="1" /><rect x="26" y="4" width="1" height="1" /><rect x="25" y="5" width="4" height="1" />
+        </g>
+      )}
     </svg>
   )
 }

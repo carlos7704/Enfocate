@@ -8,6 +8,8 @@ import { sfx } from '../sonido.js'
 import Mascota from './Mascota.jsx'
 import Icono from '../Icono.jsx'
 import Contador from '../Contador.jsx'
+import Rodillo from '../Rodillo.jsx'
+import LlamaViva from './LlamaViva.jsx'
 
 
 
@@ -364,7 +366,7 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
                 <span>{t('enfocado hoy')}</span>
               </div>
               <div className={`mini-carta carta repartida racha-carta ${subioRacha ? 'subio' : ''}`} style={{ '--i': 2 }}>
-                <span className="flama-grande"><Icono nombre="llama" tamano={22} /></span>
+                <span className="flama-grande">{racha > 0 ? <LlamaViva dias={racha} tamano={24} /> : <Icono nombre="llama_gris" tamano={22} />}</span>
                 <b>
                   <Contador valor={racha} golpe={subioRacha} /> {racha === 1 ? t('día') : t('días')}
                 </b>
@@ -376,7 +378,7 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
           {!lineaBase && etapa >= ETAPAS.recompensa && (
             <div className="recompensa-resumen aparece-suave">
               <div ref={totalRef} className="total-monedas chico">
-                +{monedas} <Icono nombre="moneda" tamano={28} />
+                +<Rodillo valor={monedas} sonido={false} /> <Icono nombre="moneda" tamano={28} />
               </div>
               <div className="bloque-xp">
                 <div className="fila-xp">

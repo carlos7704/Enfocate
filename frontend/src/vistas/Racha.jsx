@@ -1,4 +1,5 @@
 import Icono from '../Icono.jsx'
+import LlamaViva from './LlamaViva.jsx'
 import { t } from '../idioma.js'
 
 // Iniciales de los días (lunes a domingo). Se traducen juntas como un solo texto.
@@ -17,7 +18,7 @@ export function ResumenRacha({ perfil }) {
   return (
     <span className="resumen-plegable">
       <span className={`racha-flama ${perfil.racha > 0 ? 'viva' : ''}`}>
-        <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} tamano={30} />
+        {perfil.racha > 0 ? <LlamaViva dias={perfil.racha} peligro={perfil.racha_en_peligro} tamano={36} /> : <Icono nombre="llama_gris" tamano={30} />}
       </span>
       <span className="resumen-titulo">{t('Racha de {n} día(s)', { n: perfil.racha })}</span>
       {hoy ? (
@@ -71,7 +72,7 @@ export default function Racha({ perfil, dentro }) {
     <div className={`tarjeta racha-tarjeta ${perfil.racha_en_peligro ? 'en-peligro' : ''}`}>
       <div className="racha-cabeza">
         <span className={`racha-flama ${perfil.racha > 0 ? 'viva' : ''}`}>
-          <Icono nombre={perfil.racha > 0 ? 'llama' : 'llama_gris'} tamano={46} />
+          {perfil.racha > 0 ? <LlamaViva dias={perfil.racha} peligro={perfil.racha_en_peligro} tamano={54} /> : <Icono nombre="llama_gris" tamano={46} />}
         </span>
         <div>
           <h2 style={{ margin: 0 }}>{t('Racha de {n} día(s)', { n: perfil.racha })}</h2>

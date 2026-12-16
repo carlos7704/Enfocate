@@ -82,7 +82,8 @@ function frasesPara(animo, m) {
   return f.solo_mias ? mias : [...fabrica, ...mias]
 }
 
-export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlobo = false }) {
+// dormir: fuera de la sesión se duerme si dejas el mouse quieto un rato.
+export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlobo = false, dormir = false }) {
   const elegida = useMascota()
   const opciones = frasesPara(animo, elegida)
   const [indice, setIndice] = useState(0)
@@ -101,7 +102,7 @@ export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlob
           {frase}
         </div>
       )}
-      {elegida ? <Sprite {...vestido(elegida)} tamano={tamano * 1.25} /> : <svg width={tamano} height={tamano} viewBox="0 0 100 100" role="img" aria-label={t('Foco, la mascota: {frase}', { frase })}>
+      {elegida ? <Sprite {...vestido(elegida)} tamano={tamano * 1.25} mirada dormir={dormir} cerrado={animo === 'dormido'} /> : <svg width={tamano} height={tamano} viewBox="0 0 100 100" role="img" aria-label={t('Foco, la mascota: {frase}', { frase })}>
         <circle className="mascota-halo" cx="50" cy="42" r="44" fill={base} />
         <g className="mascota-cuerpo">
           {/* Vidrio del foco */}

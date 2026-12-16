@@ -11,10 +11,28 @@ const TINTA = '#16232a'
 const BLANCO = '#fbf8ef'
 const ROSA = '#ff8fa8'
 
-// Ojo de 2 × 3 con brillo. `x` es el píxel izquierdo.
+// Hacia dónde mira y si tiene los ojos cerrados (parpadeo o dormido).
+// Sprite.jsx lo fija justo antes de dibujar (dx, dy de -1 a 1).
+let CARA = { dx: 0, dy: 0, cerrado: false }
+export function conCara(cara, dibujar) {
+  const antes = CARA
+  CARA = { dx: 0, dy: 0, cerrado: false, ...cara }
+  try {
+    return dibujar()
+  } finally {
+    CARA = antes
+  }
+}
+
+// Ojo de 2 × 3 con brillo. `x` es el píxel izquierdo. Cerrado = una rayita.
 function ojo(l, x, y, color = TINTA, brillo = BLANCO) {
-  l.rect(x, y, x + 1, y + 2, color)
-  l.pon(x + 1, y, brillo)
+  if (CARA.cerrado) {
+    l.rect(x, y + 2, x + 1, y + 2, color)
+    return
+  }
+  const { dx, dy } = CARA
+  l.rect(x + dx, y + dy, x + 1 + dx, y + 2 + dy, color)
+  l.pon(x + 1 + dx, y + dy, brillo)
 }
 
 function foco({ cuerpo: [c, b, o], detalle: [dc, db, dob] }) {
@@ -75,8 +93,14 @@ function buho({ cuerpo: pluma, detalle: [, cara] }) {
   l.elipse(20, 17, 4.6, 4.6, cara)
   l.elipse(12, 17, 3, 3, BLANCO)
   l.elipse(20, 17, 3, 3, BLANCO)
-  l.rect(11, 16, 12, 17, TINTA); l.pon(12, 16, BLANCO)
-  l.rect(19, 16, 20, 17, TINTA); l.pon(20, 16, BLANCO)
+  if (CARA.cerrado) {
+    l.elipse(12, 17, 3, 3, cara); l.rect(10, 17, 13, 17, TINTA)
+    l.elipse(20, 17, 3, 3, cara); l.rect(18, 17, 21, 17, TINTA)
+  } else {
+    const { dx, dy } = CARA
+    l.rect(11 + dx, 16 + dy, 12 + dx, 17 + dy, TINTA); l.pon(12 + dx, 16 + dy, BLANCO)
+    l.rect(19 + dx, 16 + dy, 20 + dx, 17 + dy, TINTA); l.pon(20 + dx, 16 + dy, BLANCO)
+  }
   // Pico y patas
   l.rect(15, 20, 16, 21, '#fdb53a'); l.rect(15, 22, 16, 22, '#d18a17')
   l.rect(11, 30, 13, 30, '#fdb53a'); l.rect(18, 30, 20, 30, '#fdb53a')

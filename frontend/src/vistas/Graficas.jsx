@@ -13,18 +13,41 @@ export function diaCorto(iso) {
 }
 
 const ALTO = 220
+
+// Gráficas que se dibujan: al aparecer, la línea se traza de izquierda a derecha
+// (rápido al principio y frenando al final) y cada punto o
+// barra crece cuando la línea llega a él. Con movimiento reducido salen quietas.
+const TRAZO_MS = 1300
+const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// Momento (ms) en que el trazo llega a la fracción f del ancho.
+const llega = (f) => {
+  // inversa de ease-out cúbica: el trazo frena al final sin correr demasiado al principio
+  return TRAZO_MS * (1 - (1 - Math.min(1, Math.max(0, f))) ** (1 / 3))
+}
 const MARGEN = { arriba: 16, derecha: 12, abajo: 28, izquierda: 40 }
 
+// Ancho de la gráfica y si ya se vio en pantalla (se dibuja al llegar a ella con el scroll).
 function useAncho() {
   const ref = useRef(null)
   const [ancho, setAncho] = useState(600)
+  const [vista, setVista] = useState(false)
   useEffect(() => {
     if (!ref.current) return
     const obs = new ResizeObserver(([e]) => setAncho(Math.max(240, e.contentRect.width)))
     obs.observe(ref.current)
-    return () => obs.disconnect()
+    const ojo = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        setVista(true)
+        ojo.disconnect()
+      }
+    }, { threshold: 0.35 })
+    ojo.observe(ref.current)
+    return () => {
+      obs.disconnect()
+      ojo.disconnect()
+    }
   }, [])
-  return [ref, ancho]
+  return [ref, ancho, vista]
 }
 
 // Marcas redondas del eje: 0, 25, 50... según el máximo.
@@ -71,7 +94,7 @@ function Globo({ globo }) {
 
 // Columnas: una por día. color(d) decide la serie; globo(d) da el texto al pasar el mouse.
 export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqueta, rotulo = (d) => diaCorto(d.dia) }) {
-  const [ref, ancho] = useAncho()
+  const [ref, ancho, vista] = useAncho()
   const [activo, setActivo] = useState(null)
   const maximo = Math.max(...datos.map(valor), 0)
   const ticks = marcas(maximo)
@@ -82,7 +105,7 @@ export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqu
   const base = y(0)
   const cada = Math.ceil(datos.length / Math.max(1, Math.floor((ancho - 60) / 56)))
   return (
-    <div ref={ref} className="grafica" onPointerLeave={() => setActivo(null)}>
+    <div ref={ref} className={`grafica ${vista ? 'vista' : 'sin-ver'}`} onPointerLeave={() => setActivo(null)}>
       <svg width={ancho} height={ALTO} role="img" aria-label={etiqueta}>
         <Ejes ancho={ancho} ticks={ticks} y={y} formato={formato} />
         {datos.map((d, i) => {
@@ -106,7 +129,16 @@ export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqu
                 fill="transparent"
                 onPointerEnter={() => setActivo({ i, x: cx, y: top })}
               />
-              {camino && <path d={camino} fill={color(d)} opacity={activo && activo.i !== i ? 0.45 : 1} pointerEvents="none" />}
+              {camino && (
+                <path
+                  d={camino}
+                  fill={color(d)}
+                  opacity={activo && activo.i !== i ? 0.45 : 1}
+                  pointerEvents="none"
+                  className="grafica-barra"
+                  style={quieto() ? undefined : { animationDelay: `${Math.round((i / Math.max(1, datos.length)) * 500)}ms` }}
+                />
+              )}
               {i % cada === 0 && (
                 <text x={cx} y={ALTO - 8} className="grafica-eje" textAnchor="middle">
                   {rotulo(d)}
@@ -158,7 +190,7 @@ export function CabeceraGrafica({ titulo, series, total, detalle }) {
 // Línea con puntos grandes y rejilla suave. color puede ser un texto o una función por día
 // (así cada tramo toma el color del modo del día al que llega).
 export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, referencia, etiqueta }) {
-  const [ref, ancho] = useAncho()
+  const [ref, ancho, vista] = useAncho()
   const [activo, setActivo] = useState(null)
   const colorDe = typeof color === 'function' ? color : () => color
   const ticks = marcas(maximo ?? Math.max(...datos.map(valor), 0))
@@ -183,7 +215,7 @@ export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, 
   }
 
   return (
-    <div ref={ref} className="grafica" onPointerLeave={() => setActivo(null)}>
+    <div ref={ref} className={`grafica ${vista ? 'vista' : 'sin-ver'}`} onPointerLeave={() => setActivo(null)}>
       <svg width={ancho} height={ALTO} role="img" aria-label={etiqueta} onPointerMove={mover}>
         <Ejes ancho={ancho} ticks={ticks} y={y} formato={formato} />
         {referencia && (
@@ -203,19 +235,34 @@ export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, 
         {activo !== null && (
           <line x1={puntos[activo][0]} x2={puntos[activo][0]} y1={MARGEN.arriba} y2={y(0)} className="grafica-guia" />
         )}
-        {puntos.slice(1).map(([a, b], i) => (
-          <line
-            key={i}
-            x1={puntos[i][0]}
-            y1={puntos[i][1]}
-            x2={a}
-            y2={b}
-            stroke={colorDe(datos[i + 1])}
-            strokeWidth="3"
-            strokeLinecap="round"
-            className="grafica-tramo"
-          />
-        ))}
+        {puntos.slice(1).map(([a, b], i) => {
+          // Cada tramo se dibuja justo cuando el trazo pasa por él.
+          const largo = Math.hypot(a - puntos[i][0], b - puntos[i][1])
+          const ini = llega(i / (puntos.length - 1))
+          const fin = llega((i + 1) / (puntos.length - 1))
+          return (
+            <line
+              key={i}
+              x1={puntos[i][0]}
+              y1={puntos[i][1]}
+              x2={a}
+              y2={b}
+              stroke={colorDe(datos[i + 1])}
+              strokeWidth="3"
+              strokeLinecap="round"
+              className="grafica-tramo"
+              style={
+                quieto()
+                  ? undefined
+                  : {
+                      strokeDasharray: largo,
+                      '--largo': largo,
+                      animation: `traza-tramo ${Math.max(16, fin - ini).toFixed(0)}ms linear ${ini.toFixed(0)}ms backwards`,
+                    }
+              }
+            />
+          )
+        })}
         {puntos.map(([a, b], i) => (
           <circle
             key={i}
@@ -226,6 +273,7 @@ export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, 
             stroke="var(--panel)"
             strokeWidth="3"
             className="grafica-punto"
+            style={quieto() ? undefined : { animationDelay: `${llega(datos.length === 1 ? 0 : i / (datos.length - 1)).toFixed(0)}ms` }}
           />
         ))}
         {datos.map(
