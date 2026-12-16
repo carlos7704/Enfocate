@@ -2032,3 +2032,13 @@ body.arrastrando-algo [data-soltar="fila"]:not(.arrastre-fantasma), body.arrastr
 .plegable-habitos .ver-todos-pie { margin-top: 6px; }
 .nueva-tarea .fecha-opcion { flex: none; }
 .nueva-tarea .chip-opcion { min-width: 0; display: inline-flex; }
+
+/* Pantalla final equilibrada: la columna izquierda es el número grande (llena su alto, con los
+   tomates abajo); la derecha junta cartas, recompensa, avance de la meta, distractor y notas. */
+.resumen-columnas { align-items: stretch; }
+.resumen-columnas > .resumen-col:first-child { justify-content: center; }
+.resumen-columnas > .resumen-col:first-child .heroe-enfoque { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; }
+.resumen-col .avance-lista { text-align: left; }
+.resumen-col .distractor { margin: 0; }
+.heroe-enfoque .fila-tomates { margin-top: 12px; padding-top: 12px; border-top: 2px dashed var(--borde); align-self: stretch; }
+.resumen-columnas > .resumen-col:last-child { justify-content: center; }

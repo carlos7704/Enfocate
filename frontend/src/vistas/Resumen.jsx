@@ -329,33 +329,25 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
                 </span>
               )}
               {comparacion && <small className="comparacion-detalle">{comparacion.detalle}</small>}
-            </div>
-          )}
-
-          {etapa >= ETAPAS.tomates && tomates.length > 0 && (
-            <div className="fila-tomates">
-              <div className="tomates-final">
-                {tomates.slice(0, tomatesVisibles).map((estado, i) => (
-                  <span key={i} className={`tomate-final ${estado}`} title={t({ limpio: 'Limpio: sin strikes', hecho: 'Hecho, con alguna distracción', pendiente: 'No se hizo' }[estado])}>
-                    🍅
-                  </span>
-                ))}
+            {etapa >= ETAPAS.tomates && tomates.length > 0 && (
+              <div className="fila-tomates">
+                <div className="tomates-final">
+                  {tomates.slice(0, tomatesVisibles).map((estado, i) => (
+                    <span key={i} className={`tomate-final ${estado}`} title={t({ limpio: 'Limpio: sin strikes', hecho: 'Hecho, con alguna distracción', pendiente: 'No se hizo' }[estado])}>
+                      🍅
+                    </span>
+                  ))}
+                </div>
+                <small>
+                  {t('{n} de {total} pomodoros', { n: resumen.tomates.length, total: resumen.pomodoros.bloques })} ·{' '}
+                  <b className="dorado">{limpios === 1 ? t('1 limpio') : t('{n} limpios', { n: limpios })}</b>
+                </small>
               </div>
-              <small>
-                {t('{n} de {total} pomodoros', { n: resumen.tomates.length, total: resumen.pomodoros.bloques })} ·{' '}
-                <b className="dorado">{limpios === 1 ? t('1 limpio') : t('{n} limpios', { n: limpios })}</b>
-              </small>
+            )}
             </div>
           )}
 
-          {etapa >= ETAPAS.distractor && resumen.distractor && (
-            <p className="distractor aparece-suave">
-              👀 {t('Lo que más te sacó:')} <b>{t(resumen.distractor.nombre)}</b> (
-              {resumen.distractor.veces === 1 ? t('1 vez') : t('{n} veces', { n: resumen.distractor.veces })})
-            </p>
-          )}
 
-          {etapa >= ETAPAS.final && <AvanceSesion resumen={resumen} />}
         </div>
 
         <div className="resumen-col">
@@ -411,6 +403,14 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
                 </div>
               ))}
             </div>
+          )}
+
+          {etapa >= ETAPAS.final && <AvanceSesion resumen={resumen} />}
+          {etapa >= ETAPAS.distractor && resumen.distractor && (
+            <p className="distractor aparece-suave">
+              👀 {t('Lo que más te sacó:')} <b>{t(resumen.distractor.nombre)}</b> (
+              {resumen.distractor.veces === 1 ? t('1 vez') : t('{n} veces', { n: resumen.distractor.veces })})
+            </p>
           )}
 
           {etapa >= ETAPAS.final && notas.length > 0 && (
