@@ -1235,5 +1235,11 @@
   "Otro": "Autre",
   "Otro número": "Un autre nombre",
   "Subir dificultad": "Augmenter la difficulté",
-  "de tus hábitos en 30 días": "de tes habitudes en 30 jours"
+  "de tus hábitos en 30 días": "de tes habitudes en 30 jours",
+  "Clic para cerrar": "Clic pour fermer",
+  "Clic para dejarlo abierto": "Clic pour le garder ouvert",
+  "Elige dificultad": "Choisis la difficulté",
+  "Ese día no tocaba ningún hábito.": "Aucune habitude prévue ce jour-là.",
+  "y {n} más": "et {n} de plus",
+  "{n} de {total} hechos": "{n} sur {total} faits"
 }

@@ -1711,8 +1711,10 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .ideas-habito { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .ideas-habito button { text-transform: none; letter-spacing: 0; font-family: var(--ui); font-weight: 800; }
 .habitos-hoy { margin: 14px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--panel-2); border: 2px solid var(--borde); }
-.habitos-hoy h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 1.2rem; }
-.habitos-hoy h3 .enlace { margin-left: auto; }
+.habitos-hoy-cabeza { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; min-width: 0; }
+.habitos-hoy-cabeza h3 { margin: 0; font-size: 1.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.habitos-hoy-cabeza .pastilla { flex: none; }
+.habitos-hoy-cabeza .enlace { margin-left: auto; flex: none; white-space: nowrap; }
 .habitos-hoy-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
 .habito-hoy { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 2px solid var(--borde); min-width: 0; }
 .habito-hoy .habito-texto { flex: 1; }
@@ -1848,7 +1850,7 @@ body.arrastrando-algo, body.arrastrando-algo * { cursor: grabbing !important; us
 .minutos .otro-numero.activo { border-color: var(--azul); }
 /* Hábitos en Estudiar: tarjeta con el mapa de constancia y lo de hoy. */
 .habitos-hoy.compacto { margin: 0; padding: 18px 20px; background: var(--panel); }
-.habitos-hoy.compacto h3 { font-size: 1.35rem; }
+.habitos-hoy.compacto .habitos-hoy-cabeza h3 { font-size: 1.35rem; }
 .habitos-hoy.compacto .habitos-hoy-lista { grid-template-columns: 1fr; }
 .constancia { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
 .constancia-datos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; color: var(--suave); }
@@ -1859,3 +1861,83 @@ body.arrastrando-algo, body.arrastrando-algo * { cursor: grabbing !important; us
 .mapa-habito.lleno .mapa-semana { flex: 0 1 20px; min-width: 0; gap: 3px; }
 .mapa-habito.lleno .mapa-dia { width: 100%; height: auto; aspect-ratio: 1; border-radius: 3px; }
 .mapa-dia.antes { background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-color: transparent; }
+
+/* Pastilla: dato corto en una sola línea (0/5, ✓ Hoy, 12 min). */
+.pastilla { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; font-family: var(--pixel); font-size: 1.05rem; line-height: 1; padding: 4px 9px 3px; border-radius: 99px; background: var(--panel-2); border: 2px solid var(--borde); color: var(--texto); }
+.pastilla.bien { border-color: color-mix(in srgb, var(--verde) 70%, var(--borde)); color: var(--verde); }
+.pastilla.peligro { border-color: color-mix(in srgb, var(--naranja) 70%, var(--borde)); color: var(--naranja); }
+
+/* Plegable (Estudiar): solo el resumen; al pasar el mouse se despliega todo. */
+.plegable { padding: 12px 18px; }
+.plegable-resumen { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; border-radius: 10px; outline: none; }
+.plegable-resumen:focus-visible { box-shadow: 0 0 0 3px var(--azul); }
+.plegable-flecha { margin-left: auto; flex: none; color: var(--suave); font-size: 1.1rem; transition: transform .35s cubic-bezier(.34, 1.3, .64, 1); }
+.plegable-cuerpo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s cubic-bezier(.22, 1, .36, 1); }
+.plegable-cuerpo > div { min-height: 0; overflow: hidden; }
+.plegable-dentro { padding-top: 12px; transform: translateY(-6px); transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
+.plegable.abierto .plegable-cuerpo { grid-template-rows: 1fr; }
+.plegable.abierto .plegable-dentro { transform: none; }
+.plegable.abierto .plegable-flecha { transform: rotate(180deg); }
+.plegable.fijo .plegable-flecha { color: var(--azul); }
+.resumen-plegable { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.resumen-icono { font-size: 1.5rem; flex: none; line-height: 1; }
+.resumen-icono.jefe-icono { font-size: 1.6rem; }
+.resumen-titulo { font-family: var(--pixel); font-size: 1.4rem; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.racha-tarjeta .resumen-titulo { color: var(--naranja); }
+.resumen-dato { font-family: var(--pixel); font-size: 1.15rem; color: var(--verde); flex: none; cursor: help; }
+.resumen-barra { flex: 1 1 40px; min-width: 30px; margin: 0; }
+.plegable .habitos-hoy.sin-cabeza { padding: 0; margin: 0; background: none; border: 0; }
+.ver-todos-pie { display: block; margin: 10px 0 0 auto; }
+.racha-dentro .racha-mensaje { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.racha-dentro .racha-mensaje p { margin: 0; flex: 1; }
+.racha-dentro .racha-inventario { flex-direction: row; }
+.plegable.jefe .barra { margin: 8px 0; }
+
+/* Hábitos de hoy en el resumen: un botoncito por hábito para marcarlo sin abrir nada. */
+.habitos-rapidos { display: flex; gap: 4px; margin-left: auto; flex: none; }
+.habito-rapido { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; font-size: 1rem; border-radius: 8px; background: var(--panel-2); border: 2px solid var(--borde); box-shadow: none; filter: grayscale(.7); transition: filter .25s, border-color .25s, background-color .25s; }
+.habito-rapido:hover { border-color: var(--azul); filter: none; }
+.habito-rapido.hecho { filter: none; background: color-mix(in srgb, var(--verde) 30%, var(--panel-2)); border-color: var(--verde); }
+
+/* Mapa vivo: el cuadrito crece con un rebotito, la semana se ilumina y queda un rastro. */
+.mapa-habito.vivo .mapa-dia { position: relative; transition: transform .28s cubic-bezier(.34, 1.4, .64, 1), box-shadow .28s; cursor: crosshair; }
+.mapa-habito.vivo .mapa-semana.con-sobre .mapa-dia:not(.fuera):not(.antes) { transform: scale(1.12); }
+.mapa-habito.vivo .mapa-dia.sobre { transform: scale(1.7) !important; z-index: 2; box-shadow: 0 0 0 2px var(--contorno), 0 0 0 4px var(--texto); }
+.mapa-habito.vivo .mapa-dia.rastro { animation: rastro-mapa .7s ease-out; }
+.mapa-dia.es-hoy { box-shadow: 0 0 0 2px var(--azul); }
+@keyframes rastro-mapa {
+  from { box-shadow: 0 0 0 2px var(--azul), 0 0 10px 2px color-mix(in srgb, var(--azul) 70%, transparent); transform: scale(1.3); }
+  to { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+}
+
+/* Mini ventana del día (sale sobre el cuadrito; se mueve con transform, sin fundidos). */
+.mini-dia { position: fixed; left: 0; top: 0; z-index: 900; pointer-events: none; transition: transform .14s cubic-bezier(.22, 1, .36, 1); }
+.mini-dia-dentro { position: relative; padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 3px solid var(--borde); box-shadow: 0 0 0 3px var(--contorno), 0 6px 0 3px var(--contorno); transform-origin: var(--flecha) 100%; animation: mini-dia-entra .32s cubic-bezier(.34, 1.4, .64, 1); }
+.mini-dia.abajo .mini-dia-dentro { transform-origin: var(--flecha) 0; }
+.mini-dia-dentro::after { content: ''; position: absolute; left: calc(var(--flecha) - 7px); bottom: -10px; width: 12px; height: 12px; background: var(--panel); border-right: 3px solid var(--borde); border-bottom: 3px solid var(--borde); transform: rotate(45deg); }
+.mini-dia.abajo .mini-dia-dentro::after { bottom: auto; top: -10px; transform: rotate(225deg); }
+@keyframes mini-dia-entra { from { transform: scale(.85) translateY(6px); } to { transform: none; } }
+.mini-dia-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mini-dia-fecha { font-family: var(--pixel); font-size: 1rem; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mini-dia-fecha::first-letter { text-transform: uppercase; }
+.mini-dia-pct { font-family: var(--pixel); font-weight: 400; font-size: 1.55rem; line-height: 1; color: color-mix(in srgb, var(--verde) calc(40% + var(--avance) * 60%), var(--suave)); }
+.mini-dia .barra.mini { margin: 6px 0 8px; height: 8px; }
+.mini-dia .barra.mini span { background: var(--verde); }
+.mini-dia-resumen, .mini-dia-nada { margin: 0 0 4px; font-size: .82rem; color: var(--suave); font-weight: 700; }
+.mini-dia-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.mini-dia-lista li { display: flex; align-items: center; gap: 7px; font-size: .88rem; }
+.mini-dia-nombre { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-dia-marca { flex: none; font-family: var(--pixel); font-size: 1.05rem; min-width: 22px; text-align: right; }
+.mini-dia-lista .hecho .mini-dia-marca { color: var(--verde); }
+.mini-dia-lista .parcial .mini-dia-marca { color: var(--amarillo, var(--naranja)); }
+.mini-dia-lista .falta { color: var(--suave); }
+.mini-dia-mas { color: var(--suave); font-size: .8rem; }
+@media (prefers-reduced-motion: reduce) {
+  .mini-dia, .mini-dia-dentro, .plegable-cuerpo, .plegable-dentro, .plegable-flecha, .mapa-habito.vivo .mapa-dia { transition: none; animation: none; }
+}
+
+.plegable-habitos .resumen-titulo, .jefe .resumen-titulo, .racha-tarjeta .resumen-titulo { flex-shrink: 0; }
+.plegable-habitos .habitos-rapidos { min-width: 0; overflow: hidden; }
+.plegable-habitos .habito-rapido { width: 28px; height: 28px; font-size: .95rem; }
+.plegable-siempre { padding-top: 10px; }
+.plegable-siempre .constancia { margin: 0; }

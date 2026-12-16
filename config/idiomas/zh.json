@@ -1235,5 +1235,11 @@
   "Otro": "其他",
   "Otro número": "其他数字",
   "Subir dificultad": "提高难度",
-  "de tus hábitos en 30 días": "30 天内的习惯完成度"
+  "de tus hábitos en 30 días": "30 天内的习惯完成度",
+  "Clic para cerrar": "点击关闭",
+  "Clic para dejarlo abierto": "点击保持展开",
+  "Elige dificultad": "选择难度",
+  "Ese día no tocaba ningún hábito.": "那天没有要做的习惯。",
+  "y {n} más": "还有 {n} 个",
+  "{n} de {total} hechos": "已完成 {n}/{total}"
 }

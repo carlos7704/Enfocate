@@ -1235,5 +1235,11 @@
   "Otro": "अन्य",
   "Otro número": "कोई और संख्या",
   "Subir dificultad": "कठिनाई बढ़ाओ",
-  "de tus hábitos en 30 días": "30 दिनों में तुम्हारी आदतें"
+  "de tus hábitos en 30 días": "30 दिनों में तुम्हारी आदतें",
+  "Clic para cerrar": "बंद करने के लिए क्लिक करें",
+  "Clic para dejarlo abierto": "खुला रखने के लिए क्लिक करें",
+  "Elige dificultad": "कठिनाई चुनें",
+  "Ese día no tocaba ningún hábito.": "उस दिन कोई आदत तय नहीं थी।",
+  "y {n} más": "और {n}",
+  "{n} de {total} hechos": "{total} में से {n} पूरे"
 }

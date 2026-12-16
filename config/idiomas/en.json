@@ -1235,5 +1235,11 @@
   "Otro": "Other",
   "Otro número": "Another number",
   "Subir dificultad": "Raise difficulty",
-  "de tus hábitos en 30 días": "of your habits in 30 days"
+  "de tus hábitos en 30 días": "of your habits in 30 days",
+  "Clic para cerrar": "Click to close",
+  "Clic para dejarlo abierto": "Click to keep it open",
+  "Elige dificultad": "Pick difficulty",
+  "Ese día no tocaba ningún hábito.": "No habits were due that day.",
+  "y {n} más": "and {n} more",
+  "{n} de {total} hechos": "{n} of {total} done"
 }

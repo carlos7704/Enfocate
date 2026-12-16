@@ -13,10 +13,11 @@ import {
   textoPomodoro,
 } from '../arranque.js'
 import Mascota from './Mascota.jsx'
-import Racha from './Racha.jsx'
-import Misiones from './Misiones.jsx'
+import Racha, { ResumenRacha } from './Racha.jsx'
+import Misiones, { ResumenMisiones } from './Misiones.jsx'
+import Plegable from './Plegable.jsx'
 import { PendientesCompacto } from './Pendientes.jsx'
-import { HabitosDeHoy, useHabitos } from './Habitos.jsx'
+import { HabitosDeHoy, MapaConstancia, ResumenHabitos, useHabitos } from './Habitos.jsx'
 import { CuentaPara } from './MetaLista.jsx'
 import Icono from '../Icono.jsx'
 import { t } from '../idioma.js'
@@ -189,35 +190,45 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
             </div>
           </label>
         )}
-        <button className="primario grande boton-empezar" type="submit" data-sfx="ninguno">
+        <button
+          className="primario grande boton-empezar"
+          type="submit"
+          data-sfx="ninguno"
+          title={t('Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.')}
+        >
           <Icono nombre="play" tamano={18} /> {t('Empezar a estudiar')}
         </button>
-        <p className="nota">
-          {t('Las distracciones suman strikes secretos. Nunca sabrás cuántos faltan para el screamer.')}
-        </p>
       </form>
       <PendientesCompacto avisar={avisar} accion={accion} verTodo={verPendientes} />
       </div>
 
       {perfil && (
         <div className="columna-lateral">
-          <Racha perfil={perfil} />
-          <HabitosDeHoy
-            datos={habitos}
-            cambiar={cambiarHabitos}
-            conMapa
-            compacto
-            verTodos={() => {
-              localStorage.setItem('planear_abrir', 'habitos')
-              verPendientes()
-            }}
-          />
-          <Misiones misiones={perfil.misiones_diarias} />
-        <div className="tarjeta jefe">
-          <div className="jefe-cabeza">
-            <span className="jefe-icono">{jefe?.cobrado ? '🏆' : '👾'}</span>
-            <h2 style={{ margin: 0 }}>{t('Jefe semanal')}</h2>
-          </div>
+          <Plegable id="racha" className={`racha-tarjeta ${perfil.racha_en_peligro ? 'en-peligro' : ''}`} resumen={<ResumenRacha perfil={perfil} />}>
+            <Racha perfil={perfil} dentro />
+          </Plegable>
+          <Plegable
+            id="habitos"
+            className="plegable-habitos"
+            resumen={<ResumenHabitos datos={habitos} cambiar={cambiarHabitos} />}
+            siempre={habitos?.habitos.length ? <MapaConstancia datos={habitos} maximo={17} sinDatos /> : null}
+          >
+            <HabitosDeHoy
+              datos={habitos}
+              cambiar={cambiarHabitos}
+              conMapa={!habitos?.habitos.length}
+              compacto
+              sinCabeza
+              verTodos={() => {
+                localStorage.setItem('planear_abrir', 'habitos')
+                verPendientes()
+              }}
+            />
+          </Plegable>
+          <Plegable id="misiones" resumen={<ResumenMisiones misiones={perfil.misiones_diarias} />}>
+            <Misiones misiones={perfil.misiones_diarias} dentro />
+          </Plegable>
+          <Plegable id="jefe" className="jefe" resumen={<ResumenJefe jefe={jefe} />}>
           {jefe?.dificultad ? (
             <>
               <p>
@@ -259,9 +270,31 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
             </div>
           )}
           {cambiarJefe && jefe?.fijada_esta_semana && !jefe.cobrado && <p className="nota chica">{t('Esta semana puedes subir la dificultad, pero no bajarla.')}</p>}
-        </div>
+          </Plegable>
         </div>
       )}
     </div>
+  )
+}
+
+// Resumen de una línea del jefe semanal: horas de la semana y su barra.
+function ResumenJefe({ jefe }) {
+  return (
+    <span className="resumen-plegable">
+      <span className="resumen-icono jefe-icono">{jefe?.cobrado ? '🏆' : '👾'}</span>
+      <span className="resumen-titulo">{t('Jefe semanal')}</span>
+      {jefe?.dificultad ? (
+        <>
+          <span className={`pastilla ${jefe.cobrado ? 'bien' : ''}`}>
+            {jefe.horas_semana}/{jefe.horas} h
+          </span>
+          <span className="barra mini resumen-barra">
+            <span style={{ width: `${Math.min(100, (100 * jefe.horas_semana) / jefe.horas)}%` }} />
+          </span>
+        </>
+      ) : (
+        <span className="pastilla peligro">{t('Elige dificultad')}</span>
+      )}
+    </span>
   )
 }
