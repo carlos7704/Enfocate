@@ -1721,3 +1721,36 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .mapa-habito { gap: 4px; }
 .mapa-semana { gap: 4px; }
 .mapa-dia { width: 16px; height: 16px; border-radius: 4px; }
+
+/* --- Metas (Planear → Metas) --- */
+.metas .pendientes-cabeza .empujar { margin-left: auto; }
+.lista-metas { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.meta-tarjeta { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--panel-2); border: 2px solid var(--borde); }
+.meta-tarjeta.lograda { border-color: var(--oro); }
+.meta-cabeza { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.meta-icono { font-size: 1.8rem; line-height: 1; }
+.meta-titulo { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.meta-titulo b { font-weight: 800; font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta-titulo small { color: var(--suave); font-weight: 700; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.estado-meta.bien { border-color: var(--verde); color: var(--verde); }
+.estado-meta.mal { border-color: var(--rojo); color: var(--rojo); }
+.estado-meta.lograda { border-color: var(--oro); color: var(--oro); }
+.meta-barra { position: relative; height: 18px; border-radius: 99px; background: var(--borde); overflow: visible; }
+.meta-relleno { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--verde); box-shadow: inset 0 -4px 0 var(--verde-osc); transition: width .6s var(--m-entra); }
+.meta-tarjeta.mal .meta-relleno { background: var(--naranja); box-shadow: inset 0 -4px 0 var(--naranja-osc); }
+.meta-tarjeta.lograda .meta-relleno { background: var(--oro); box-shadow: inset 0 -4px 0 var(--oro-oscuro); }
+.meta-hito { position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: -1px; background: color-mix(in srgb, var(--contorno) 45%, transparent); border-radius: 2px; }
+.meta-hito.pasado { background: color-mix(in srgb, #fff 45%, transparent); }
+.meta-deberias { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 3px; background: var(--texto); box-shadow: 0 0 0 2px var(--contorno); }
+.meta-pie { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.meta-numeros { font-family: var(--pixel); font-size: 1.2rem; color: var(--suave); white-space: nowrap; }
+.meta-numeros b { font-weight: 400; font-size: 1.6rem; color: var(--texto); }
+.meta-numeros em { font-style: normal; margin-left: 10px; color: var(--verde); }
+.meta-tarjeta.mal .meta-numeros em { color: var(--naranja); }
+.meta-tarjeta.lograda .meta-numeros em { color: var(--oro); }
+.meta-ritmo { flex: 1; min-width: 200px; margin: 0; font-weight: 700; }
+.meta-acciones { display: flex; gap: 6px; margin-left: auto; }
+.form-meta select { min-width: 200px; }
+.form-meta input[type=date] { width: auto; }
+.metas .hechas { margin-top: 14px; }
+.form-meta select { width: auto; max-width: 340px; flex: 0 1 auto; }

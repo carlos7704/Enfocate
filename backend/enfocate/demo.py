@@ -123,6 +123,14 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
             db.marcar_habito(agua, dia.isoformat(), float(rng.randint(4, 9)), False)
     db.marcar_habito(agua, hoy.isoformat(), 3.0, False)
     db.marcar_habito(leer, (ahora - timedelta(days=9)).date().isoformat(), 0.0, True)
+    # Metas de cada tipo, con fechas para que se vea el ritmo.
+    def dia(n):
+        return (ahora + timedelta(days=n)).date().isoformat()
+    db.crear_meta({"nombre": "Estudiar 25 h este mes", "icono": "📚", "tipo": "horas", "objetivo": 25, "inicio": dia(-12), "fecha_limite": dia(18)}, ahora - timedelta(days=12))
+    db.crear_meta({"nombre": "Entregar todo de Escuela", "icono": "🎓", "tipo": "proyecto", "objetivo": 0, "lista_id": escuela, "inicio": dia(-5), "fecha_limite": dia(6)}, ahora - timedelta(days=5))
+    db.crear_meta({"nombre": "Leer 30 días", "icono": "📖", "tipo": "habito", "objetivo": 30, "habito_id": leer, "inicio": dia(-20), "fecha_limite": dia(15)}, ahora - timedelta(days=20))
+    db.crear_meta({"nombre": "Ahorrar para una guitarra", "icono": "🎸", "tipo": "manual", "objetivo": 1500, "unidad": "pesos", "valor": 450, "inicio": dia(-30), "fecha_limite": dia(30)}, ahora - timedelta(days=30))
+    db.crear_meta({"nombre": "Primeras 10 h", "icono": "🏁", "tipo": "horas", "objetivo": 10, "inicio": dia(-29), "lograda": dia(-20)}, ahora - timedelta(days=29))
     # Mascota: temas de colores y dos cosméticos puestos (todo es solo visual).
     for dias, motivo, articulo, precio in [
         (8, "compra:temas_mascota", "temas_mascota", 150),

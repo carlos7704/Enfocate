@@ -6,6 +6,7 @@ import { modoSesion, recordarArranque, desplegarPasos } from '../arranque.js'
 import Icono from '../Icono.jsx'
 import Tablero from './Tablero.jsx'
 import Habitos, { HabitosDeHoy, useHabitos } from './Habitos.jsx'
+import Metas, { useMetas } from './Metas.jsx'
 // En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
 import { t as tr, tServidor } from '../idioma.js'
 
@@ -867,7 +868,8 @@ function useBorrarConDeshacer(cambiar) {
 // Pestaña completa: Hoy, Próximos y tus listas; cada pendiente se abre en un panel.
 export default function Pendientes({ avisar, accion }) {
   const [listas, cambiar] = useListas(avisar)
-  const [habitos, cambiarHabitos] = useHabitos(avisar)
+  const [habitos, cambiarHabitos, recargarHabitos] = useHabitos(avisar)
+  const [metas, cambiarMetas, recargarMetas] = useMetas(avisar)
   const [listaId, setListaId] = useState(null)
   const [nombreNueva, setNombreNueva] = useState('')
   const [renombrando, setRenombrando] = useState(false)
@@ -935,12 +937,14 @@ export default function Pendientes({ avisar, accion }) {
       className={`${extraClase} ${activo ? 'activo' : ''} ${arrastre.sobreLista === destino ? 'destino' : ''}`}
       onClick={() => {
         setListaId(destino)
+        if (destino === 'metas') recargarMetas()
+        if (destino === 'habitos') recargarHabitos()
         setRenombrando(false)
         setElegidaId(null)
       }}
-      onDragOver={['proximos', 'habitos'].includes(destino) ? undefined : (e) => arrastre.sobreBoton(e, destino)}
+      onDragOver={['proximos', 'habitos', 'metas'].includes(destino) ? undefined : (e) => arrastre.sobreBoton(e, destino)}
       onDragLeave={() => arrastre.salirBoton(destino)}
-      onDrop={['proximos', 'habitos'].includes(destino) ? undefined : (e) => arrastre.soltarEnBoton(e, destino)}
+      onDrop={['proximos', 'habitos', 'metas'].includes(destino) ? undefined : (e) => arrastre.soltarEnBoton(e, destino)}
     >
       {contenido}
     </button>
@@ -958,6 +962,7 @@ export default function Pendientes({ avisar, accion }) {
             vista === 'habitos',
             'boton-hoy',
           )}
+          {botonLista('metas', <><span>🎯 {tr('Metas')}</span><b>{metas?.activas || ''}</b></>, vista === 'metas', 'boton-hoy')}
         </nav>
         <h3 className="listas-titulo">{tr('Listas')}</h3>
         <nav>
@@ -999,6 +1004,8 @@ export default function Pendientes({ avisar, accion }) {
           <VistaProximos listas={visibles} fila={fila} />
         ) : vista === 'habitos' ? (
           <Habitos datos={habitos} cambiar={cambiarHabitos} />
+        ) : vista === 'metas' ? (
+          <Metas datos={metas} cambiar={cambiarMetas} abrirLista={(id) => setListaId(id)} />
         ) : (
           <section className="tarjeta pendientes" onClick={(e) => e.stopPropagation()}>
             <div className="pendientes-cabeza">

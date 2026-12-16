@@ -134,6 +134,23 @@ CREATE TABLE IF NOT EXISTS registros_habito (
     descanso INTEGER NOT NULL DEFAULT 0,   -- día de descanso: no cuenta ni rompe la racha
     PRIMARY KEY (habito_id, fecha)
 );
+CREATE TABLE IF NOT EXISTS metas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- metas (Planear → Metas)
+    nombre TEXT NOT NULL,
+    icono TEXT NOT NULL DEFAULT '🎯',
+    tipo TEXT NOT NULL,                    -- horas | proyecto | habito | manual
+    objetivo REAL NOT NULL DEFAULT 1,      -- horas, días del hábito o cantidad (en proyecto: no se usa)
+    unidad TEXT NOT NULL DEFAULT '',       -- solo en las de a mano
+    lista_id INTEGER,                      -- tipo proyecto
+    habito_id INTEGER,                     -- tipo habito
+    valor REAL NOT NULL DEFAULT 0,         -- lo que llevas en las de a mano
+    inicio TEXT NOT NULL,                  -- desde cuándo cuenta (fecha)
+    fecha_limite TEXT,                     -- opcional
+    lograda TEXT,                          -- fecha en que se cumplió (ya no se pierde)
+    creada TEXT NOT NULL,
+    orden INTEGER DEFAULT 0,
+    borrada INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS hitos (
     clave TEXT PRIMARY KEY,       -- p. ej. tarea:12:2026-12-13 (cuenta una sola vez aunque marques y desmarques)
     tipo TEXT NOT NULL,           -- tarea, paso, hoy_completo
@@ -540,6 +557,42 @@ class BaseDatos:
             "INSERT OR REPLACE INTO registros_habito (habito_id, fecha, valor, descanso) VALUES (?, ?, ?, ?)",
             (habito_id, fecha, valor, int(descanso)),
         )
+
+    # --- Metas ------------------------------------------------------------------
+
+    CAMPOS_META = ("nombre", "icono", "tipo", "objetivo", "unidad", "lista_id", "habito_id", "valor", "inicio", "fecha_limite", "lograda")
+
+    def metas(self) -> list[dict]:
+        return [dict(f) for f in self._consultar("SELECT * FROM metas WHERE borrada = 0 ORDER BY orden, id")]
+
+    def meta(self, meta_id: int) -> dict | None:
+        filas = self._consultar("SELECT * FROM metas WHERE id = ? AND borrada = 0", (meta_id,))
+        return dict(filas[0]) if filas else None
+
+    def crear_meta(self, datos: dict, momento: datetime) -> int:
+        campos = [c for c in self.CAMPOS_META if c in datos]
+        orden = self._consultar("SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM metas")[0]["o"]
+        return self._ejecutar(
+            f"INSERT INTO metas ({', '.join(campos)}, creada, orden) VALUES ({', '.join('?' for _ in campos)}, ?, ?)",
+            (*[datos[c] for c in campos], momento.isoformat(timespec="seconds"), orden),
+        ).lastrowid
+
+    def editar_meta(self, meta_id: int, datos: dict) -> None:
+        campos = [c for c in self.CAMPOS_META if c in datos]
+        if campos:
+            self._ejecutar(
+                f"UPDATE metas SET {', '.join(f'{c} = ?' for c in campos)} WHERE id = ?",
+                (*[datos[c] for c in campos], meta_id),
+            )
+
+    def borrar_meta(self, meta_id: int) -> None:
+        self._ejecutar("UPDATE metas SET borrada = 1 WHERE id = ?", (meta_id,))
+
+    def contar_metas_logradas(self, tipos: tuple[str, ...]) -> int:
+        marcas = ", ".join("?" for _ in tipos)
+        return self._consultar(
+            f"SELECT COUNT(*) AS n FROM metas WHERE lograda IS NOT NULL AND tipo IN ({marcas})", tipos
+        )[0]["n"]
 
     # --- Eventos ----------------------------------------------------------------
 

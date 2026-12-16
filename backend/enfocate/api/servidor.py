@@ -105,6 +105,11 @@ class MarcarHabito(BaseModel):
     descanso: bool = False
 
 
+class AvanceMeta(BaseModel):
+    sumar: float | None = None
+    valor: float | None = None
+
+
 class Orden(BaseModel):
     ids: list[int]
 
@@ -334,6 +339,26 @@ def crear_app(
     @app.post("/api/columnas/{columna_id}/borrar")
     def borrar_columna(columna_id: int):
         return accion(c.borrar_columna, columna_id)
+
+    @app.get("/api/metas")
+    def metas():
+        return c.metas()
+
+    @app.post("/api/metas")
+    def crear_meta(datos: dict):
+        return accion(c.crear_meta, datos)
+
+    @app.post("/api/metas/{meta_id}")
+    def editar_meta(meta_id: int, datos: dict):
+        return accion(c.editar_meta, meta_id, datos)
+
+    @app.post("/api/metas/{meta_id}/borrar")
+    def borrar_meta(meta_id: int):
+        return accion(c.borrar_meta, meta_id)
+
+    @app.post("/api/metas/{meta_id}/avanzar")
+    def avanzar_meta(meta_id: int, datos: AvanceMeta):
+        return accion(c.avanzar_meta, meta_id, datos.sumar, datos.valor)
 
     @app.get("/api/habitos")
     def habitos():
