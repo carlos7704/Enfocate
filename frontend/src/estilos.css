@@ -1781,6 +1781,12 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .editor-meta .acciones { display: flex; gap: 8px; justify-content: flex-end; }
 .editor-meta .nota { margin: 0; }
 .editor-meta input[type=date] { width: auto; }
+.tipos-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tipo-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 10px; text-align: left; background: var(--panel); border: 2px solid var(--borde-2); box-shadow: none; }
+.tipo-meta span { font-family: var(--pixel); font-size: 1.25rem; }
+.tipo-meta small { font-family: var(--ui); font-weight: 600; color: var(--suave); text-transform: none; letter-spacing: normal; font-size: .8rem; }
+.tipo-meta.activo { border-color: var(--azul); background: color-mix(in srgb, var(--azul) 18%, var(--panel)); }
+.racha-semanas { color: var(--naranja); }
 .meta-horas { align-items: center; gap: 6px; }
 .meta-horas input { width: 80px; }
 .en-que { display: flex; flex-direction: column; gap: 8px; }

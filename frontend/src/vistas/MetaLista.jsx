@@ -5,7 +5,9 @@ import { confeti } from '../efectos.js'
 import { ordenarPorUrgencia } from '../arranque.js'
 import { t as tr, tServidor, fecha as formatoFecha } from '../idioma.js'
 
-// La meta de una lista (opcional): «terminar todo» o «juntar X horas», con fecha.
+// La meta de una lista (opcional). Una sola pregunta: «¿Esta lista se termina algún día?»
+// - Sí, es un proyecto (todo): terminar todos sus pendientes, con fecha si quieres.
+// - No, es un área (semana): X horas por semana; se vuelve a llenar cada lunes.
 // Se ve como una barra con una rayita blanca: dónde deberías ir hoy para llegar a tiempo.
 
 const ESTADOS = {
@@ -16,7 +18,10 @@ const ESTADOS = {
   lograda: { texto: '¡Lograda!', clase: 'lograda' },
   sin_fecha: { texto: 'Sin fecha', clase: '' },
   sin_pendientes: { texto: 'Agrega pendientes', clase: '' },
+  semana_cumplida: { texto: '¡Cumplida esta semana!', clase: 'lograda' },
 }
+
+const cumplida = (m) => m?.ritmo?.estado === 'lograda'
 
 const redondo = (n) => (Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10)
 const enDias = (n) => {
@@ -35,24 +40,27 @@ export function textoHoras(minutos) {
 }
 
 function cantidad(meta, n) {
-  return meta.tipo === 'horas' ? tr('{n} h', { n: redondo(n) }) : tr('{n} pendientes', { n: redondo(n) })
+  return meta.tipo === 'semana' ? textoHoras(n * 60) : tr('{n} pendientes', { n: redondo(n) })
 }
 
 export function nombreMeta(meta) {
-  const que = meta.tipo === 'horas' ? tr('Juntar {n} h', { n: redondo(meta.objetivo) }) : tr('Terminar todo')
+  if (meta.tipo === 'semana') return tr('{n} h por semana', { n: redondo(meta.objetivo) })
+  const que = tr('Terminar el proyecto')
   return meta.fecha ? `${que} · ${tr('hasta el {fecha}', { fecha: diaCorto(meta.fecha) })}` : que
 }
 
 // "Te faltan 10 h en 19 días: unos 33 min al día" en palabras sencillas.
 export function textoRitmo(meta) {
   const r = meta.ritmo
+  if (meta.tipo === 'semana') {
+    if (r.estado === 'lograda') return tr('¡Listo por esta semana! El lunes empieza otra.')
+    if (r.dias_quedan === 1) return tr('Te faltan {falta} y hoy es el último día de la semana.', { falta: cantidad(meta, r.falta) })
+    return tr('Te faltan {falta} esta semana: unos {al_dia} al día.', { falta: cantidad(meta, r.falta), al_dia: textoHoras(r.por_dia * 60) })
+  }
   if (r.estado === 'lograda') return meta.lograda ? tr('La lograste el {fecha}.', { fecha: diaCorto(meta.lograda) }) : ''
   if (r.estado === 'sin_pendientes') return tr('Agrega los pendientes de este proyecto para medir tu avance.')
   if (r.estado === 'vencida') return tr('Te faltaron {falta}. Puedes ponerle otra fecha.', { falta: cantidad(meta, r.falta) })
   if (r.por_dia == null) return tr('Te faltan {falta}.', { falta: cantidad(meta, r.falta) })
-  if (meta.tipo === 'horas') {
-    return tr('Te faltan {falta} en {dias} días: unos {al_dia} al día.', { falta: cantidad(meta, r.falta), dias: r.dias_quedan, al_dia: textoHoras(r.por_dia * 60) })
-  }
   if (r.por_dia >= 0.67 && r.por_dia < 1) return tr('Te faltan {falta} en {dias} días: casi todos los días.', { falta: cantidad(meta, r.falta), dias: r.dias_quedan })
   if (r.por_dia < 1) {
     return tr('Te faltan {falta} en {dias} días: uno cada {cada} días.', { falta: cantidad(meta, r.falta), dias: r.dias_quedan, cada: Math.max(2, Math.round(1 / r.por_dia)) })
@@ -61,6 +69,7 @@ export function textoRitmo(meta) {
 }
 
 export function estadoMeta(meta) {
+  if (meta.tipo === 'semana' && cumplida(meta)) return ESTADOS.semana_cumplida
   return ESTADOS[meta.ritmo.estado] || ESTADOS.sin_fecha
 }
 
@@ -79,9 +88,9 @@ export function MetaBarra({ meta, porcentaje }) {
 // Editor de la meta: tipo, horas y fecha. Sin meta = solo una lista.
 function EditorMeta({ lista, cambiar, cerrar }) {
   const m = lista.meta_info
-  const [tipo, setTipo] = useState(m?.tipo || 'todo')
-  const [horas, setHoras] = useState(m?.tipo === 'horas' ? m.objetivo : 10)
-  const [fecha, setFecha] = useState(m?.fecha || enDias(30))
+  const [tipo, setTipo] = useState(m?.tipo || null)
+  const [horas, setHoras] = useState(m?.tipo === 'semana' ? m.objetivo : 5)
+  const [fecha, setFecha] = useState(m?.fecha || '')
   const rapidas = [
     ['Sin fecha', ''],
     ['1 semana', enDias(7)],
@@ -93,34 +102,58 @@ function EditorMeta({ lista, cambiar, cerrar }) {
       className="editor-meta"
       onSubmit={async (e) => {
         e.preventDefault()
-        if (await cambiar(`/api/tareas/listas/${lista.id}/meta`, { meta: tipo, horas: tipo === 'horas' ? Number(horas) : null, fecha: fecha || null }, 'ok')) cerrar()
+        if (!tipo) return
+        const datos = tipo === 'semana' ? { meta: 'semana', horas: Number(horas) } : { meta: 'todo', fecha: fecha || null }
+        if (await cambiar(`/api/tareas/listas/${lista.id}/meta`, datos, 'ok')) cerrar()
       }}
     >
-      <div className="segmentos">
-        <button type="button" className={`chico ${tipo === 'todo' ? 'activo' : ''}`} data-sfx="tab" onClick={() => setTipo('todo')}>
-          ✓ {tr('Terminar todo')}
+      <b>{tr('¿Esta lista se termina algún día?')}</b>
+      <div className="tipos-meta">
+        <button type="button" className={`tipo-meta ${tipo === 'todo' ? 'activo' : ''}`} data-sfx="tab" onClick={() => setTipo('todo')}>
+          <span>🏁 {tr('Sí, es un proyecto')}</span>
+          <small>{tr('Ej: un videojuego, una exposición, un examen')}</small>
         </button>
-        <button type="button" className={`chico ${tipo === 'horas' ? 'activo' : ''}`} data-sfx="tab" onClick={() => setTipo('horas')}>
-          ⏱ {tr('Juntar horas')}
+        <button type="button" className={`tipo-meta ${tipo === 'semana' ? 'activo' : ''}`} data-sfx="tab" onClick={() => setTipo('semana')}>
+          <span>🔁 {tr('No, es un área')}</span>
+          <small>{tr('Ej: la escuela, la guitarra, un idioma')}</small>
         </button>
-        {tipo === 'horas' && (
-          <span className="fila meta-horas">
-            <input type="number" min="1" max="10000" step="any" value={horas} onChange={(e) => setHoras(e.target.value)} />
-            <span className="nota">{tr('horas')}</span>
-          </span>
-        )}
       </div>
-      <div className="segmentos">
-        {rapidas.map(([texto, valor]) => (
-          <button type="button" key={texto} className={`chico ${fecha === valor ? 'activo' : ''}`} data-sfx="tab" onClick={() => setFecha(valor)}>
-            {tr(texto)}
-          </button>
-        ))}
-        <input type="date" value={fecha} min={enDias(0)} onChange={(e) => setFecha(e.target.value)} />
-      </div>
-      <p className="nota">
-        {tipo === 'todo' ? tr('Avanza cada vez que tachas un pendiente de esta lista.') : tr('Avanza con el tiempo que estudias en los pendientes de esta lista.')}
-      </p>
+      {tipo === 'todo' && (
+        <>
+          <span className="nota">{tr('¿Para cuándo lo quieres terminar?')}</span>
+          <div className="segmentos">
+            {rapidas.map(([texto, valor]) => (
+              <button type="button" key={texto} className={`chico ${fecha === valor ? 'activo' : ''}`} data-sfx="tab" onClick={() => setFecha(valor)}>
+                {tr(texto)}
+              </button>
+            ))}
+            <input type="date" value={fecha} min={enDias(0)} onChange={(e) => setFecha(e.target.value)} />
+          </div>
+        </>
+      )}
+      {tipo === 'semana' && (
+        <>
+          <span className="nota">{tr('¿Cuántas horas a la semana le quieres dedicar?')}</span>
+          <div className="segmentos">
+            {[2, 5, 10].map((n) => (
+              <button type="button" key={n} className={`chico ${Number(horas) === n ? 'activo' : ''}`} data-sfx="tab" onClick={() => setHoras(n)}>
+                {tr('{n} h', { n })}
+              </button>
+            ))}
+            <span className="fila meta-horas">
+              <input type="number" min="1" max="80" step="any" value={horas} onChange={(e) => setHoras(e.target.value)} />
+              <span className="nota">{tr('horas')}</span>
+            </span>
+          </div>
+        </>
+      )}
+      {tipo && (
+        <p className="nota">
+          {tipo === 'todo'
+            ? tr('Avanza cada vez que tachas un pendiente de esta lista.')
+            : tr('Avanza con el tiempo que estudias con un pendiente de esta lista. Se vuelve a llenar cada lunes.')}
+        </p>
+      )}
       <div className="acciones">
         {m && (
           <button type="button" className="chico peligro-suave" onClick={async () => (await cambiar(`/api/tareas/listas/${lista.id}/meta`, { meta: '' })) && cerrar()}>
@@ -130,7 +163,7 @@ function EditorMeta({ lista, cambiar, cerrar }) {
         <button type="button" className="chico" data-sfx="cerrar" onClick={cerrar}>
           {tr('Cancelar')}
         </button>
-        <button type="submit" className="chico primario">
+        <button type="submit" className="chico primario" disabled={!tipo}>
           {tr('Guardar')}
         </button>
       </div>
@@ -148,7 +181,7 @@ export function CabezaMeta({ lista, cambiar }) {
       <div className="meta-lista vacia">
         <span className="nota">
           {lista.minutos > 0 && <>⏱ {tr('{tiempo} dedicados', { tiempo: textoHoras(lista.minutos) })} · </>}
-          {tr('¿Es un proyecto con fecha? Ponle una meta y te digo si vas a tiempo.')}
+          {tr('Ponle una meta y te digo si vas a tiempo.')}
         </span>
         <button className="chico" data-sfx="abrir" onClick={() => setEditando(true)}>
           🎯 {tr('Ponerle meta')}
@@ -162,9 +195,16 @@ export function CabezaMeta({ lista, cambiar }) {
       <div className="meta-lista-cabeza">
         <b>🎯 {nombreMeta(m)}</b>
         <span className="nota">
-          {m.tipo === 'todo' ? `${m.actual} / ${m.objetivo}` : `${textoHoras(m.actual * 60)} / ${redondo(m.objetivo)} h`}
+          {m.tipo === 'todo'
+            ? `${m.actual} / ${m.objetivo}`
+            : tr('{llevas} de {n} h esta semana', { llevas: textoHoras(m.actual * 60), n: redondo(m.objetivo) })}
           {lista.minutos > 0 && m.tipo === 'todo' && ` · ⏱ ${textoHoras(lista.minutos)}`}
         </span>
+        {m.semanas_seguidas > 1 && (
+          <span className="chip-tarea racha-semanas" title={tr('Semanas seguidas cumpliendo la meta')}>
+            🔥 {tr('{n} semanas', { n: m.semanas_seguidas })}
+          </span>
+        )}
         <span className={`chip-tarea estado-meta ${estado.clase}`}>{tr(estado.texto)}</span>
         <button className="chico icono" data-sfx="abrir" title={tr('Cambiar la meta')} onClick={() => setEditando(true)}>
           ✎
@@ -189,7 +229,8 @@ export function CuentaPara({ tarea, lista }) {
       {m && !m.lograda && (
         <>
           <span className="cuenta-para-meta">
-            🎯 {nombreMeta(m)} · <em className={estadoMeta(m).clase}>{tr(estadoMeta(m).texto)}</em>
+            🎯 {m.tipo === 'semana' ? tr('{llevas} de {n} h esta semana', { llevas: textoHoras(m.actual * 60), n: redondo(m.objetivo) }) : nombreMeta(m)} ·{' '}
+            <em className={estadoMeta(m).clase}>{tr(estadoMeta(m).texto)}</em>
           </span>
           <MetaBarra meta={m} />
         </>
@@ -219,7 +260,7 @@ export function AvanceSesion({ resumen }) {
       const nuevo = await enviar('/api/sesion/asignar', { tarea_id: tarea.id })
       setR(nuevo)
       const a = nuevo.avance_listas?.[0]
-      if (a?.meta?.lograda && !a.meta_antes?.lograda) {
+      if ((a?.meta?.lograda && !a.meta_antes?.lograda) || (cumplida(a?.meta) && !cumplida(a?.meta_antes))) {
         sfx('logro')
         confeti(70)
       } else sfx('ok')

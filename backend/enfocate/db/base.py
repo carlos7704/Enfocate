@@ -218,6 +218,8 @@ class BaseDatos:
                         (m["fecha_limite"], m["inicio"], m["lograda"], m["lista_id"]),
                     )
                 self._con.execute("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES ('metas_a_listas', '1')")
+            # «Juntar X horas para una fecha» ya no existe: las listas con fecha son proyectos (terminar todo).
+            self._con.execute("UPDATE listas_tareas SET meta = 'todo', meta_horas = NULL WHERE meta = 'horas'")
             self._con.commit()
 
     def _ejecutar(self, sql: str, parametros: tuple = ()) -> sqlite3.Cursor:
@@ -622,6 +624,13 @@ class BaseDatos:
             sql += " WHERE momento >= ?"
             parametros = (desde,)
         return {f["lista_id"]: f["m"] for f in self._consultar(sql + " GROUP BY lista_id", parametros)}
+
+    def minutos_de_lista(self, lista_id: int, desde: str) -> list[tuple[str, float]]:
+        """(momento, minutos) de cada rato dedicado a una lista desde esa fecha."""
+        return [
+            (f["momento"], f["minutos"])
+            for f in self._consultar("SELECT momento, minutos FROM tiempo_tareas WHERE lista_id = ? AND momento >= ?", (lista_id, desde))
+        ]
 
     def tiempo_tareas(self) -> list[dict]:
         return [dict(f) for f in self._consultar("SELECT * FROM tiempo_tareas ORDER BY id")]

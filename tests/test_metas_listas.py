@@ -34,6 +34,7 @@ def nuevo():
     reglas["modo_experimento"]["modo"] = "completo"
     reloj, fecha = Reloj(), Fecha(HOY)
     c = Controlador(reglas, cargar("economia"), BaseDatos(":memory:"), rng=random.Random(1), reloj=reloj, ahora_dt=fecha)
+    c.fecha_prueba = fecha
     return c, reloj
 
 
@@ -77,15 +78,15 @@ def test_meta_terminar_todo_en_la_lista():
     l = next(x for x in c.fijar_meta_lista(lista, {"meta": ""}) if x["id"] == lista)
     assert l["meta_info"] is None
     with pytest.raises(ErrorJuego):
-        c.fijar_meta_lista(lista, {"meta": "horas", "horas": 0})
+        c.fijar_meta_lista(lista, {"meta": "semana", "horas": 0})
     with pytest.raises(ErrorJuego):
         c.fijar_meta_lista(lista, {"meta": "todo", "fecha": (HOY - timedelta(days=1)).isoformat()})
 
 
-def test_sesion_con_pendiente_suma_tiempo_a_su_lista_y_meta_de_horas():
+def test_sesion_con_pendiente_suma_tiempo_a_su_lista_y_meta_semanal():
     c, reloj = nuevo()
     lista = c.crear_lista("Inglés")[-1]["id"]
-    c.fijar_meta_lista(lista, {"meta": "horas", "horas": 1})
+    c.fijar_meta_lista(lista, {"meta": "semana", "horas": 1})
     tarea = c.agregar_tarea(lista, "Unidad 3", 30)[-1]["tareas"][0]["id"]
     c.iniciar_tarea(tarea, minutos=30)
     r = estudiar(c, reloj, 30)
@@ -95,6 +96,31 @@ def test_sesion_con_pendiente_suma_tiempo_a_su_lista_y_meta_de_horas():
     assert avance["meta_antes"]["porcentaje"] == 0 and avance["meta"]["porcentaje"] == 50
     l = next(x for x in c.listas_tareas() if x["id"] == lista)
     assert l["minutos"] == 30 and l["meta_info"]["actual"] == 0.5
+
+
+def test_meta_semanal_se_reinicia_cada_lunes_y_cuenta_semanas_seguidas():
+    c, reloj = nuevo()  # HOY es lunes
+    lista = c.crear_lista("Escuela")[-1]["id"]
+    c.fijar_meta_lista(lista, {"meta": "semana", "horas": 1, "fecha": "2030-01-01"})
+    tarea = c.agregar_tarea(lista, "Tarea", 60)[-1]["tareas"][0]["id"]
+
+    def meta():
+        return next(x for x in c.listas_tareas() if x["id"] == lista)["meta_info"]
+
+    assert meta()["fecha"] is None and meta()["semanas_seguidas"] == 0
+    c.iniciar_tarea(tarea, minutos=60)
+    estudiar(c, reloj, 60)
+    m = meta()
+    assert m["actual"] == 1 and m["ritmo"]["estado"] == "lograda" and m["semanas_seguidas"] == 1
+    c.fecha_prueba.dia += timedelta(days=7)  # lunes siguiente: se vacía, la racha sigue
+    m = meta()
+    assert m["actual"] == 0 and m["semanas_seguidas"] == 1 and m["ritmo"]["estado"] != "lograda"
+    c.fecha_prueba.dia += timedelta(days=7)  # una semana sin cumplir rompe la racha
+    assert meta()["semanas_seguidas"] == 0
+    with pytest.raises(ErrorJuego):
+        c.fijar_meta_lista(lista, {"meta": "semana", "horas": 500})
+    with pytest.raises(ErrorJuego):
+        c.fijar_meta_lista(lista, {"meta": "horas", "horas": 5})
 
 
 def test_sesion_libre_se_anota_despues_una_sola_vez():
@@ -123,7 +149,7 @@ def test_empezar_pendiente_con_tus_minutos():
 def test_metricas_de_planear():
     c, reloj = nuevo()
     lista = c.crear_lista("Inglés")[-1]["id"]
-    c.fijar_meta_lista(lista, {"meta": "horas", "horas": 2})
+    c.fijar_meta_lista(lista, {"meta": "semana", "horas": 2})
     tarea = c.agregar_tarea(lista, "Unidad 3", 30)[-1]["tareas"][0]["id"]
     c.iniciar_tarea(tarea, minutos=30)
     estudiar(c, reloj, 30)

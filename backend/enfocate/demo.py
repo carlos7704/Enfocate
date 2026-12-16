@@ -126,16 +126,16 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
     # Metas dentro de las listas y tiempo dedicado a cada pendiente (como si vinieran de sesiones).
     def dia(n):
         return (ahora + timedelta(days=n)).date().isoformat()
-    db.editar_meta_lista(escuela, {"meta": "todo", "meta_fecha": dia(6), "meta_desde": dia(-5)})
+    db.editar_meta_lista(escuela, {"meta": "semana", "meta_horas": 5, "meta_desde": dia(-30)})
     juego = db.crear_lista("Videojuego", ahora - timedelta(days=14))
-    db.editar_meta_lista(juego, {"meta": "horas", "meta_horas": 20, "meta_fecha": dia(16), "meta_desde": dia(-14)})
+    db.editar_meta_lista(juego, {"meta": "todo", "meta_fecha": dia(16), "meta_desde": dia(-14)})
     ideas = db.agregar_tarea(juego, "Diseñar el primer nivel", 50, ahora - timedelta(days=14))
     sprites = db.agregar_tarea(juego, "Dibujar sprites del personaje", 50, ahora - timedelta(days=14))
     db.agregar_tarea(juego, "Programar el salto", 25, ahora - timedelta(days=10))
     db.actualizar_tarea(ideas, hecha=1, completada_en=(ahora - timedelta(days=6)).isoformat(timespec="seconds"))
     for n, tarea_id, minutos in [
         (13, ideas, 50), (11, ideas, 75), (9, ideas, 40), (7, sprites, 60), (5, sprites, 50), (3, sprites, 90), (1, sprites, 45),
-        (4, ids[1], 30), (2, ids[2], 50), (1, ids[0], 55), (3, ids[0], 40), (2, guitarra, 25), (1, guitarra, 25),
+        (4, ids[1], 30), (2, ids[2], 50), (8, ids[0], 150), (6, ids[1], 100), (10, ids[1], 160), (12, ids[2], 150), (1, ids[0], 55), (3, ids[0], 40), (2, guitarra, 25), (1, guitarra, 25),
     ]:
         db.sumar_sesion_a_tarea(tarea_id, minutos, False, ahora - timedelta(days=n))
     # Pendientes terminados en las últimas semanas (para la gráfica de Métricas).

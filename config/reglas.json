@@ -106,8 +106,9 @@
     "max_habitos": 20
   },
   "metas": {
-    "_nota": "Margen para decir que vas al día con una meta (fracción de la meta). Máximo de metas.",
+    "_nota": "Margen para decir que vas al día con una meta (fracción de la meta). Máximo de metas. Tope de horas por semana de un área.",
     "margen_ritmo": 0.05,
+    "max_horas_semana": 80,
     "max_metas": 20
   },
   "pausa": {

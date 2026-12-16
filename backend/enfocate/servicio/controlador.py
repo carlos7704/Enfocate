@@ -963,8 +963,7 @@ class Controlador:
             minutos_total = self.db.minutos_por_lista()
             for lista in listas:
                 lista["minutos"] = round(minutos_total.get(lista["id"], 0))
-                desde = lista["meta_desde"] or hoy.isoformat()
-                lista["meta_info"] = self._meta_lista(lista, hoy, self.db.minutos_por_lista(desde).get(lista["id"], 0.0))
+                lista["meta_info"] = self._meta_lista(lista, hoy)
                 for t in lista["tareas"]:
                     t["en_curso"] = t["id"] == self._tarea_id and self.fase != "inicio"
                     t["en_hoy"] = t["hoy"] == hoy.isoformat()
@@ -1453,71 +1452,104 @@ class Controlador:
             self.db.marcar_habito(habito_id, dia.isoformat(), 0.0 if descanso else float(valor), bool(descanso))
             return self.habitos()
 
-    # --- meta de cada lista (terminar todo o juntar X horas, con fecha opcional)
+    # --- meta de cada lista: proyecto (terminarlo para una fecha) o área (horas por semana)
 
-    def _meta_lista(self, lista: dict, hoy: date, minutos_desde: float) -> dict | None:
-        """Cuánto llevas de la meta de una lista y si vas a tiempo. minutos_desde: minutos
-        dedicados a la lista desde que pusiste la meta."""
-        if not lista.get("meta"):
+    def _meta_lista(self, lista: dict, hoy: date) -> dict | None:
+        """Cuánto llevas de la meta de una lista y si vas a tiempo."""
+        if lista.get("meta") == "semana":
+            return self._meta_semana(lista, hoy)
+        if lista.get("meta") != "todo":
             return None
-        if lista["meta"] == "todo":
-            actual = sum(1 for t in lista["tareas"] if t["hecha"])
-            objetivo = len(lista["tareas"])
-        else:
-            actual = round(minutos_desde / 60, 2)
-            objetivo = lista["meta_horas"] or 1
-        if not objetivo:  # meta "todo" en una lista vacía: aún no hay qué medir
-            return {"tipo": lista["meta"], "actual": 0, "objetivo": 0, "porcentaje": 0, "fecha": lista["meta_fecha"],
+        actual = sum(1 for t in lista["tareas"] if t["hecha"])
+        objetivo = len(lista["tareas"])
+        if not objetivo:  # proyecto sin pendientes: aún no hay qué medir
+            return {"tipo": "todo", "actual": 0, "objetivo": 0, "porcentaje": 0, "fecha": lista["meta_fecha"],
                     "desde": lista["meta_desde"], "lograda": lista["meta_lograda"],
                     "ritmo": {"estado": "lograda" if lista["meta_lograda"] else "sin_pendientes", "falta": 0,
                               "esperado": None, "por_dia": None, "dias_quedan": None}}
-        cumplida = actual >= objetivo
-        if cumplida and not lista["meta_lograda"]:
+        if actual >= objetivo and not lista["meta_lograda"]:
             lista["meta_lograda"] = hoy.isoformat()
             self.db.editar_meta_lista(lista["id"], {"meta_lograda": lista["meta_lograda"]})
         desde = date.fromisoformat(lista["meta_desde"] or hoy.isoformat())
         limite = date.fromisoformat(lista["meta_fecha"]) if lista["meta_fecha"] else None
-        margen = self.reglas.get("metas", {}).get("margen_ritmo", 0.05)
-        ritmo = cuentas_metas.ritmo(actual, objetivo, desde, limite, hoy, margen)
+        ritmo = cuentas_metas.ritmo(actual, objetivo, desde, limite, hoy, self._margen_metas())
         if lista["meta_lograda"]:
             ritmo["estado"] = "lograda"
         return {
-            "tipo": lista["meta"],
+            "tipo": "todo",
             "actual": actual,
             "objetivo": objetivo,
-            "porcentaje": round(100 * min(1.0, actual / objetivo)) if objetivo else 0,
+            "porcentaje": round(100 * min(1.0, actual / objetivo)),
             "fecha": lista["meta_fecha"],
             "desde": lista["meta_desde"],
             "lograda": lista["meta_lograda"],
             "ritmo": ritmo,
         }
 
+    def _margen_metas(self) -> float:
+        return self.reglas.get("metas", {}).get("margen_ritmo", 0.05)
+
+    def _meta_semana(self, lista: dict, hoy: date) -> dict:
+        """Área: X horas por semana (de lunes a domingo). Se vuelve a llenar cada lunes y
+        cuenta cuántas semanas seguidas la has cumplido."""
+        objetivo = float(lista["meta_horas"] or 1)
+        lunes = hoy - timedelta(days=hoy.weekday())
+        desde = date.fromisoformat(lista["meta_desde"] or hoy.isoformat())
+        primer_lunes = desde - timedelta(days=desde.weekday())
+        por_semana: dict[date, float] = {}
+        for momento, minutos in self.db.minutos_de_lista(lista["id"], primer_lunes.isoformat()):
+            d = date.fromisoformat(momento[:10])
+            inicio = d - timedelta(days=d.weekday())
+            por_semana[inicio] = por_semana.get(inicio, 0.0) + minutos
+        actual = round(por_semana.get(lunes, 0.0) / 60, 2)
+        # Semanas seguidas cumplidas: la de ahora cuenta si ya la cumpliste; si no, no rompe la racha.
+        seguidas = 1 if actual >= objetivo else 0
+        semana = lunes - timedelta(days=7)
+        while semana >= primer_lunes and por_semana.get(semana, 0.0) / 60 >= objetivo:
+            seguidas += 1
+            semana -= timedelta(days=7)
+        # Si pusiste la meta a media semana, el ritmo de esta semana se mide desde ese día.
+        ritmo = cuentas_metas.ritmo(actual, objetivo, max(lunes, desde), lunes + timedelta(days=6), hoy, self._margen_metas())
+        return {
+            "tipo": "semana",
+            "actual": actual,
+            "objetivo": objetivo,
+            "porcentaje": round(100 * min(1.0, actual / objetivo)),
+            "fecha": None,
+            "desde": lista["meta_desde"],
+            "lograda": None,
+            "semanas_seguidas": seguidas,
+            "ritmo": ritmo,
+        }
+
     def fijar_meta_lista(self, lista_id: int, datos: dict) -> list[dict]:
-        """Pone, cambia o quita (meta = '') la meta de una lista."""
+        """Pone, cambia o quita (meta = '') la meta de una lista.
+        todo = proyecto: terminar todos sus pendientes (fecha opcional).
+        semana = área: X horas por semana (sin fecha)."""
         with self._lock:
             self._lista_existe(lista_id)
             hoy = self._ahora_dt().date()
             tipo = datos.get("meta", "")
-            if tipo not in ("", "todo", "horas"):
+            if tipo not in ("", "todo", "semana"):
                 raise ErrorJuego("Ese tipo de meta no existe.")
             if not tipo:
                 self.db.editar_meta_lista(lista_id, {"meta": "", "meta_horas": None, "meta_fecha": None, "meta_desde": None, "meta_lograda": None})
                 return self.listas_tareas()
-            horas = None
-            if tipo == "horas":
+            horas = fecha = None
+            if tipo == "semana":
                 horas = datos.get("horas")
-                if isinstance(horas, bool) or not isinstance(horas, (int, float)) or not 0 < horas <= 10000:
-                    raise ErrorJuego("Las horas de la meta deben estar entre 1 y 10000.")
+                tope = self.reglas.get("metas", {}).get("max_horas_semana", 80)
+                if isinstance(horas, bool) or not isinstance(horas, (int, float)) or not 0 < horas <= tope:
+                    raise ErrorJuego(f"Las horas por semana deben estar entre 1 y {tope:g}.")
                 horas = float(horas)
-            fecha = self._fecha(datos.get("fecha"))
-            if fecha and fecha < hoy.isoformat():
-                raise ErrorJuego("La fecha límite tiene que ser de hoy en adelante.")
+            else:
+                fecha = self._fecha(datos.get("fecha"))
+                if fecha and fecha < hoy.isoformat():
+                    raise ErrorJuego("La fecha límite tiene que ser de hoy en adelante.")
             actual = next(l for l in self.db.listas_tareas() if l["id"] == lista_id)
-            # Si solo cambias la fecha, la meta sigue contando desde el mismo día; si cambias el tipo
-            # o las horas, es una meta nueva y empieza hoy.
-            misma = actual["meta"] == tipo and (tipo == "todo" or actual["meta_horas"] == horas)
+            # Cambiar la fecha o las horas no reinicia la meta; cambiar de tipo sí (empieza hoy).
             cambios = {"meta": tipo, "meta_horas": horas, "meta_fecha": fecha}
-            if not misma:
+            if actual["meta"] != tipo:
                 cambios.update(meta_desde=hoy.isoformat(), meta_lograda=None)
             self.db.editar_meta_lista(lista_id, cambios)
             return self.listas_tareas()
