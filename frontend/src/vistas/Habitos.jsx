@@ -161,12 +161,13 @@ function Cuadrito({ h, d, cambiar, hoy, limite }) {
 // "meses" pone el nombre del mes arriba y los días de la semana a la izquierda.
 // Con "detalle(dia)" el mapa se vuelve vivo: los cuadritos cerca del mouse crecen y se hacen
 // a un lado (como una lupa), suena, queda un rastro y, si te detienes, sale una mini ventana.
-const ESPERA_MINI = 260 // ms quieto sobre un día para que salga la mini ventana
+const ESPERA_MINI = 650 // ms quieto sobre un día para que salga la mini ventana (solo fecha y %)
 const LUPA = { radio: 3.2, crece: 0.38, empuja: 0.28, elegido: 1.55 } // radio y empuje en cuadritos
 
 export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
   const [sobre, setSobre] = useState(null) // { d, x, y, abajo } en coordenadas de la pantalla
   const [mostrar, setMostrar] = useState(false)
+  const [fijo, setFijo] = useState(null) // fecha del día abierto con clic (ahí sí sale todo el detalle)
   const ultimoSonido = useRef(0)
   const caja = useRef(null)
   const centros = useRef(null)
@@ -234,6 +235,7 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
     centros.current = null
     setSobre(null)
     setMostrar(false)
+    setFijo(null)
   }
 
   function entrar(e, d) {
@@ -244,6 +246,7 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
     setSobre({ d, x: r.left + r.width / 2, y: r.top, abajo: r.bottom })
     // La mini ventana espera a que te detengas: así puedes recorrer el mapa con calma.
     setMostrar(false)
+    setFijo(null)
     clearTimeout(espera.current)
     espera.current = setTimeout(() => {
       const r2 = el.getBoundingClientRect()
@@ -255,6 +258,16 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
       ultimoSonido.current = ahora
       sfx('tic', d.avance)
     }
+  }
+  // Clic en un día: la mini ventana se abre con todo lo que hiciste (otro clic la cierra).
+  function abrirDia(e, d) {
+    clearTimeout(espera.current)
+    const r = e.currentTarget.getBoundingClientRect()
+    setSobre({ d, x: r.left + r.width / 2, y: r.top, abajo: r.bottom })
+    const abrir = fijo !== d.fecha
+    setFijo(abrir ? d.fecha : null)
+    setMostrar(!abrir ? false : true)
+    sfx(abrir ? 'abrir' : 'cerrar')
   }
   function salir(e) {
     if (!detalle) return
@@ -296,40 +309,51 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
               title={detalle || d.fuera ? undefined : `${d.fecha} · ${Math.round(d.avance * 100)}%`}
               onPointerEnter={(e) => entrar(e, d)}
               onPointerLeave={salir}
+              onClick={detalle && !d.fuera ? (e) => abrirDia(e, d) : undefined}
             />
           ))}
         </div>
       ))}
-      {sobre && mostrar && detalle && createPortal(<MiniDia {...sobre} hoy={hoy}>{detalle(sobre.d)}</MiniDia>, document.body)}
+      {sobre && (mostrar || fijo) && detalle &&
+        createPortal(
+          <MiniDia {...sobre} hoy={hoy} abierta={fijo === sobre.d.fecha}>
+            {fijo === sobre.d.fecha ? detalle(sobre.d) : null}
+          </MiniDia>,
+          document.body,
+        )}
     </div>
   )
 }
 
 // Mini ventana sobre el cuadrito: fecha, porcentaje y lo que hiciste ese día.
 // Se mueve con transform (sin fundidos) y nunca se sale de la pantalla.
-function MiniDia({ d, x, y, abajo, hoy, children }) {
-  const ancho = 192
+function MiniDia({ d, x, y, abajo, hoy, abierta, children }) {
+  const ancho = abierta ? 200 : 112
   const izq = Math.max(8, Math.min(window.innerWidth - ancho - 8, x - ancho / 2))
-  const arriba = y > 170 // si no cabe arriba, va abajo del cuadrito
+  const arriba = y > (abierta ? 170 : 70) // si no cabe arriba, va abajo del cuadrito
   const pct = Math.round(d.avance * 100)
   return (
     <div
-      className={`mini-dia ${arriba ? '' : 'abajo'}`}
+      className={`mini-dia ${arriba ? '' : 'abajo'} ${abierta ? 'abierta' : 'corta'}`}
       style={{ width: ancho, transform: `translate(${izq}px, ${arriba ? y - 10 : abajo + 10}px) translateY(${arriba ? '-100%' : '0'})`, '--flecha': `${x - izq}px` }}
       aria-hidden="true"
     >
       <div className="mini-dia-dentro">
         <div className="mini-dia-cabeza">
           <span className="mini-dia-fecha">
-            {d.fecha === hoy ? tr('Hoy') : new Date(`${d.fecha}T12:00`).toLocaleDateString(local(), { weekday: 'short', day: 'numeric', month: 'short' })}
+            {d.fecha === hoy
+              ? tr('Hoy')
+              : new Date(`${d.fecha}T12:00`).toLocaleDateString(local(), abierta ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' })}
           </span>
           <b className={`mini-dia-pct ${pct >= 100 ? 'lleno' : ''}`} style={{ '--avance': d.avance }}>
             {d.toca || pct ? `${pct}%` : '—'}
           </b>
         </div>
-        <div className="barra mini">
-          <span style={{ width: `${pct}%` }} />
-        </div>
+        {abierta && (
+          <div className="barra mini">
+            <span style={{ width: `${pct}%` }} />
+          </div>
+        )}
         {children}
       </div>
     </div>
@@ -666,14 +690,14 @@ function DetalleDia({ datos, d }) {
     <>
       <p className="mini-dia-resumen">{tr('{n} de {total} hechos', { n: hechos, total: fila.length })}</p>
       <ul className="mini-dia-lista">
-        {fila.slice(0, 4).map((x) => (
+        {fila.slice(0, 8).map((x) => (
           <li key={x.id} className={x.estado}>
             <span className="mini-dia-icono">{x.icono}</span>
             <span className="mini-dia-nombre">{x.nombre}</span>
             <span className="mini-dia-marca">{x.estado === 'parcial' ? `${Math.round(x.avance * 100)}%` : MARCAS[x.estado]}</span>
           </li>
         ))}
-        {fila.length > 4 && <li className="mini-dia-mas">{tr('y {n} más', { n: fila.length - 4 })}</li>}
+        {fila.length > 8 && <li className="mini-dia-mas">{tr('y {n} más', { n: fila.length - 8 })}</li>}
       </ul>
     </>
   )

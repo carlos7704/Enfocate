@@ -38,6 +38,35 @@ function mismoLugar(a, b) {
   return a?.tipo === b?.tipo && a?.valor === b?.valor && a?.lado === b?.lado
 }
 
+// FLIP: cada elemento empieza donde se veía ("antes", por data-valor) y se desliza a su lugar.
+const DESLIZAR = 'transform .34s cubic-bezier(.22, 1, .36, 1)'
+function deslizar(elementos, antes) {
+  const mover = []
+  for (const el of elementos) {
+    if (el.classList.contains('arrastre-fantasma')) continue
+    const a = antes.get(el.dataset.valor)
+    if (!a) continue
+    const r = el.getBoundingClientRect()
+    const dx = a.x - r.left
+    const dy = a.y - r.top
+    if (Math.abs(dx) + Math.abs(dy) < 1) continue
+    el.style.transition = 'none'
+    el.style.transform = `translate(${dx}px, ${dy}px)`
+    mover.push(el)
+  }
+  if (!mover.length) return
+  void document.body.offsetWidth
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      for (const el of mover) {
+        el.style.transition = DESLIZAR
+        el.style.transform = ''
+      }
+      setTimeout(() => mover.forEach((el) => (el.style.transition = '')), 400)
+    }),
+  )
+}
+
 export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
   const [id, setId] = useState(null)
   const [sobre, setSobre] = useState(null)
@@ -79,6 +108,7 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
         if (tipo === 'carta' && ul && !porPadre.has(ul)) porPadre.set(ul, [])
       }
       grupos = [...porPadre.entries()].map(([padre, items]) => ({ padre, items }))
+      for (const g of grupos) for (const it of g.items) it.el.style.animation = 'none'
       origen = grupos.find((g) => g.padre === nodo.parentElement)
       const yo = origen.items.findIndex((x) => x.el === nodo)
       const sig = origen.items[yo + 1] || origen.items[yo - 1]
@@ -114,6 +144,7 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
           let dy = 0
           if (h && g === origen && g.items.indexOf(it) > origen.yo) dy -= alto
           if (h && g === h.grupo && i >= h.ins) dy += alto
+          it.dy = dy
           it.el.style.transform = dy ? `translateY(${dy}px)` : ''
         })
       }
@@ -121,7 +152,9 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
       for (const g of grupos) g.padre.style.paddingBottom = h && g === h.grupo && g !== origen ? `${alto}px` : ''
       const yo = origen.items[origen.yo]
       // El hueco punteado (la fila original) viaja a donde caería.
-      yo.el.style.transform = h ? `translate(${h.left - yo.r.left}px, ${h.top - yo.r.top}px)` : ''
+      yo.dx = h ? h.left - yo.r.left : 0
+      yo.dy = h ? h.top - yo.r.top : 0
+      yo.el.style.transform = h ? `translate(${yo.dx}px, ${yo.dy}px)` : ''
     }
     const quitarHermanos = () => {
       for (const g of grupos) g.padre.style.paddingBottom = ''
@@ -161,8 +194,9 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
       const cero = fantasma.getBoundingClientRect()
       base.x = cero.left
       base.y = cero.top
-      medirGrupos()
+      // Primero se cierran los detalles abiertos (sin animar) y luego se mide, así las medidas son las reales.
       document.body.classList.add('arrastrando-algo')
+      medirGrupos()
       setId(item.id)
       sfx('carta')
       raf = requestAnimationFrame(pintar)
@@ -273,13 +307,28 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
             : { x: r.left, y: final.lado === 'antes' ? r.top - 4 : r.bottom - fantasma.offsetHeight + 4 }
       caer(destino, () => {
         if (!hueco) {
+          // A otra lista o a Hoy: las filas que quedan suben deslizándose a ocupar su lugar.
+          const tipo = nodo.dataset.soltar
+          const antes = new Map()
+          for (const g of grupos) for (const it of g.items) antes.set(it.el.dataset.valor, { x: it.r.left, y: it.r.top })
+          const padres = [...new Set(grupos.map((g) => g.padre))]
           limpiar()
-          ref.current.alSoltar(item, final)
+          let listo = false
+          const reacomodar = () => {
+            if (listo) return
+            listo = true
+            obs.disconnect()
+            const todos = document.querySelectorAll(`[data-soltar="${tipo}"]`)
+            todos.forEach((el) => (el.style.animation = 'none'))
+            deslizar(todos, antes)
+          }
+          const obs = new MutationObserver(reacomodar)
+          padres.forEach((p) => obs.observe(p, { childList: true }))
+          Promise.resolve(ref.current.alSoltar(item, final)).finally(() => setTimeout(() => (listo || obs.disconnect(), (listo = true)), 1500))
           return
         }
-        // Se deja el hueco abierto hasta que la lista se reacomoda de verdad (si no, parpadea).
-        fantasma.remove()
-        fantasma = null
+        // La carta se queda donde cayó y el hueco abierto hasta que la lista se reacomoda de verdad;
+        // entonces cada fila se desliza de donde se veía a su lugar nuevo (FLIP), sin saltos.
         const padres = [...new Set(grupos.map((g) => g.padre))]
         let listo = false
         const terminar = () => {
@@ -287,12 +336,25 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
           listo = true
           observador.disconnect()
           clearTimeout(reserva)
+          const tipo = nodo.dataset.soltar
+          const clave = (el) => el.dataset.valor
+          const antes = new Map()
+          for (const g of grupos) for (const it of g.items) antes.set(clave(it.el), { x: it.r.left + (it.dx || 0), y: it.r.top + (it.dy || 0) })
+          antes.set(String(item.id), { x: hueco.left, y: hueco.top })
+          const todos = document.querySelectorAll(`[data-soltar="${tipo}"]`)
+          // Al reacomodarse, el navegador volvería a correr la animación de entrada de cada fila
+          // (por eso "aparecían de la nada"): ya están en pantalla, así que se apaga.
+          todos.forEach((el) => (el.style.animation = 'none'))
           limpiar()
+          deslizar(todos, antes)
         }
         const observador = new MutationObserver(terminar)
         padres.forEach((p) => observador.observe(p, { childList: true }))
-        const reserva = setTimeout(terminar, 900)
-        ref.current.alSoltar(item, final)
+        const reserva = setTimeout(terminar, 2500)
+        // Si no cambió nada (o ya respondió el servidor), se termina en el siguiente cuadro.
+        Promise.resolve(ref.current.alSoltar(item, final))
+          .catch(() => {})
+          .finally(() => setTimeout(() => requestAnimationFrame(terminar), 30))
       })
     }
 

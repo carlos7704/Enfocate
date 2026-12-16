@@ -756,7 +756,7 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .detalle-pie .tarea-etiquetas:empty { display: none; }
 .tarea-caja.auto:hover .detalle-tarea, .tarea-caja.abierta .detalle-tarea, .fila-tarea:hover > .detalle-tarea { grid-template-rows: 1fr; transition-delay: .18s; }
 .tarea-caja.auto:hover .detalle-dentro, .tarea-caja.abierta .detalle-dentro, .fila-tarea:hover > .detalle-tarea .detalle-dentro { transform: none; transition-delay: .18s; }
-body.arrastrando-algo .detalle-tarea, .fila-tarea.arrastrando > .detalle-tarea { grid-template-rows: 0fr !important; }
+body.arrastrando-algo .detalle-tarea, .fila-tarea.arrastrando > .detalle-tarea { grid-template-rows: 0fr !important; transition: none !important; }
 .arrastre-fantasma .detalle-tarea { display: none; }
 @media (prefers-reduced-motion: reduce) { .detalle-tarea, .detalle-dentro { transition: none !important; } }
 .paso-actual { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; font-weight: 700; color: var(--texto, inherit); }
@@ -1901,7 +1901,7 @@ body.arrastrando-algo, body.arrastrando-algo * { cursor: grabbing !important; us
 
 /* Mapa vivo: el cuadrito crece con un rebotito, la semana se ilumina y queda un rastro. */
 .mapa-habito.vivo { position: relative; }
-.mapa-habito.vivo .mapa-dia { position: relative; transition: transform .16s cubic-bezier(.22, 1, .36, 1), box-shadow .28s; cursor: crosshair; will-change: transform; }
+.mapa-habito.vivo .mapa-dia { position: relative; transition: transform .16s cubic-bezier(.22, 1, .36, 1), box-shadow .28s; cursor: pointer; will-change: transform; }
 .mapa-habito.vivo .mapa-dia.sobre { z-index: 2; box-shadow: 0 0 0 2px var(--contorno), 0 0 0 3px var(--texto); }
 .mapa-habito.vivo .mapa-dia.rastro { animation: rastro-mapa .7s ease-out; }
 .mapa-dia.es-hoy { box-shadow: 0 0 0 2px var(--azul); }
@@ -1958,3 +1958,11 @@ body.arrastrando-algo [data-soltar="fila"]:not(.arrastre-fantasma), body.arrastr
 @media (prefers-reduced-motion: no-preference) {
   body.arrastrando-algo .fila-tarea.soltar-antes::before, body.arrastrando-algo .fila-tarea.soltar-despues::after, body.arrastrando-algo .tarjeta-tablero.soltar-antes::before, body.arrastrando-algo .hueco-tablero { display: none; }
 }
+
+/* Mini ventana corta (al detenerte): solo fecha y %. Con clic se abre la completa. */
+.mini-dia.corta .mini-dia-dentro { padding: 4px 8px 3px; border-width: 2px; border-radius: 8px; box-shadow: 0 0 0 2px var(--contorno), 0 4px 0 2px var(--contorno); }
+.mini-dia.corta .mini-dia-cabeza { align-items: center; gap: 6px; }
+.mini-dia.corta .mini-dia-fecha { font-size: .8rem; }
+.mini-dia.corta .mini-dia-pct { font-size: 1rem; }
+.mini-dia.corta .mini-dia-dentro::after { width: 8px; height: 8px; bottom: -6px; left: calc(var(--flecha) - 5px); border-width: 2px; }
+.mini-dia.corta.abajo .mini-dia-dentro::after { top: -6px; }

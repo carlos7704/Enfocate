@@ -798,15 +798,14 @@ function useArrastre(cambiar, buscar, siguiente) {
   return useArrastreFisico({
     alSoltar(t, lugar) {
       if (lugar.tipo === 'destino') {
-        if (lugar.valor === 'hoy') cambiar(`/api/tareas/${t.id}`, { hoy: true }, 'ok')
-        else cambiar(`/api/tareas/${t.id}/colocar`, { lista_id: Number(lugar.valor), antes_de: null }, 'mover')
-        return
+        if (lugar.valor === 'hoy') return cambiar(`/api/tareas/${t.id}`, { hoy: true }, 'ok')
+        return cambiar(`/api/tareas/${t.id}/colocar`, { lista_id: Number(lugar.valor), antes_de: null }, 'mover')
       }
       const otra = buscar(Number(lugar.valor))
       if (!otra) return
       const antes = lugar.lado === 'despues' ? siguiente(otra) : otra.id
       if (antes === t.id) return
-      cambiar(`/api/tareas/${t.id}/colocar`, { lista_id: otra.lista_id, antes_de: antes ?? null }, 'mover')
+      return cambiar(`/api/tareas/${t.id}/colocar`, { lista_id: otra.lista_id, antes_de: antes ?? null }, 'mover')
     },
   })
 }
