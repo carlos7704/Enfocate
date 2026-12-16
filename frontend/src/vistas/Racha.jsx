@@ -22,6 +22,12 @@ export default function Racha({ perfil }) {
                 : t('Estudia {n} min enfocado para que hoy cuente.', { n: perfil.minutos_para_racha })}
           </p>
         </div>
+        {(perfil.congeladores > 0 || perfil.radares_gratis > 0) && (
+          <div className="racha-inventario">
+            {perfil.congeladores > 0 && <span title={t('Salvan tu racha un día que no estudies')}>🧊 {perfil.congeladores}</span>}
+            {perfil.radares_gratis > 0 && <span title={t('Radares que te dio el cofre')}>📡 {perfil.radares_gratis}</span>}
+          </div>
+        )}
       </div>
       <div className="semana">
         {perfil.semana.map((d) => (

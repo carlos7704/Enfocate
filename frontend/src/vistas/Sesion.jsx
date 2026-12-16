@@ -205,9 +205,6 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
   return (
     <div className={`sesion ${distraido ? 'distraido' : ''} ${pausada || espera ? 'pausada' : ''} ${descanso ? 'en-descanso' : ''}`}>
       <div className="tarjeta reloj-tarjeta">
-        <div className="mascota-sesion">
-          <Mascota animo={animo} tamano={80} />
-        </div>
         <div className="mision">🎯 {t(estado.mision)}</div>
         {estado.tareas_hechas?.length > 0 && (
           <div className="tareas-tachadas nota">✓ {estado.tareas_hechas.join(' · ')}</div>
@@ -400,6 +397,11 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           </div>
         </div>
       )}
+
+      {/* Foco va aparte (no encima del reloj) para no tapar tu misión ni tus pasos. */}
+      <div className="mascota-sesion">
+        <Mascota animo={animo} tamano={80} />
+      </div>
 
       {tachada !== null && (
         <QueSigue texto={tachada} accion={accion} terminarAqui={terminarAqui} cerrar={() => setTachada(null)} />

@@ -1227,5 +1227,13 @@
   "¿Esta lista se termina algún día?": "这个列表会有完成的一天吗？",
   "¿Para cuándo lo quieres terminar?": "你想什么时候完成？",
   "¡Cumplida esta semana!": "本周达成！",
-  "Las horas por semana deben estar entre 1 y {n}.": "每周小时数必须在 1 到 {n} 之间。"
+  "Las horas por semana deben estar entre 1 y {n}.": "每周小时数必须在 1 到 {n} 之间。",
+  "Aún no tienes hábitos. Crea uno pequeño en Planear → Hábitos.": "你还没有习惯。在 规划 → 习惯 里建一个小习惯吧。",
+  "Días seguidos cumpliendo todos tus hábitos": "连续完成所有习惯的天数",
+  "Menos": "少",
+  "Más": "多",
+  "Otro": "其他",
+  "Otro número": "其他数字",
+  "Subir dificultad": "提高难度",
+  "de tus hábitos en 30 días": "30 天内的习惯完成度"
 }

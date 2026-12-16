@@ -1227,5 +1227,13 @@
   "¿Esta lista se termina algún día?": "Cette liste se terminera-t-elle un jour ?",
   "¿Para cuándo lo quieres terminar?": "Pour quand veux-tu le terminer ?",
   "¡Cumplida esta semana!": "Atteint cette semaine !",
-  "Las horas por semana deben estar entre 1 y {n}.": "Les heures par semaine doivent être entre 1 et {n}."
+  "Las horas por semana deben estar entre 1 y {n}.": "Les heures par semaine doivent être entre 1 et {n}.",
+  "Aún no tienes hábitos. Crea uno pequeño en Planear → Hábitos.": "Tu n'as pas encore d'habitudes. Crée-en une petite dans Planifier → Habitudes.",
+  "Días seguidos cumpliendo todos tus hábitos": "Jours d'affilée avec toutes tes habitudes",
+  "Menos": "Moins",
+  "Más": "Plus",
+  "Otro": "Autre",
+  "Otro número": "Un autre nombre",
+  "Subir dificultad": "Augmenter la difficulté",
+  "de tus hábitos en 30 días": "de tes habitudes en 30 jours"
 }

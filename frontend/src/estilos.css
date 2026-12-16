@@ -225,7 +225,7 @@ main { max-width: min(1240px, 94vw); margin: 0 auto; padding: 18px 24px 60px; }
 .reloj-tarjeta { text-align: center; padding: 30px 28px; transition: border-color .3s; }
 .sesion.distraido .reloj-tarjeta { border-color: var(--rojo); animation: alarma 1s ease-in-out infinite; }
 .sesion.pausada .reloj-tarjeta { border-color: var(--naranja); }
-.mision { position: relative; color: var(--suave); font-size: 1.1rem; font-weight: 800; }
+.mision { position: relative; color: var(--suave); font-size: 1.1rem; font-weight: 800; max-width: 100%; overflow-wrap: anywhere; }
 .mision.grande { font-size: 1.3rem; color: var(--texto); }
 .reloj { position: relative; font-family: var(--pixel); font-size: clamp(2.6rem, 9vw, 4.6rem); color: var(--texto); line-height: 1; text-shadow: 0 5px 0 #0006; font-variant-numeric: tabular-nums; }
 .sesion.distraido .reloj { color: var(--rojo); }
@@ -249,7 +249,8 @@ main { max-width: min(1240px, 94vw); margin: 0 auto; padding: 18px 24px 60px; }
 .articulos-sesion .icono-art { font-size: 1.7rem; }
 .articulos-sesion small { color: var(--oro); font-size: .8rem; font-weight: 900; }
 .articulos-sesion button:disabled small { color: #52656d; font-weight: 700; }
-.mascota-sesion { position: absolute; top: 12px; right: 16px; z-index: 2; }
+.mascota-sesion { display: flex; justify-content: center; align-items: flex-end; padding-top: 8px; }
+.mascota-sesion .mascota-globo { white-space: normal; max-width: 260px; text-align: center; }
 
 /* Anillo de progreso alrededor del reloj */
 .anillo { --t: clamp(250px, 52vw, 360px); position: relative; width: var(--t); height: var(--t); margin: 14px auto; display: grid; place-items: center; }
@@ -691,7 +692,7 @@ main.sacudida-suave { animation: sacudida-suave .3s; }
 .tarea { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: var(--panel-2); border: 2px solid transparent; border-radius: 16px; animation: aparece .3s both; transition: border-color .15s, transform .2s var(--rebote); }
 .tarea:hover { border-color: var(--borde-2); }
 .tarea.en-curso { border-color: var(--oro); }
-.tarea-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; cursor: default; }
+.tarea-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; font-weight: 800; cursor: default; }
 .tarea-texto small { color: var(--suave); font-weight: 600; }
 .tarea.hecha .tarea-texto { color: var(--suave); text-decoration: line-through; text-decoration-thickness: 2px; }
 .tarea-edicion { flex: 1; }
@@ -738,16 +739,26 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .tarea-caja > .tarea { position: relative; z-index: 1; }
 .chip-tarea.pulsable { cursor: pointer; }
 .chip-tarea.pulsable:hover { border-color: var(--azul); color: var(--azul); }
-.pasos-mini { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1); }
-.pasos-mini > div { overflow: hidden; min-height: 0; }
-.pasos-mini ul { list-style: none; margin: 0; padding: 8px 12px 10px 48px; display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); border-radius: 0 0 16px 16px; margin-top: -10px; padding-top: 16px; transform: translateY(-8px); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
-.pasos-mini li { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .95rem; }
-.pasos-mini li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.pasos-mini li.hecho span { color: var(--suave); text-decoration: line-through; }
-.pasos-mini li.hecho .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); }
-.tarea-caja.auto:hover .pasos-mini, .tarea-caja.abierta .pasos-mini { grid-template-rows: 1fr; }
-.tarea-caja.auto:hover .pasos-mini ul, .tarea-caja.abierta .pasos-mini ul { transform: none; }
-@media (prefers-reduced-motion: reduce) { .pasos-mini, .pasos-mini ul { transition: none; } }
+.detalle-tarea { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1); cursor: default; }
+.detalle-tarea > div { overflow: hidden; min-height: 0; }
+.detalle-dentro { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px 48px; transform: translateY(-6px); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.tarea-caja .detalle-dentro { background: var(--panel-2); border-radius: 0 0 16px 16px; margin-top: -10px; padding-top: 18px; }
+.fila-tarea { flex-wrap: wrap; row-gap: 0; }
+.fila-tarea > .detalle-tarea { flex-basis: 100%; }
+.fila-tarea .detalle-dentro { padding: 6px 8px 4px 64px; }
+.detalle-notas { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--suave); font-weight: 600; font-size: .92rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.detalle-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.detalle-pasos li { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .95rem; }
+.detalle-pasos li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.detalle-pasos li.hecho span { color: var(--suave); text-decoration: line-through; }
+.detalle-pasos li.hecho .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); }
+.detalle-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.detalle-pie .tarea-etiquetas:empty { display: none; }
+.tarea-caja.auto:hover .detalle-tarea, .tarea-caja.abierta .detalle-tarea, .fila-tarea:hover > .detalle-tarea { grid-template-rows: 1fr; transition-delay: .18s; }
+.tarea-caja.auto:hover .detalle-dentro, .tarea-caja.abierta .detalle-dentro, .fila-tarea:hover > .detalle-tarea .detalle-dentro { transform: none; transition-delay: .18s; }
+body.arrastrando-algo .detalle-tarea, .fila-tarea.arrastrando > .detalle-tarea { grid-template-rows: 0fr !important; }
+.arrastre-fantasma .detalle-tarea { display: none; }
+@media (prefers-reduced-motion: reduce) { .detalle-tarea, .detalle-dentro { transition: none !important; } }
 .paso-actual { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; font-weight: 700; color: var(--texto, inherit); }
 .paso-actual b { font-family: var(--pixel); font-weight: 400; color: var(--oro); }
 .paso-actual.listo { color: var(--verde); }
@@ -778,7 +789,7 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .fila-tarea .tarea-texto { flex: 1 1 auto; }
 .fila-tarea.elegida { border-color: var(--azul); box-shadow: 0 0 0 2px var(--azul); }
 .fila-tarea .asa { color: var(--borde-2); font-weight: 900; letter-spacing: -3px; cursor: grab; user-select: none; padding: 0 2px; }
-.fila-tarea.arrastrando { transform: rotate(-1.5deg) scale(.98); border-color: var(--oro); }
+
 .fila-tarea.soltar-antes::before, .fila-tarea.soltar-despues::after { content: ''; position: absolute; left: 10px; right: 10px; height: 4px; border-radius: 3px; background: var(--oro); pointer-events: none; }
 .fila-tarea.soltar-antes::before { top: -7px; }
 .fila-tarea.soltar-despues::after { bottom: -7px; }
@@ -829,7 +840,7 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .tarjeta-tablero:hover { border-color: var(--borde-2); }
 .tarjeta-tablero.elegida { border-color: var(--azul); }
 .tarjeta-tablero.en-curso { border-color: var(--oro); }
-.tarjeta-tablero.arrastrando { transform: rotate(-3deg); border-color: var(--oro); }
+
 .tarjeta-tablero.hecha .tarjeta-texto { color: var(--suave); text-decoration: line-through; }
 .tarjeta-tablero.soltar-antes::before { content: ''; position: absolute; left: 6px; right: 6px; top: -7px; height: 4px; border-radius: 3px; background: var(--oro); }
 .tarjeta-texto { font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
@@ -851,6 +862,7 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .listas-lado nav { display: flex; flex-direction: column; gap: 8px; }
 .listas-lado nav button { display: flex; justify-content: space-between; gap: 8px; text-align: left; text-transform: none; letter-spacing: 0; }
 .listas-lado nav button b { color: var(--azul); }
+.listas-lado nav button.activo b { color: inherit; }
 .listas-lado .fila input { flex: 1; width: auto; min-width: 0; }
 .hechas { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .hechas .lista-tareas { width: 100%; }
@@ -1111,7 +1123,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 /* ---------- Tamaños de pantalla ---------- */
 @media (min-width: 1280px) {
-  .sesion { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-areas: 'reloj ind' 'reloj tienda' 'acc tienda'; grid-template-rows: auto 1fr auto; gap: 18px; }
+  .sesion { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-areas: 'reloj ind' 'reloj tienda' 'reloj masc' 'acc masc'; grid-template-rows: auto auto 1fr auto; gap: 18px; }
+  .mascota-sesion { grid-area: masc; align-self: start; padding-top: 24px; }
   .reloj-tarjeta { grid-area: reloj; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: min(64vh, 700px); }
   .anillo { --t: clamp(340px, 30vw, 540px); }
   .indicadores { grid-area: ind; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
@@ -1816,3 +1829,33 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .meta-metrica b { color: var(--texto); }
 .meta-metrica em { font-style: normal; margin-left: auto; }
 .meta-metrica .nota { margin: 0; }
+
+/* Arrastrar con física (arrastre.js): la carta que agarras flota opaca sobre todo; su lugar queda como hueco. */
+.arrastre-fantasma { position: fixed !important; left: 0 !important; top: 0 !important; margin: 0 !important; z-index: 9999; pointer-events: none; cursor: grabbing; box-shadow: 0 18px 36px #000a, 0 0 0 3px var(--oro) !important; will-change: transform; transition: none !important; animation: none !important; list-style: none; }
+.arrastre-fantasma::before, .arrastre-fantasma::after { display: none !important; }
+body.arrastrando-algo, body.arrastrando-algo * { cursor: grabbing !important; user-select: none; }
+.fila-tarea.arrastrando, .tarjeta-tablero.arrastrando { transform: none; border-style: dashed; border-color: var(--borde-2); background: transparent; box-shadow: none; }
+.fila-tarea.arrastrando > *, .tarjeta-tablero.arrastrando > * { visibility: hidden; }
+.fila-tarea[data-soltar], .tarjeta-tablero[data-soltar] { touch-action: none; }
+.detalle-pie .tarea-etiquetas { flex: 0 1 auto; flex-wrap: wrap; }
+
+/* Inventario chiquito junto a la racha (antes era una caja aparte en Estudiar). */
+.racha-cabeza { position: relative; }
+.racha-inventario { margin-left: auto; display: flex; flex-direction: column; gap: 4px; align-self: flex-start; }
+.racha-inventario span { font-family: var(--pixel); font-size: 1.1rem; padding: 1px 8px; border-radius: 8px; background: var(--panel-2); border: 2px solid var(--borde); white-space: nowrap; cursor: help; }
+/* Número propio al final de los botones de minutos/pomodoros. */
+.minutos .otro-numero { width: 86px; flex: 0 0 86px; text-align: center; font-size: 1rem; }
+.minutos .otro-numero.activo { border-color: var(--azul); }
+/* Hábitos en Estudiar: tarjeta con el mapa de constancia y lo de hoy. */
+.habitos-hoy.compacto { margin: 0; padding: 18px 20px; background: var(--panel); }
+.habitos-hoy.compacto h3 { font-size: 1.35rem; }
+.habitos-hoy.compacto .habitos-hoy-lista { grid-template-columns: 1fr; }
+.constancia { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.constancia-datos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; color: var(--suave); }
+.constancia-datos b { font-family: var(--pixel); font-weight: 400; font-size: 1.5rem; color: var(--verde); }
+.constancia-leyenda { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 0; font-size: .8rem; }
+.constancia-leyenda .mapa-dia { width: 11px; height: 11px; }
+.mapa-habito.lleno { gap: 3px; overflow: visible; justify-content: flex-end; }
+.mapa-habito.lleno .mapa-semana { flex: 0 1 20px; min-width: 0; gap: 3px; }
+.mapa-habito.lleno .mapa-dia { width: 100%; height: auto; aspect-ratio: 1; border-radius: 3px; }
+.mapa-dia.antes { background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-color: transparent; }

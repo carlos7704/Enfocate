@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sfx } from '../sonido.js'
 import { celebrarTarea } from '../efectos.js'
 import { modoSesion } from '../arranque.js'
+import { useArrastreFisico } from '../arrastre.js'
 import Icono from '../Icono.jsx'
 import { Etiquetas, CampoQueGuarda } from './Pendientes.jsx'
 // En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
@@ -13,42 +14,36 @@ const HECHAS_A_LA_VISTA = 8
 // Tablero de una lista: los mismos pendientes, como cartas que avanzan por columnas.
 // Soltar en Hecho la tacha; ▶ empieza la sesión y la pasa a Haciendo.
 export default function Tablero({ lista, cambiar, empezar, elegidaId, alElegir }) {
-  const [arrastrando, setArrastrando] = useState(null)
-  const [marca, setMarca] = useState(null) // { columna, antes }  antes = id de la carta o null (al final)
   const [nuevaColumna, setNuevaColumna] = useState(null)
   const [verTodasHechas, setVerTodasHechas] = useState(false)
   const pomodoro = modoSesion() === 'pomodoro'
+  const deColumna = (colId) => lista.tareas.filter((t) => t.columna === colId)
 
-  const terminar = () => {
-    setArrastrando(null)
-    setMarca(null)
+  // Dónde caería la carta: { columna, antes } (antes = id de la carta o null = al final).
+  function destinoDe(lugar) {
+    if (!lugar) return null
+    if (lugar.tipo === 'columna') return { columna: Number(lugar.valor), antes: null }
+    const otra = lista.tareas.find((x) => x.id === Number(lugar.valor))
+    if (!otra) return null
+    const cartas = deColumna(otra.columna)
+    const i = cartas.findIndex((x) => x.id === otra.id)
+    return { columna: otra.columna, antes: lugar.lado === 'antes' ? otra.id : cartas[i + 1]?.id ?? null }
   }
 
-  async function soltar(e, col) {
-    e.preventDefault()
-    const id = arrastrando
-    const antes = marca?.columna === col.id ? marca.antes : null
-    terminar()
-    if (id === null) return
-    const t = lista.tareas.find((x) => x.id === id)
-    if (!t || (t.columna === col.id && (antes === null || antes === id))) return
-    if (col.tipo === 'hecho' && !t.hecha) {
-      const carta = document.querySelector(`[data-carta="${id}"]`)
-      sfx('tarea')
-      if (carta) celebrarTarea(carta, { listaCompleta: lista.tareas.filter((x) => !x.hecha).length === 1 })
-    }
-    await cambiar(`/api/tareas/${id}/columna`, { columna_id: col.id, antes_de: antes }, col.tipo === 'hecho' ? null : 'mover')
-  }
-
-  function sobreCarta(e, col, cartas, t) {
-    if (arrastrando === null) return
-    e.preventDefault()
-    e.stopPropagation()
-    const r = e.currentTarget.getBoundingClientRect()
-    const i = cartas.findIndex((x) => x.id === t.id)
-    const antes = e.clientY < r.top + r.height / 2 ? t.id : cartas[i + 1]?.id ?? null
-    if (marca?.columna !== col.id || marca?.antes !== antes) setMarca({ columna: col.id, antes })
-  }
+  const arrastre = useArrastreFisico({
+    async alSoltar(t, lugar) {
+      const d = destinoDe(lugar)
+      const col = d && lista.columnas.find((c) => c.id === d.columna)
+      if (!col || (t.columna === col.id && (d.antes === null || d.antes === t.id))) return
+      if (col.tipo === 'hecho' && !t.hecha) {
+        const carta = document.querySelector(`[data-carta="${t.id}"]`)
+        sfx('tarea')
+        if (carta) celebrarTarea(carta, { listaCompleta: lista.tareas.filter((x) => !x.hecha).length === 1 })
+      }
+      await cambiar(`/api/tareas/${t.id}/columna`, { columna_id: col.id, antes_de: d.antes }, col.tipo === 'hecho' ? null : 'mover')
+    },
+  })
+  const marca = destinoDe(arrastre.sobre)
 
   return (
     <div className="tablero">
@@ -62,12 +57,8 @@ export default function Tablero({ lista, cambiar, empezar, elegidaId, alElegir }
           <section
             key={col.id}
             className={`columna-tablero ${esHecho ? 'hecho' : ''} ${aqui ? 'destino' : ''} ${lleno ? 'llena' : ''}`}
-            onDragOver={(e) => {
-              if (arrastrando === null) return
-              e.preventDefault()
-              if (!aqui) setMarca({ columna: col.id, antes: null })
-            }}
-            onDrop={(e) => soltar(e, col)}
+            data-soltar="columna"
+            data-valor={col.id}
           >
             <CabezaColumna col={col} n={todas.length} lleno={lleno} cambiar={cambiar} puedeBorrar={!esHecho && lista.columnas.filter((c) => c.tipo !== 'hecho').length > 1} />
             <ul>
@@ -76,17 +67,11 @@ export default function Tablero({ lista, cambiar, empezar, elegidaId, alElegir }
                   key={t.id}
                   data-carta={t.id}
                   className={`tarjeta-tablero ${t.hecha ? 'hecha' : ''} ${t.en_curso ? 'en-curso' : ''} ${t.id === elegidaId ? 'elegida' : ''} ${
-                    arrastrando === t.id ? 'arrastrando' : ''
+                    arrastre.id === t.id ? 'arrastrando' : ''
                   } ${aqui && marca.antes === t.id ? 'soltar-antes' : ''}`}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = 'move'
-                    e.dataTransfer.setData('text/plain', String(t.id))
-                    setArrastrando(t.id)
-                    sfx('carta')
-                  }}
-                  onDragEnd={terminar}
-                  onDragOver={(e) => sobreCarta(e, col, cartas, t)}
+                  onPointerDown={(e) => arrastre.agarrar(e, t)}
+                  data-soltar="carta"
+                  data-valor={t.id}
                   onClick={(e) => {
                     e.stopPropagation()
                     alElegir(t.id)

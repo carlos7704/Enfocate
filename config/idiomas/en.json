@@ -1227,5 +1227,13 @@
   "¿Esta lista se termina algún día?": "Will this list ever be finished?",
   "¿Para cuándo lo quieres terminar?": "When do you want to finish it?",
   "¡Cumplida esta semana!": "Done this week!",
-  "Las horas por semana deben estar entre 1 y {n}.": "Hours per week must be between 1 and {n}."
+  "Las horas por semana deben estar entre 1 y {n}.": "Hours per week must be between 1 and {n}.",
+  "Aún no tienes hábitos. Crea uno pequeño en Planear → Hábitos.": "You don't have habits yet. Create a small one in Plan → Habits.",
+  "Días seguidos cumpliendo todos tus hábitos": "Days in a row doing all your habits",
+  "Menos": "Less",
+  "Más": "More",
+  "Otro": "Other",
+  "Otro número": "Another number",
+  "Subir dificultad": "Raise difficulty",
+  "de tus hábitos en 30 días": "of your habits in 30 days"
 }

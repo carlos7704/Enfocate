@@ -153,23 +153,30 @@ function Cuadrito({ h, d, cambiar, hoy, limite }) {
   )
 }
 
-function Mapa({ h }) {
-  // Columnas = semanas, filas = días (lunes arriba).
+// Mapa tipo GitHub: columnas = semanas, filas = días (lunes arriba). "dias" es la lista de días
+// con { fecha, avance 0..1, fuera, descanso, toca }. Con "maximo" se ven solo las últimas semanas.
+// Con "lleno" se ven siempre las últimas "maximo" semanas a todo lo ancho (como en GitHub),
+// aunque el hábito sea nuevo: lo de antes queda como cuadritos vacíos por llenar.
+export function Mapa({ h, dias, maximo, lleno, hoy }) {
+  const lista = dias || h.historial
   const semanas = []
-  for (let i = 0; i < h.historial.length; i += 7) semanas.push(h.historial.slice(i, i + 7))
-  // Sin semanas vacías de antes de crear el hábito (pero al menos 12 para que se vea como mapa).
-  const primera = semanas.findIndex((s) => s.some((d) => !d.fuera))
-  semanas.splice(0, Math.max(0, Math.min(primera, semanas.length - 12)))
+  for (let i = 0; i < lista.length; i += 7) semanas.push(lista.slice(i, i + 7))
+  if (!lleno) {
+    // Sin semanas vacías de antes de crear el hábito (pero al menos 12 para que se vea como mapa).
+    const primera = semanas.findIndex((s) => s.some((d) => !d.fuera))
+    semanas.splice(0, Math.max(0, Math.min(primera, semanas.length - 12)))
+  }
+  if (maximo && semanas.length > maximo) semanas.splice(0, semanas.length - maximo)
   return (
-    <div className="mapa-habito" aria-label={tr('Últimos meses')}>
+    <div className={`mapa-habito ${lleno ? 'lleno' : ''}`} aria-label={tr('Últimos meses')}>
       {semanas.map((s, i) => (
         <div key={i} className="mapa-semana">
           {s.map((d) => (
             <span
               key={d.fecha}
-              className={`mapa-dia ${d.fuera ? 'fuera' : ''} ${d.descanso ? 'descanso' : ''} ${!d.toca ? 'libre' : ''}`}
+              className={`mapa-dia ${d.fuera ? (lleno && hoy && d.fecha <= hoy ? 'antes' : 'fuera') : ''} ${d.descanso ? 'descanso' : ''} ${!d.toca ? 'libre' : ''}`}
               style={{ '--avance': d.avance }}
-              title={d.fecha}
+              title={d.fuera ? undefined : `${d.fecha} · ${Math.round(d.avance * 100)}%`}
             />
           ))}
         </div>
@@ -395,6 +402,8 @@ export default function Habitos({ datos, cambiar }) {
 
       {form && <FormHabito key={form.id || 'nuevo'} inicial={form.id ? form : null} cambiar={cambiar} cerrar={() => setForm(null)} />}
 
+      {habitos.length > 0 && <MapaConstancia datos={datos} maximo={30} />}
+
       {habitos.length > 0 && (
         <>
           <div className="fila-habito-linea cabeza-semana">
@@ -446,25 +455,90 @@ export default function Habitos({ datos, cambiar }) {
   )
 }
 
+// Constancia de todos tus hábitos juntos: cada día, qué parte de lo que tocaba hiciste.
+export function constancia(datos) {
+  const porDia = new Map()
+  for (const h of datos.habitos) {
+    const semanal = h.frecuencia === 'semana' // "3 veces por semana": ningún día en concreto le toca
+    for (const d of h.historial) {
+      const toca = d.toca && !semanal
+      const x = porDia.get(d.fecha) || { fecha: d.fecha, suma: 0, n: 0, fuera: true, futuro: d.fecha > datos.hoy }
+      if (!d.fuera) x.fuera = false
+      if (!d.fuera && toca && !d.descanso) {
+        x.suma += Math.min(1, d.avance)
+        x.n += 1
+      } else if (!d.fuera && d.avance > 0) {
+        x.extra = Math.max(x.extra || 0, Math.min(1, d.avance)) // lo que hiciste sin que tocara también se ve
+      }
+      porDia.set(d.fecha, x)
+    }
+  }
+  const dias = [...porDia.values()]
+    .sort((a, b) => (a.fecha < b.fecha ? -1 : 1))
+    .map((x) => ({ fecha: x.fecha, fuera: x.fuera || x.futuro, toca: x.n > 0, descanso: false, avance: x.n ? Math.min(1, x.suma / x.n) : x.extra || 0 }))
+  const ultimos = dias.filter((d) => !d.fuera && d.toca && d.fecha <= datos.hoy).slice(-30)
+  const porcentaje = ultimos.length ? Math.round((100 * ultimos.reduce((a, d) => a + d.avance, 0)) / ultimos.length) : 0
+  // Días seguidos con todo lo que tocaba hecho (hoy cuenta si ya lo completaste; si no, no rompe).
+  let seguidos = 0
+  for (let i = dias.length - 1; i >= 0; i--) {
+    const d = dias[i]
+    if (d.fuera || d.fecha > datos.hoy) continue
+    if (!d.toca) continue
+    if (d.avance >= 1) seguidos += 1
+    else if (d.fecha === datos.hoy) continue
+    else break
+  }
+  return { dias, porcentaje, seguidos }
+}
+
+export function MapaConstancia({ datos, maximo = 20 }) {
+  if (!datos?.habitos.length) return null
+  const c = constancia(datos)
+  return (
+    <div className="constancia">
+      <div className="constancia-datos">
+        <span>
+          <b>{c.porcentaje}%</b> {tr('de tus hábitos en 30 días')}
+        </span>
+        {c.seguidos > 0 && (
+          <span className="chip-tarea racha-semanas" title={tr('Días seguidos cumpliendo todos tus hábitos')}>
+            🔥 {tr('{n} días', { n: c.seguidos })}
+          </span>
+        )}
+      </div>
+      <Mapa dias={c.dias} maximo={maximo} lleno hoy={datos.hoy} />
+      <div className="constancia-leyenda nota">
+        {tr('Menos')}
+        {[0, 0.34, 0.67, 1].map((a) => (
+          <span key={a} className="mapa-dia" style={{ '--avance': a }} />
+        ))}
+        {tr('Más')}
+      </div>
+    </div>
+  )
+}
+
 // Tira de hábitos de hoy dentro de "Hoy": marcar sin cambiar de pantalla.
-export function HabitosDeHoy({ datos, cambiar, verTodos }) {
+export function HabitosDeHoy({ datos, cambiar, verTodos, conMapa, compacto }) {
   const refs = useRef({})
   if (!datos) return null
   const deHoy = datos.habitos.filter((h) => h.toca_hoy && !h.hoy.descanso)
-  if (!deHoy.length) return null
+  if (!deHoy.length && !conMapa) return null
   const marcar = async (h, valor) => {
     const r = await cambiar(`/api/habitos/${h.id}/marcar`, { fecha: datos.hoy, valor }, valor >= h.meta ? 'tarea' : 'click')
     const ahora = r?.habitos.find((x) => x.id === h.id)
     if (ahora?.hoy.hecho && !h.hoy.hecho && refs.current[h.id]) celebrarTarea(refs.current[h.id])
   }
   return (
-    <div className="habitos-hoy">
+    <div className={`habitos-hoy ${compacto ? 'compacto tarjeta' : ''}`}>
       <h3>
         🔥 {tr('Hábitos de hoy')} <small className="nota">{tr('{n} de {total}', { n: datos.hechos_hoy, total: datos.tocan_hoy })}</small>
         <button className="chico enlace" data-sfx="tab" onClick={verTodos}>
           {tr('Ver todos')}
         </button>
       </h3>
+      {conMapa && <MapaConstancia datos={datos} maximo={compacto ? 17 : 26} />}
+      {conMapa && !datos.habitos.length && <p className="nota">{tr('Aún no tienes hábitos. Crea uno pequeño en Planear → Hábitos.')}</p>}
       <div className="habitos-hoy-lista">
         {deHoy.map((h) => (
           <div key={h.id} ref={(el) => (refs.current[h.id] = el)} className={`habito-hoy ${h.hoy.hecho ? 'hecho' : ''}`}>
