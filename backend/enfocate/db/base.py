@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS tareas (
     hoy TEXT,                         -- fecha (AAAA-MM-DD) en que la pusiste en "Hoy"
     fecha_limite TEXT,                -- AAAA-MM-DD (opcional)
     repetir TEXT NOT NULL DEFAULT '', -- '' | diario | laborables | semanal
-    tomates INTEGER DEFAULT 0         -- pomodoros terminados con esta tarea
+    tomates INTEGER DEFAULT 0,        -- pomodoros terminados con esta tarea
+    notas TEXT NOT NULL DEFAULT ''    -- notas y material (página, capítulo, enlace)
 );
 CREATE TABLE IF NOT EXISTS pasos_tarea (
     id INTEGER PRIMARY KEY AUTOINCREMENT,  -- pasos pequeños dentro de un pendiente
@@ -131,6 +132,7 @@ class BaseDatos:
                 ("fecha_limite", "TEXT"),
                 ("repetir", "TEXT NOT NULL DEFAULT ''"),
                 ("tomates", "INTEGER DEFAULT 0"),
+                ("notas", "TEXT NOT NULL DEFAULT ''"),
             ):
                 if columna not in columnas:
                     self._con.execute(f"ALTER TABLE tareas ADD COLUMN {columna} {tipo}")
@@ -254,6 +256,19 @@ class BaseDatos:
             return
         ids[i], ids[j] = ids[j], ids[i]
         with self._lock:
+            for orden, ident in enumerate(ids, start=1):
+                self._con.execute("UPDATE tareas SET orden = ? WHERE id = ?", (orden, ident))
+            self._con.commit()
+
+    def colocar_tarea(self, tarea_id: int, lista_id: int, antes_de: int | None) -> None:
+        """Pone la tarea en esa lista, justo antes de otra (o al final si antes_de es None)."""
+        ids = [f["id"] for f in self._consultar(
+            "SELECT id FROM tareas WHERE lista_id = ? AND id != ? ORDER BY orden, id", (lista_id, tarea_id)
+        )]
+        i = ids.index(antes_de) if antes_de in ids else len(ids)
+        ids.insert(i, tarea_id)
+        with self._lock:
+            self._con.execute("UPDATE tareas SET lista_id = ? WHERE id = ?", (lista_id, tarea_id))
             for orden, ident in enumerate(ids, start=1):
                 self._con.execute("UPDATE tareas SET orden = ? WHERE id = ?", (orden, ident))
             self._con.commit()

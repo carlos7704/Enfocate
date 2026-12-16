@@ -9,7 +9,7 @@ import { t } from '../idioma.js'
 const OPCIONES = [
   ['inicio', 'Iniciar'],
   ['empezar', 'Empezar ya'],
-  ['pendientes', 'Pendientes'],
+  ['pendientes', 'Planear'],
   ['tienda', 'Tienda'],
   ['historial', 'Historial'],
   ['metricas', 'Métricas'],

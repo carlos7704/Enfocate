@@ -89,6 +89,11 @@ class NuevaTarea(BaseModel):
     pasos: str = Field("", max_length=5000)
 
 
+class Colocar(BaseModel):
+    lista_id: int
+    antes_de: int | None = None
+
+
 class Direccion(BaseModel):
     direccion: int
 
@@ -294,6 +299,10 @@ def crear_app(
     @app.post("/api/tareas/{tarea_id}/mover")
     def mover_tarea(tarea_id: int, datos: Direccion):
         return accion(c.mover_tarea, tarea_id, datos.direccion)
+
+    @app.post("/api/tareas/{tarea_id}/colocar")
+    def colocar_tarea(tarea_id: int, datos: Colocar):
+        return accion(c.colocar_tarea, tarea_id, datos.lista_id, datos.antes_de)
 
     @app.post("/api/tareas/{tarea_id}/pasos")
     def agregar_pasos(tarea_id: int, datos: dict):

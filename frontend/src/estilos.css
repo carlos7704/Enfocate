@@ -765,7 +765,57 @@ button.icono { min-width: 34px; padding-left: 0; padding-right: 0; display: grid
 .que-sigue .acciones { justify-content: flex-end; }
 @media (max-width: 900px) { .tarea-detalle { grid-template-columns: 1fr; padding-left: 4px; } }
 .pendientes.compacto .tarea { padding: 7px 8px; }
-.pendientes-vista { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.pendientes-vista { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; min-height: 100%; }
+.pendientes-vista.con-panel { grid-template-columns: 210px minmax(0, 1fr) 350px; }
+.pendientes-centro { min-width: 0; min-height: 100%; }
+.listas-lado nav button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.listas-titulo { margin: 6px 2px 0; font-family: var(--pixel); font-weight: 400; font-size: 1.05rem; letter-spacing: 2px; color: var(--suave); text-transform: uppercase; }
+.listas-lado nav button.destino { --b-borde: var(--oro); outline: 3px dashed var(--oro); outline-offset: 2px; }
+.nueva-tarea.simple input { padding: 12px 14px; }
+.fila-tarea { cursor: pointer; position: relative; }
+.fila-tarea .tarea-texto { cursor: pointer; }
+.fila-tarea .tarea-etiquetas { flex: 0 0 auto; }
+.fila-tarea .tarea-texto { flex: 1 1 auto; }
+.fila-tarea.elegida { border-color: var(--azul); box-shadow: 0 0 0 2px var(--azul); }
+.fila-tarea .asa { color: var(--borde-2); font-weight: 900; letter-spacing: -3px; cursor: grab; user-select: none; padding: 0 2px; }
+.fila-tarea.arrastrando { transform: rotate(-1.5deg) scale(.98); border-color: var(--oro); }
+.fila-tarea.soltar-antes::before, .fila-tarea.soltar-despues::after { content: ''; position: absolute; left: 10px; right: 10px; height: 4px; border-radius: 3px; background: var(--oro); pointer-events: none; }
+.fila-tarea.soltar-antes::before { top: -7px; }
+.fila-tarea.soltar-despues::after { bottom: -7px; }
+.pendientes-cabeza h1 .icono { margin-left: 6px; font-size: 1rem; vertical-align: middle; }
+.pendientes-cabeza .renombrar { flex: 1; font-family: var(--pixel); font-size: 1.8rem; padding: 4px 10px; }
+.grupo-proximos h3 { margin: 6px 0 8px; font-family: var(--pixel); font-weight: 400; color: var(--suave); }
+.panel-tarea { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 140px); overflow-y: auto; animation: entra-lado .45s cubic-bezier(.22, 1, .36, 1) both; }
+.panel-tarea section { display: flex; flex-direction: column; gap: 8px; }
+.panel-tarea h4 { margin: 0; font-family: var(--pixel); font-weight: 400; font-size: 1.05rem; letter-spacing: 1.5px; color: var(--suave); text-transform: uppercase; }
+.panel-tarea .sub { font-weight: 800; font-size: .85rem; color: var(--suave); }
+.panel-cabeza { display: flex; gap: 8px; align-items: flex-start; }
+.panel-tarea .panel-titulo, .panel-tarea .panel-pasos li textarea { field-sizing: content; resize: none; overflow: hidden; min-height: 0; width: auto; }
+.panel-titulo { flex: 1; min-width: 0; font-family: var(--pixel); font-size: 1.6rem; line-height: 1.1; padding: 4px 8px; background: transparent; border-color: transparent; }
+.panel-titulo:hover, .panel-titulo:focus { background: var(--panel-2); border-color: var(--borde); }
+.panel-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.panel-pasos li { display: flex; align-items: center; gap: 8px; }
+.panel-pasos li textarea { flex: 1; min-width: 0; width: auto; padding: 4px 8px; background: transparent; border-color: transparent; font-weight: 700; }
+.panel-pasos li textarea:hover, .panel-pasos li textarea:focus { background: var(--panel-2); border-color: var(--borde); }
+.panel-pasos li.hecho textarea { color: var(--suave); text-decoration: line-through; }
+.panel-pasos li.hecho .casilla { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); }
+.panel-tarea .fila { display: flex; gap: 6px; align-items: center; }
+.panel-tarea .fila input { flex: 1; min-width: 0; width: auto; padding: 6px 10px; }
+.segmentos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.segmentos button { text-transform: none; letter-spacing: 0; min-width: 44px; }
+.segmentos button.activo { --b-fondo: var(--azul); --b-borde: var(--azul); --b-sombra: var(--azul-osc); --b-texto: #fff; }
+.segmentos button.activo.oro { --b-fondo: var(--oro); --b-borde: var(--oro); --b-sombra: var(--oro-oscuro); --b-texto: #1b1205; }
+.segmentos input[type=date] { width: auto; padding: 5px 8px; }
+.panel-tarea textarea { width: 100%; resize: vertical; min-height: 70px; }
+.panel-pie { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
+.panel-empezar { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.deshacer { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; background: var(--panel); border: 3px solid var(--contorno); border-radius: 14px; box-shadow: 0 6px 0 var(--contorno); font-weight: 800; max-width: min(600px, 90vw); animation: entra-abajo .45s cubic-bezier(.22, 1, .36, 1) both; }
+.deshacer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notas-sesion { margin-top: 6px; max-width: 46ch; margin-inline: auto; color: var(--suave); font-weight: 700; font-size: .95rem; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; }
+@keyframes entra-lado { from { transform: translateX(18px); } }
+@keyframes entra-abajo { from { transform: translate(-50%, 24px); } }
+@media (max-width: 1300px) { .pendientes-vista.con-panel { grid-template-columns: 190px minmax(0, 1fr) 310px; } }
+@media (prefers-reduced-motion: reduce) { .panel-tarea, .deshacer { animation: none; } }
 .listas-lado { display: flex; flex-direction: column; gap: 12px; }
 .listas-lado h2 { margin: 0; }
 .listas-lado nav { display: flex; flex-direction: column; gap: 8px; }
@@ -1051,7 +1101,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 }
 @media (max-width: 860px) {
   .rejilla-graficas { grid-template-columns: 1fr; }
-  .pendientes-vista { grid-template-columns: 1fr; }
+  .pendientes-vista, .pendientes-vista.con-panel { grid-template-columns: 1fr; }
+  .panel-tarea { position: static; max-height: none; }
 }
 @media (max-width: 760px) {
   .articulos-sesion { grid-template-columns: repeat(2, 1fr); }

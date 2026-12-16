@@ -229,3 +229,43 @@ def test_agregar_con_todas_las_opciones():
     with pytest.raises(ErrorJuego):
         c.agregar_tarea(lista, "Otra", 25, repetir="cada hora")
     assert len(c.listas_tareas()[0]["tareas"]) == 1
+
+
+def test_notas_se_guardan_y_salen_en_la_sesion():
+    c, _ = nuevo()
+    lista = c.listas_tareas()[0]["id"]
+    listas = c.agregar_tarea(lista, "Leer artículo", 25)
+    tid = listas[0]["tareas"][0]["id"]
+    listas = c.editar_tarea(tid, {"notas": "  Pág. 12-30 del PDF  "})
+    assert listas[0]["tareas"][0]["notas"] == "Pág. 12-30 del PDF"
+    with pytest.raises(ErrorJuego):
+        c.editar_tarea(tid, {"notas": "x" * 2001})
+    c.iniciar_tarea(tid)
+    assert c.estado_publico()["tarea"]["notas"] == "Pág. 12-30 del PDF"
+
+
+def test_arrastrar_ordena_y_cambia_de_lista():
+    c, _ = nuevo()
+    a = c.listas_tareas()[0]["id"]
+    b = c.crear_lista("Hobbies")[-1]["id"]
+    for texto in ("uno", "dos", "tres"):
+        c.agregar_tarea(a, texto, 25)
+    ids = {t["texto"]: t["id"] for t in c.listas_tareas()[0]["tareas"]}
+    # "tres" antes de "uno"
+    listas = c.colocar_tarea(ids["tres"], a, ids["uno"])
+    assert [t["texto"] for t in listas[0]["tareas"]] == ["tres", "uno", "dos"]
+    # "uno" a la otra lista (al final)
+    listas = c.colocar_tarea(ids["uno"], b)
+    assert [t["texto"] for t in listas[0]["tareas"]] == ["tres", "dos"]
+    assert [t["texto"] for t in listas[1]["tareas"]] == ["uno"]
+    # antes_de de otra lista se ignora: queda al final
+    listas = c.colocar_tarea(ids["dos"], b, ids["tres"])
+    assert [t["texto"] for t in listas[1]["tareas"]] == ["uno", "dos"]
+    with pytest.raises(ErrorJuego):
+        c.colocar_tarea(ids["dos"], 999)
+    # Cambiar de lista desde el panel también la manda al final
+    listas = c.editar_tarea(ids["tres"], {"lista_id": b})
+    assert [t["texto"] for t in listas[1]["tareas"]] == ["uno", "dos", "tres"]
+    with pytest.raises(ErrorJuego):
+        c.editar_tarea(ids["tres"], {"lista_id": 999, "texto": "no cambia"})
+    assert c.listas_tareas()[1]["tareas"][2]["texto"] == "tres"

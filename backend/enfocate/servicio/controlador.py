@@ -1020,6 +1020,8 @@ class Controlador:
     def editar_tarea(self, tarea_id: int, cambios: dict) -> list[dict]:
         with self._lock:
             self._tarea_existe(tarea_id)
+            if "lista_id" in cambios:
+                self._lista_existe(cambios["lista_id"])
             campos = {}
             if "texto" in cambios:
                 campos["texto"] = self._texto(cambios["texto"], 200, "la tarea")
@@ -1029,9 +1031,11 @@ class Controlador:
                 hecha = bool(cambios["hecha"])
                 campos["hecha"] = int(hecha)
                 campos["completada_en"] = self._ahora_dt().isoformat(timespec="seconds") if hecha else None
-            if "lista_id" in cambios:
-                self._lista_existe(cambios["lista_id"])
-                campos["lista_id"] = cambios["lista_id"]
+            if "notas" in cambios:
+                notas = str(cambios["notas"] or "").strip()
+                if len(notas) > 2000:
+                    raise ErrorJuego("Las notas son muy largas (máximo 2000 letras).")
+                campos["notas"] = notas
             if "hoy" in cambios:
                 campos["hoy"] = self._ahora_dt().date().isoformat() if cambios["hoy"] else None
             if "fecha_limite" in cambios:
@@ -1041,6 +1045,9 @@ class Controlador:
                     raise ErrorJuego("Esa forma de repetir no existe.")
                 campos["repetir"] = cambios["repetir"]
             self.db.actualizar_tarea(tarea_id, **campos)
+            if "lista_id" in cambios:
+                # Cambiar de lista la manda al final de la nueva.
+                self.db.colocar_tarea(tarea_id, int(cambios["lista_id"]), None)
             if campos.get("hecha"):
                 self._anotar_tarea_hecha(tarea_id)
             return self.listas_tareas()
@@ -1128,6 +1135,18 @@ class Controlador:
         with self._lock:
             self._tarea_existe(tarea_id)
             self.db.mover_tarea(tarea_id, -1 if direccion < 0 else 1)
+            return self.listas_tareas()
+
+    def colocar_tarea(self, tarea_id: int, lista_id: int, antes_de: int | None = None) -> list[dict]:
+        """Arrastrar y soltar: la tarea queda en esa lista, antes de otra o al final."""
+        with self._lock:
+            self._tarea_existe(tarea_id)
+            self._lista_existe(lista_id)
+            if antes_de is not None:
+                otra = self.db.tarea(antes_de)
+                if not otra or otra["lista_id"] != lista_id:
+                    antes_de = None
+            self.db.colocar_tarea(tarea_id, lista_id, antes_de)
             return self.listas_tareas()
 
     def pomodoros_para(self, minutos: float) -> int:
@@ -2025,7 +2044,7 @@ class Controlador:
             excedida = (t["tomates"] or 0) >= self.pomodoros_para(t["minutos"])
         else:
             excedida = (t["minutos_estudiados"] or 0) >= t["minutos"]
-        return {"id": t["id"], "texto": t["texto"], "excedida": excedida}
+        return {"id": t["id"], "texto": t["texto"], "excedida": excedida, "notas": t.get("notas") or ""}
 
     def _estado_pomodoro(self, t: float, activos: float) -> dict | None:
         p = self._pomo

@@ -216,6 +216,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
           <div className="nota aviso-excedida">{t('Ya pasaste el tiempo que estimaste. Prueba dividirla en pasos pequeños.')}</div>
         )}
         {estado.pasos && <PasoActual pasos={estado.pasos} tarea={estado.tarea} accion={accion} terminarTarea={terminarTarea} />}
+        {estado.tarea?.notas && <div className="notas-sesion" title={estado.tarea.notas}>✎ {estado.tarea.notas}</div>}
         {pomo && (
           <div className="tomates" title={t('{n} de {total} pomodoros · {limpios} sin strikes', { n: hechos, total: pomo.bloques, limpios: pomo.limpios })}>
             {Array.from({ length: pomo.bloques }, (_, i) => (

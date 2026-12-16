@@ -8,7 +8,7 @@ import { t } from '../idioma.js'
 
 const SECCIONES = [
   ['inicio', 'Estudiar', 'inicio'],
-  ['pendientes', 'Pendientes', 'lista'],
+  ['pendientes', 'Planear', 'lista'],
   ['logros', 'Logros', 'logros'],
   ['mascota', 'Mascota', 'estrella'],
   ['tienda', 'Tienda', 'tienda'],
