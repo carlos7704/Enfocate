@@ -82,7 +82,7 @@ export default function Rodillo({ valor, duracion = 520, sonido = true }) {
 const ceros = (texto) => String(texto).replace(/[0-9]/g, '0')
 export function RodilloEntrada({ texto, retraso = 0, duracion = 1100 }) {
   const ref = useRef(null)
-  const visto = useRetrasado(useVisto(ref), 150 + retraso)
+  const visto = useRetrasado(useVisto(ref), retraso)
   return (
     <span ref={ref} className="rodillo-entrada">
       <RodilloTexto texto={visto ? texto : ceros(texto)} duracion={duracion} sonido={false} />
