@@ -301,6 +301,13 @@
       { "id": "corazon", "nombre": "Lentes de corazón", "ranura": "ojos", "precio": 200, "nivel": 3, "rareza": "epico" },
       { "id": "bufanda", "nombre": "Bufanda", "ranura": "cuello", "precio": 70, "nivel": 1, "rareza": "comun" },
       { "id": "mono", "nombre": "Moño", "ranura": "cuello", "precio": 90, "nivel": 1, "rareza": "comun" }
-    ]
+    ],
+    "frases": {
+      "_nota": "Frases propias que la mascota dice en la sesión. Cada espacio se compra aparte (movimiento compra:frase:<n>, artículo frase_mascota) y el precio sube con cada uno. Solo se ven: no dan bonos.",
+      "precios_espacios": [40, 60, 90, 130, 180, 240, 320, 400],
+      "nivel_minimo": 1,
+      "max_caracteres": 60,
+      "momentos": ["concentrado", "preocupado", "asustado", "dormido", "feliz"]
+    }
   }
 }

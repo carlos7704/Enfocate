@@ -4,8 +4,10 @@ import { sfx } from '../sonido.js'
 import Sprite from '../mascotas/Sprite.jsx'
 import { MASCOTAS, TEMAS, paleta } from '../mascotas/mascotas.js'
 import { RANURAS, RAREZAS } from '../mascotas/cosmeticos.js'
-import { useMascota, vestirMascota } from '../mascotas/estado.js'
+import { comprarEspacioFrase, guardarFrases, useMascota, vestirMascota } from '../mascotas/estado.js'
 import { t, tServidor } from '../idioma.js'
+import { estallido } from '../efectos.js'
+import BotonCompra from './BotonCompra.jsx'
 
 export function Rareza({ id }) {
   const r = RAREZAS[id] || RAREZAS.comun
@@ -21,7 +23,17 @@ const PESTANAS = [
   { id: 'ojos', nombre: 'Lentes' },
   { id: 'cuello', nombre: 'Cuello' },
   { id: 'colores', nombre: 'Colores' },
+  { id: 'frases', nombre: 'Frases' },
 ]
+
+// Cuándo dice tu mascota cada frase (son los ánimos de la sesión).
+export const MOMENTOS = {
+  concentrado: 'Cuando vas bien',
+  preocupado: 'Cuando te distraes',
+  asustado: 'Cuando te cacha',
+  dormido: 'En la pausa',
+  feliz: 'En el descanso',
+}
 
 // Lo que se necesita para dibujar una mascota tal como la tienes.
 export function vestido(m, id = m.elegida) {
@@ -109,11 +121,135 @@ function Colores({ m, avisar, irATienda }) {
   )
 }
 
+// Pestaña "Frases": lo que tu mascota te dice en la sesión. Cada espacio se
+// desbloquea con monedas y cada uno cuesta más que el anterior.
+function Frases({ m, avisar, recargarPerfil, alEnfocar }) {
+  const f = m.frases
+  const [lista, setLista] = useState(f.lista)
+  const [soloMias, setSoloMias] = useState(f.solo_mias)
+  const guardadas = JSON.stringify(f.lista)
+  useEffect(() => setLista(JSON.parse(guardadas)), [guardadas])
+  useEffect(() => setSoloMias(f.solo_mias), [f.solo_mias])
+  const cambiada = JSON.stringify(lista) !== guardadas
+
+  async function comprar(boton) {
+    try {
+      const r = await comprarEspacioFrase()
+      sfx('compra')
+      estallido(boton, { simbolo: '💬', cantidad: 10 })
+      avisar?.(tServidor(r.mensaje), 'bueno')
+      recargarPerfil?.()
+    } catch (e) {
+      avisar?.(tServidor(e.message), 'malo')
+    }
+  }
+
+  async function guardar(nuevaLista = lista, nuevoSolo = soloMias) {
+    try {
+      await guardarFrases(nuevaLista, nuevoSolo)
+      sfx('carta')
+      avisar?.(t('Frases guardadas.'), 'bueno')
+    } catch (e) {
+      avisar?.(tServidor(e.message), 'malo')
+    }
+  }
+
+  const cambiar = (i, cambios) => setLista(lista.map((x, j) => (j === i ? { ...x, ...cambios } : x)))
+  const bloqueados = f.precios.slice(f.espacios)
+
+  return (
+    <div className="frases-mascota">
+      <p className="nota">{t('Escribe lo que tu mascota te dice durante la sesión y elige cuándo lo dice.')}</p>
+      <div className="lista-frases">
+        {lista.map((x, i) => (
+          <div key={i} className="fila-frase">
+            <span className="numero-frase">{i + 1}</span>
+            <input
+              type="text"
+              value={x.texto}
+              maxLength={f.max_caracteres}
+              placeholder={t('Ej.: ¡Tú puedes, sigue así!')}
+              onFocus={() => alEnfocar(x.texto || ' ')}
+              onBlur={() => alEnfocar(null)}
+              onChange={(e) => {
+                cambiar(i, { texto: e.target.value })
+                alEnfocar(e.target.value || ' ')
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && cambiada && guardar()}
+            />
+            <select value={x.momento} onChange={(e) => cambiar(i, { momento: e.target.value })}>
+              {f.momentos.map((mo) => (
+                <option key={mo} value={mo}>
+                  {t(MOMENTOS[mo] || mo)}
+                </option>
+              ))}
+            </select>
+            <small className="cuenta-frase">
+              {x.texto.length}/{f.max_caracteres}
+            </small>
+          </div>
+        ))}
+
+        {bloqueados.length > 0 && (
+          <div className="fila-frase bloqueada siguiente">
+            <span className="numero-frase">
+              <Icono nombre="candado" tamano={14} />
+            </span>
+            <span className="frase-vacia">{t('Espacio para una frase nueva')}</span>
+            <BotonCompra precio={bloqueados[0]} disabled={!f.disponible} caro={!f.disponible} onComprar={comprar} />
+          </div>
+        )}
+        {bloqueados.length > 1 && (
+          <div className="espacios-despues">
+            <span>{t('Después')}</span>
+            {bloqueados.slice(1).map((precio, i) => (
+              <small key={i} className="precio-prenda">
+                <Icono nombre="candado" tamano={12} /> {precio}
+              </small>
+            ))}
+          </div>
+        )}
+        {bloqueados.length > 0 && f.motivo && <small className="motivo-frase">{tServidor(f.motivo)}</small>}
+      </div>
+
+      <div className="pie-frases">
+        <div className="elige-frases">
+          <span>{t('Qué frases dice')}</span>
+          <div className="interruptor">
+            {[
+              [false, t('Mezcladas')],
+              [true, t('Solo las mías')],
+            ].map(([valor, nombre]) => (
+              <button
+                key={nombre}
+                className={soloMias === valor ? 'activo' : ''}
+                disabled={f.espacios === 0}
+                onClick={() => {
+                  setSoloMias(valor)
+                  guardar(lista, valor)
+                }}
+              >
+                {nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+        {f.espacios > 0 && (
+          <button className="primario" disabled={!cambiada} onClick={() => guardar()}>
+            {t('Guardar frases')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // Vestidor: eliges mascota y le pones un cosmético por ranura (sombrero, lentes, cuello).
-export default function MiMascota({ irATienda, avisar }) {
+export default function MiMascota({ irATienda, avisar, recargarPerfil }) {
   const m = useMascota()
   const [pestana, setPestana] = useState('cabeza')
   const [probando, setProbando] = useState(null) // cosmético que aún no tienes, solo para verlo
+  const [ensayo, setEnsayo] = useState(null) // frase que estás escribiendo, en el globo
   if (!m) return null
   const dibujo = MASCOTAS.find((x) => x.id === m.elegida) || MASCOTAS[0]
   const puestoVista = probando ? { ...m.puesto, [probando.ranura]: probando.id } : m.puesto
@@ -138,6 +274,11 @@ export default function MiMascota({ irATienda, avisar }) {
       <h1>{t('Tu mascota')}</h1>
       <div className="vestidor-cuerpo">
         <div className="tarjeta vestidor-escenario">
+          {pestana === 'frases' && ensayo?.trim() && (
+            <div key="globo" className="mascota-globo globo-ensayo">
+              {ensayo}
+            </div>
+          )}
           <Sprite {...vestido(m)} puesto={puestoVista} tamano={270} />
           <div className="escenario-nombre">
             <b>{t(dibujo.nombre)}</b>
@@ -200,6 +341,8 @@ export default function MiMascota({ irATienda, avisar }) {
           </div>
           {pestana === 'colores' ? (
             <Colores m={m} avisar={avisar} irATienda={irATienda} />
+          ) : pestana === 'frases' ? (
+            <Frases m={m} avisar={avisar} recargarPerfil={recargarPerfil} alEnfocar={setEnsayo} />
           ) : (
             <div className="rejilla-armario">
               {/* "Nada": la ranura vacía, para dejar a tu mascota sin nada puesto. */}
@@ -242,7 +385,9 @@ export default function MiMascota({ irATienda, avisar }) {
                 })}
             </div>
           )}
-          <p className="nota">{t('Los cosméticos son solo visuales: no dan monedas ni bonos, así el juego no se desbalancea.')}</p>
+          {pestana !== 'frases' && (
+            <p className="nota">{t('Los cosméticos son solo visuales: no dan monedas ni bonos, así el juego no se desbalancea.')}</p>
+          )}
         </div>
       </div>
 

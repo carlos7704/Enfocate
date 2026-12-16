@@ -113,3 +113,66 @@ def test_lo_puesto_sobrevive_a_reiniciar_la_app():
     c.comprar_mascota("cosmetico", "gorro")
     otro, _ = crear(db=c.db)
     assert otro.mascota()["puesto"]["cabeza"] == "gorro"
+
+
+# ------------------------------------------------------------------ frases propias
+
+def test_frases_empiezan_sin_espacios():
+    c, _ = crear()
+    f = c.mascota()["frases"]
+    assert f["espacios"] == 0 and f["lista"] == []
+    assert f["siguiente"] == f["precios"][0]
+
+
+def test_cada_espacio_cuesta_mas_que_el_anterior():
+    c = rico()
+    precios = c.mascota()["frases"]["precios"]
+    assert precios == sorted(precios) and len(set(precios)) == len(precios)
+    antes = c.db.saldo()
+    c.comprar_espacio_frase()
+    c.comprar_espacio_frase()
+    assert c.db.saldo() == antes - precios[0] - precios[1]
+    f = c.mascota()["frases"]
+    assert f["espacios"] == 2 and len(f["lista"]) == 2
+    assert f["siguiente"] == precios[2]
+
+
+def test_espacio_no_da_xp_y_pide_monedas():
+    c, _ = crear()
+    dar_monedas(c, 100)  # nivel 1, alcanza para 40 + 60
+    c.comprar_espacio_frase()
+    c.comprar_espacio_frase()
+    with pytest.raises(ErrorJuego, match="Te faltan"):
+        c.comprar_espacio_frase()
+    c = rico()
+    xp = c.db.xp_total()
+    c.comprar_espacio_frase()
+    assert c.db.xp_total() == xp
+
+
+def test_no_pasa_del_maximo_de_espacios():
+    c = rico(20000)
+    for _ in c.mascota()["frases"]["precios"]:
+        c.comprar_espacio_frase()
+    with pytest.raises(ErrorJuego, match="todos los espacios"):
+        c.comprar_espacio_frase()
+
+
+def test_guardar_frases_solo_en_espacios_comprados():
+    c = rico()
+    with pytest.raises(ErrorJuego, match="desbloquea"):
+        c.guardar_frases([{"texto": "Hola", "momento": "concentrado"}])
+    c.comprar_espacio_frase()
+    c.guardar_frases([{"texto": "  ¡Tú puedes, Carlos!\n ", "momento": "preocupado"}], solo_mias=True)
+    f = c.mascota()["frases"]
+    assert f["lista"] == [{"texto": "¡Tú puedes, Carlos!", "momento": "preocupado"}]
+    assert f["solo_mias"] is True
+
+
+def test_frases_validan_largo_y_momento():
+    c = rico()
+    c.comprar_espacio_frase()
+    with pytest.raises(ErrorJuego, match="letras"):
+        c.guardar_frases([{"texto": "x" * 200, "momento": "concentrado"}])
+    with pytest.raises(ErrorJuego, match="momento"):
+        c.guardar_frases([{"texto": "Hola", "momento": "inventado"}])

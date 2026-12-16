@@ -73,6 +73,16 @@ class VestirMascota(BaseModel):
     colores: dict[str, str] | None = None
 
 
+class FraseMascota(BaseModel):
+    texto: str = Field("", max_length=200)
+    momento: str = Field(..., max_length=20)
+
+
+class FrasesMascota(BaseModel):
+    frases: list[FraseMascota] = Field(default_factory=list, max_length=50)
+    solo_mias: bool | None = None
+
+
 class Jefe(BaseModel):
     dificultad: str
 
@@ -242,6 +252,14 @@ def crear_app(
     @app.post("/api/mascota/vestir")
     def vestir_mascota(datos: VestirMascota):
         return accion(c.vestir_mascota, datos.model_dump(exclude_unset=True))
+
+    @app.post("/api/mascota/frases/espacio")
+    def comprar_espacio_frase():
+        return accion(c.comprar_espacio_frase)
+
+    @app.post("/api/mascota/frases")
+    def guardar_frases(datos: FrasesMascota):
+        return accion(c.guardar_frases, [f.model_dump() for f in datos.frases], datos.solo_mias)
 
     @app.post("/api/tienda/mejorar")
     def mejorar(datos: Compra):

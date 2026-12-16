@@ -32,6 +32,19 @@ export async function comprarMascota(tipo, id) {
   return r
 }
 
+// Frases propias: cada espacio se compra aparte y cada uno cuesta más.
+export async function comprarEspacioFrase() {
+  const r = await enviar('/api/mascota/frases/espacio', {})
+  await recargarMascota()
+  return r
+}
+
+export async function guardarFrases(frases, soloMias) {
+  const r = await enviar('/api/mascota/frases', { frases, solo_mias: soloMias })
+  await recargarMascota()
+  return r
+}
+
 export function useMascota() {
   const [m, setM] = useState(actual)
   useEffect(() => {

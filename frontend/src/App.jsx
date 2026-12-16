@@ -257,7 +257,7 @@ export default function App() {
   } else if (vista === 'tienda') {
     contenido = <Tienda perfil={perfil} accion={accion} avisar={avisar} recargarPerfil={recargarPerfil} />
   } else if (vista === 'mascota') {
-    contenido = <MiMascota irATienda={() => setVista('tienda')} avisar={avisar} />
+    contenido = <MiMascota irATienda={() => setVista('tienda')} avisar={avisar} recargarPerfil={recargarPerfil} />
   } else if (vista === 'historial') {
     contenido = <Historial />
   } else if (vista === 'metricas') {

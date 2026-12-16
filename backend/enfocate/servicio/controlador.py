@@ -2025,6 +2025,7 @@ class Controlador:
                 "mascotas": [con_estado("mascota", m) for m in catalogo["mascotas"]],
                 "cosmeticos": [con_estado("cosmetico", c) for c in catalogo["cosmeticos"]],
                 "nivel_temas": self._nivel_temas(),
+                "frases": self._estado_frases(nivel, saldo),
             }
 
     def comprar_mascota(self, tipo: str, item_id: str) -> dict:
@@ -2099,6 +2100,85 @@ class Controlador:
 
             self.db.guardar_ajuste("mascota", json.dumps(config))
             return {"mensaje": "Listo."}
+
+    # ------------------------------------------------------------------ frases de la mascota
+    # Espacios para frases propias que la mascota dice en la sesión. Cada espacio se
+    # compra aparte (artículo "frase_mascota", movimiento "compra:frase:<n>") y cada uno
+    # cuesta más que el anterior. Las frases viven en el ajuste "mascota" (clave "frases").
+
+    ARTICULO_FRASE = "frase_mascota"
+    _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+    def _config_frases(self) -> dict:
+        base = {"precios_espacios": [], "nivel_minimo": 1, "max_caracteres": 60, "momentos": ["concentrado"]}
+        return {**base, **self._catalogo_mascotas().get("frases", {})}
+
+    def _espacios_frases(self) -> int:
+        return min(len(self.db.articulos(self.ARTICULO_FRASE)), len(self._config_frases()["precios_espacios"]))
+
+    def _estado_frases(self, nivel: int, saldo: int) -> dict:
+        cfg = self._config_frases()
+        espacios = self._espacios_frases()
+        precios = cfg["precios_espacios"]
+        siguiente = precios[espacios] if espacios < len(precios) else None
+        motivo = None
+        if siguiente is None:
+            motivo = "Ya tienes todos los espacios"
+        elif nivel < cfg["nivel_minimo"]:
+            motivo = f"Se desbloquea en nivel {cfg['nivel_minimo']}"
+        elif saldo < siguiente:
+            motivo = f"Te faltan {siguiente - saldo} monedas"
+        config = self._config_mascota()
+        guardadas = config.get("lista_frases", [])[:espacios]
+        lista = guardadas + [{"texto": "", "momento": cfg["momentos"][0]} for _ in range(espacios - len(guardadas))]
+        return {
+            "espacios": espacios,
+            "maximo": len(precios),
+            "precios": precios,
+            "siguiente": siguiente,
+            "disponible": motivo is None,
+            "motivo": motivo,
+            "max_caracteres": cfg["max_caracteres"],
+            "momentos": cfg["momentos"],
+            "lista": lista,
+            "solo_mias": bool(config.get("solo_mis_frases", False)),
+        }
+
+    def comprar_espacio_frase(self) -> dict:
+        with self._lock:
+            estado = self._estado_frases(nivel_para_xp(self.db.xp_total()), self.db.saldo())
+            if estado["motivo"]:
+                raise ErrorJuego(estado["motivo"] + ".")
+            ahora = self._ahora_dt()
+            n = estado["espacios"] + 1
+            self.db.agregar_movimiento(ahora, -estado["siguiente"], 0, f"compra:frase:{n}", self.sesion_id)
+            self.db.agregar_articulo(self.ARTICULO_FRASE, ahora, self.sesion_id, usado=False)
+            self.db.registrar_evento(self.sesion_id, ahora, "compra", f"frase:{n}")
+            return {"mensaje": "¡Nuevo espacio para una frase! Escríbela abajo."}
+
+    def guardar_frases(self, frases: list, solo_mias: bool | None = None) -> dict:
+        """Guarda el texto y el momento de cada espacio comprado."""
+        with self._lock:
+            cfg = self._config_frases()
+            espacios = self._espacios_frases()
+            if len(frases) > espacios:
+                raise ErrorJuego("Primero desbloquea más espacios para frases.")
+            limpias = []
+            for f in frases:
+                f = f if isinstance(f, dict) else {}
+                texto = self._CONTROL.sub("", str(f.get("texto", ""))).strip()
+                if len(texto) > cfg["max_caracteres"]:
+                    raise ErrorJuego(f"Cada frase puede tener hasta {cfg['max_caracteres']} letras.")
+                momento = f.get("momento")
+                if momento not in cfg["momentos"]:
+                    raise ErrorJuego("Ese momento no existe.")
+                limpias.append({"texto": texto, "momento": momento})
+            config = self._config_mascota()
+            config["lista_frases"] = limpias
+            if solo_mias is not None:
+                config["solo_mis_frases"] = bool(solo_mias)
+            self.db.guardar_ajuste("mascota", json.dumps(config))
+            return {"mensaje": "Frases guardadas."}
 
     # ------------------------------------------------------------------ screamer personalizado
     # Nivel 1 (comprarlo): elegir un estilo de fábrica (cómo se ve y cómo suena).

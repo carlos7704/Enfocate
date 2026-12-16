@@ -150,3 +150,14 @@ def test_termine_la_tarea_y_que_sigue_por_http(cliente):
     b = next(t["id"] for t in cliente.get("/api/tareas").json()[0]["tareas"] if t["texto"] == "Resumir")
     e = cliente.post("/api/sesion/cambiar-tarea", json={"tarea_id": b}).json()
     assert e["mision"] == "Resumir" and e["tarea"]["id"] == b
+
+
+def test_frases_de_mascota_por_api(cliente):
+    from test_controlador import dar_monedas
+    assert cliente.post("/api/mascota/frases/espacio").status_code == 400
+    dar_monedas(cliente.controlador, 500)
+    assert cliente.post("/api/mascota/frases/espacio").status_code == 200
+    r = cliente.post("/api/mascota/frases", json={"frases": [{"texto": "¡Vamos!", "momento": "feliz"}], "solo_mias": True})
+    assert r.status_code == 200
+    f = cliente.get("/api/mascota").json()["frases"]
+    assert f["lista"][0]["texto"] == "¡Vamos!" and f["solo_mias"]

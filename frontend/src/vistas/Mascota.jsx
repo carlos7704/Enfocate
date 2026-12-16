@@ -72,17 +72,28 @@ const FRASES = {
   triste: ['La próxima sale mejor', 'No pasa nada, inténtalo otra vez'],
 }
 
+// Las frases de fábrica (traducidas) más las tuyas (tal cual las escribiste).
+// Con "Solo mis frases", si tienes alguna para este momento, salen solo las tuyas.
+function frasesPara(animo, m) {
+  const fabrica = (FRASES[animo] || FRASES.feliz).map((f) => t(f))
+  const f = m?.frases
+  const mias = (f?.lista || []).filter((x) => x.momento === animo && x.texto.trim()).map((x) => x.texto)
+  if (!mias.length) return fabrica
+  return f.solo_mias ? mias : [...fabrica, ...mias]
+}
+
 export default function Mascota({ animo = 'feliz', mensaje, tamano = 96, sinGlobo = false }) {
+  const elegida = useMascota()
+  const opciones = frasesPara(animo, elegida)
   const [indice, setIndice] = useState(0)
   useEffect(() => {
-    setIndice(Math.floor(Math.random() * FRASES[animo].length))
+    setIndice(Math.floor(Math.random() * 1000))
     const cambio = setInterval(() => setIndice((i) => i + 1), 9000)
     return () => clearInterval(cambio)
   }, [animo])
 
-  const frase = mensaje || t(FRASES[animo][indice % FRASES[animo].length])
+  const frase = mensaje || opciones[indice % opciones.length]
   const [base, sombra] = COLOR[animo] || COLOR.feliz
-  const elegida = useMascota()
   return (
     <div className={`mascota mascota-${animo}`}>
       {!sinGlobo && (
