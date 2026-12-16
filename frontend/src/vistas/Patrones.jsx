@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { obtener } from '../api.js'
 import { CabeceraGrafica, Columnas, diaCorto } from './Graficas.jsx'
 import { t } from '../idioma.js'
+import { RodilloEntrada } from '../Rodillo.jsx'
+import { useVisto } from '../visto.js'
 
 // "Tus patrones": cuándo y cómo te enfocas mejor. Son datos para decidir
 // (a qué hora estudiar, cuánto debe durar una sesión, qué te distrae más).
@@ -18,23 +20,26 @@ export function Dato({ etiqueta, valor, detalle, clase = '' }) {
   return (
     <div className={`tarjeta kpi carta ${clase}`}>
       <div className="kpi-etiqueta">{t(etiqueta)}</div>
-      <div className="kpi-valor">{valor}</div>
+      <div className="kpi-valor">{typeof valor === 'string' || typeof valor === 'number' ? <RodilloEntrada texto={String(valor)} /> : valor}</div>
       {detalle && <div className="kpi-detalle">{detalle}</div>}
     </div>
   )
 }
 
+// Las barras crecen (una tras otra) cuando llegas a ellas con el scroll.
 export function Barras({ filas, valor, texto, maximo }) {
   const tope = maximo || Math.max(1, ...filas.map(valor))
+  const ref = useRef(null)
+  const vista = useVisto(ref)
   return (
-    <div className="barras-patron">
+    <div ref={ref} className={`barras-patron ${vista ? 'vista' : 'sin-ver'}`}>
       {filas.map((f, i) => (
         <div key={i} className={`barra-patron ${f.mejor ? 'mejor' : ''}`}>
           <span className="barra-patron-nombre">{t(f.nombre)}</span>
           <span className="barra-patron-pista">
-            <span style={{ width: `${(100 * valor(f)) / tope}%` }} />
+            <span style={{ width: `${(100 * valor(f)) / tope}%`, animationDelay: `${i * 120}ms` }} />
           </span>
-          <b>{texto(f)}</b>
+          <b>{typeof texto(f) === 'string' || typeof texto(f) === 'number' ? <RodilloEntrada texto={String(texto(f))} retraso={i * 120} /> : texto(f)}</b>
         </div>
       ))}
     </div>

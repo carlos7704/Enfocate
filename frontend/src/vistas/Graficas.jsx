@@ -1,6 +1,8 @@
 // Gráficas hechas a mano con SVG (sin librerías), con el estilo del juego.
 import { useEffect, useRef, useState } from 'react'
 import { fecha, t } from '../idioma.js'
+import { RodilloEntrada } from '../Rodillo.jsx'
+import { useVisto } from '../visto.js'
 
 // Colores de las series. Validados para daltonismo sobre el fondo oscuro de los paneles.
 export const COLOR_COMPLETO = '#16a6c4'
@@ -18,7 +20,7 @@ const ALTO = 220
 // de izquierda a derecha como un lápiz (arranca y frena suave) y cada punto
 // aparece justo cuando la línea llega a él; las barras crecen una tras otra.
 // Con movimiento reducido salen quietas.
-const TRAZO_MS = 1600
+const TRAZO_MS = 2800
 const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 // Momento (ms) en que el trazo llega a la fracción f del ancho. Es la inversa de
 // la curva suave de ida y vuelta (1 - cos(πt)) / 2: lento al inicio y al final.
@@ -30,22 +32,12 @@ const MARGEN = { arriba: 16, derecha: 12, abajo: 28, izquierda: 40 }
 function useAncho() {
   const ref = useRef(null)
   const [ancho, setAncho] = useState(600)
-  const [vista, setVista] = useState(false)
+  const vista = useVisto(ref)
   useEffect(() => {
     if (!ref.current) return
     const obs = new ResizeObserver(([e]) => setAncho(Math.max(240, e.contentRect.width)))
     obs.observe(ref.current)
-    const ojo = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
-        setVista(true)
-        ojo.disconnect()
-      }
-    }, { threshold: 0.35 })
-    ojo.observe(ref.current)
-    return () => {
-      obs.disconnect()
-      ojo.disconnect()
-    }
+    return () => obs.disconnect()
   }, [])
   return [ref, ancho, vista]
 }
@@ -136,7 +128,7 @@ export function Columnas({ datos, valor, color, formato = (v) => v, globo, etiqu
                   opacity={activo && activo.i !== i ? 0.45 : 1}
                   pointerEvents="none"
                   className="grafica-barra"
-                  style={quieto() ? undefined : { animationDelay: `${Math.round((i / Math.max(1, datos.length)) * 500)}ms` }}
+                  style={quieto() ? undefined : { animationDelay: `${Math.round((i / Math.max(1, datos.length)) * 1300)}ms` }}
                 />
               )}
               {i % cada === 0 && (
@@ -179,7 +171,7 @@ export function CabeceraGrafica({ titulo, series, total, detalle }) {
       </div>
       {total != null && (
         <div className="grafica-total">
-          <b>{total}</b>
+          <b>{typeof total === 'string' || typeof total === 'number' ? <RodilloEntrada texto={String(total)} /> : total}</b>
           {detalle && <small>{detalle}</small>}
         </div>
       )}

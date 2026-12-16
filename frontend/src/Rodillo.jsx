@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sfx } from './sonido.js'
+import { useVisto } from './visto.js'
 
 // Número como rodillo de tragamonedas: cada cifra es una tira 0-9 que gira
 // hacia adelante hasta su nuevo valor (si "da la vuelta", sigue a la siguiente
@@ -73,4 +74,29 @@ export function RodilloTexto({ texto, duracion = 520, sonido = true, sentido = '
 export default function Rodillo({ valor, duracion = 520, sonido = true }) {
   const v = Math.round(Number(valor) || 0)
   return <RodilloTexto texto={String(v)} duracion={duracion} sonido={sonido} />
+}
+
+// Números de Métricas: empiezan en ceros y, cuando aparecen en pantalla (con el
+// scroll), ruedan hasta su valor, una cifra tras otra. Sirve con cualquier texto:
+// "3 h 00 min", "77%", "1.7"… (solo giran las cifras). Sin tic para no saturar.
+const ceros = (texto) => String(texto).replace(/[0-9]/g, '0')
+export function RodilloEntrada({ texto, retraso = 0, duracion = 1100 }) {
+  const ref = useRef(null)
+  const visto = useRetrasado(useVisto(ref), 150 + retraso)
+  return (
+    <span ref={ref} className="rodillo-entrada">
+      <RodilloTexto texto={visto ? texto : ceros(texto)} duracion={duracion} sonido={false} />
+    </span>
+  )
+}
+
+// Se vuelve verdadero un rato después de que `listo` lo es.
+function useRetrasado(listo, ms) {
+  const [ya, setYa] = useState(false)
+  useEffect(() => {
+    if (!listo) return
+    const t = setTimeout(() => setYa(true), ms)
+    return () => clearTimeout(t)
+  }, [listo, ms])
+  return ya || (listo && quieto())
 }

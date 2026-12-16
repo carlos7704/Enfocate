@@ -1,7 +1,7 @@
 import MetricasPlanear from './MetricasPlanear.jsx'
 import { useEffect, useState } from 'react'
 import { obtener, reloj } from '../api.js'
-import Contador from '../Contador.jsx'
+import { RodilloEntrada } from '../Rodillo.jsx'
 import Patrones, { usePatrones } from './Patrones.jsx'
 import { MapaConstancia, useHabitos } from './Habitos.jsx'
 import { CabeceraGrafica, COLOR_COMPLETO, COLOR_LINEA_BASE, diaCorto, Linea } from './Graficas.jsx'
@@ -34,24 +34,13 @@ function totales(dias) {
   return tot
 }
 
-// Anima el número del principio de un texto como "2.1 h" o "85%".
-function ValorAnimado({ texto }) {
-  const partes = /^(\d+(?:\.\d+)?)(.*)$/.exec(String(texto))
-  if (!partes) return texto
-  const decimales = partes[1].includes('.') ? partes[1].split('.')[1].length : 0
-  return (
-    <>
-      <Contador valor={Number(partes[1])} duracion={900} desdeCero decimales={decimales} formato={(n) => n.toFixed(decimales)} />
-      {partes[2]}
-    </>
-  )
-}
-
 function Tarjeta({ etiqueta, valor, detalle }) {
   return (
     <div className="tarjeta kpi carta">
       <div className="kpi-etiqueta">{t(etiqueta)}</div>
-      <div className="kpi-valor">{typeof valor === 'number' ? <Contador valor={valor} duracion={900} desdeCero decimales={Number.isInteger(valor) ? 0 : 1} /> : <ValorAnimado texto={valor} />}</div>
+      <div className="kpi-valor">
+        <RodilloEntrada texto={typeof valor === 'number' ? (Number.isInteger(valor) ? String(valor) : valor.toFixed(1)) : valor} />
+      </div>
       {detalle && <div className="kpi-detalle">{detalle}</div>}
     </div>
   )
