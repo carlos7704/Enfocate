@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { obtener } from '../api.js'
 import { desbloquearAudio } from '../sonido.js'
 import {
@@ -35,6 +35,19 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   // Acordeón de la columna derecha: Hábitos está abierto siempre; al pasar el mouse por otra
   // tarjeta, esa se abre y Hábitos se cierra para hacerle espacio.
   const [enfoque, setEnfoque] = useState(null)
+  // La columna derecha cabe siempre en la pantalla (sin scroll): se mide su alto disponible.
+  const lateral = useRef(null)
+  useLayoutEffect(() => {
+    const el = lateral.current
+    if (!el) return
+    const ajustar = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY
+      el.style.maxHeight = window.innerWidth > 1100 ? `${Math.max(360, window.innerHeight - top - 14)}px` : ''
+    }
+    ajustar()
+    window.addEventListener('resize', ajustar)
+    return () => window.removeEventListener('resize', ajustar)
+  })
   const acordeon = (id) => ({
     abierta: (enfoque ?? 'habitos') === id,
     alPedir: (si) => setEnfoque((e) => (si ? id : e === id ? null : e)),
@@ -206,7 +219,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
       </div>
 
       {perfil && (
-        <div className="columna-lateral">
+        <div className="columna-lateral ajustada" ref={lateral}>
           <Plegable id="racha" {...acordeon('racha')} className={`racha-tarjeta ${perfil.racha_en_peligro ? 'en-peligro' : ''}`} resumen={<ResumenRacha perfil={perfil} />}>
             <Racha perfil={perfil} dentro />
           </Plegable>

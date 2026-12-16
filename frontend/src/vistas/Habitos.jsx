@@ -784,7 +784,7 @@ export function HabitosDeHoy({ datos, cambiar, verTodos, conMapa, compacto, sinC
           </button>
         </div>
       )}
-      {conMapa && <MapaConstancia datos={datos} maximo={compacto ? 17 : 26} />}
+      {conMapa && <MapaConstancia datos={datos} maximo={compacto ? 17 : 26} sinDatos={sinCabeza} />}
       {conMapa && !datos.habitos.length && <p className="nota">{tr('Aún no tienes hábitos. Crea uno pequeño en Planear → Hábitos.')}</p>}
       <div className="habitos-hoy-lista">
         {deHoy.map((h) => (

@@ -33,6 +33,8 @@ export default function Plegable({ id, className = '', resumen, siempre, childre
     reloj.current = setTimeout(() => setAbierto(valor), ms)
   }
   const alternar = () => {
+    // En acordeón no se fija: el clic solo la abre (y se queda abierta mientras estés en ella).
+    if (controlada) return (clearTimeout(reloj.current), alPedir?.(true))
     const nuevo = !fijo
     setFijo(nuevo)
     sfx(nuevo ? 'abrir' : 'cerrar')
@@ -41,7 +43,7 @@ export default function Plegable({ id, className = '', resumen, siempre, childre
   const abrir = () => programar(true, RETRASO_ABRIR)
   return (
     <div
-      className={`tarjeta plegable ${fijo || abierto ? 'abierto' : ''} ${fijo ? 'fijo' : ''} ${className}`}
+      className={`tarjeta plegable ${abierto || (!controlada && fijo) ? 'abierto' : ''} ${!controlada && fijo ? 'fijo' : ''} ${className}`}
       onPointerLeave={() => programar(false, RETRASO_CERRAR)}
       onPointerEnter={() => (controlada ? abrir() : abierto && clearTimeout(reloj.current))}
     >
@@ -49,8 +51,8 @@ export default function Plegable({ id, className = '', resumen, siempre, childre
         className="plegable-resumen"
         role="button"
         tabIndex={0}
-        aria-expanded={fijo || abierto}
-        title={fijo ? t('Clic para cerrar') : t('Clic para dejarlo abierto')}
+        aria-expanded={abierto || (!controlada && fijo)}
+        title={controlada ? undefined : fijo ? t('Clic para cerrar') : t('Clic para dejarlo abierto')}
         onClick={alternar}
         onPointerEnter={abrir}
         onFocus={(e) => e.target.matches(':focus-visible') && setAbierto(true)}

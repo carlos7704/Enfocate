@@ -1872,10 +1872,10 @@ body.arrastrando-algo, body.arrastrando-algo * { cursor: grabbing !important; us
 .plegable-resumen { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; border-radius: 10px; outline: none; }
 .plegable-resumen:focus-visible { box-shadow: 0 0 0 3px var(--azul); }
 .plegable-flecha { margin-left: auto; flex: none; color: var(--suave); font-size: 1.1rem; transition: transform .35s cubic-bezier(.34, 1.3, .64, 1); }
-.plegable-cuerpo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s cubic-bezier(.22, 1, .36, 1); }
+.plegable-cuerpo { display: grid; grid-template-rows: minmax(0, 0fr); transition: grid-template-rows .4s cubic-bezier(.22, 1, .36, 1); }
 .plegable-cuerpo > div { min-height: 0; overflow: hidden; }
 .plegable-dentro { padding-top: 12px; transform: translateY(-6px); transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
-.plegable.abierto .plegable-cuerpo { grid-template-rows: 1fr; }
+.plegable.abierto .plegable-cuerpo { grid-template-rows: minmax(0, 1fr); }
 .plegable.abierto .plegable-dentro { transform: none; }
 .plegable.abierto .plegable-flecha { transform: rotate(180deg); }
 .plegable.fijo .plegable-flecha { color: var(--azul); }
@@ -1981,3 +1981,24 @@ body.arrastrando-algo [data-soltar="fila"]:not(.arrastre-fantasma), body.arrastr
 .nueva-sesion.compacta .minutos .otro-numero { width: 72px; flex-basis: 72px; padding: 6px; }
 .nueva-sesion.compacta .pomodoro-detalle { margin: -4px 0 0; font-size: .82rem; }
 .nueva-sesion.compacta .boton-empezar { font-size: 1.3rem !important; padding: 12px !important; }
+
+/* Columna derecha de Estudiar: cabe en la pantalla. La tarjeta abierta toma el espacio que
+   queda y, si aun así no cabe, solo ella se desplaza por dentro. */
+.columna-lateral.ajustada { gap: 14px; overflow: hidden; padding: 4px 4px 12px; margin: -4px -4px 0; }
+.columna-lateral.ajustada > .plegable { flex: none; }
+.columna-lateral.ajustada > .plegable.abierto { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.columna-lateral.ajustada > .plegable.abierto .plegable-cuerpo { flex: 0 1 auto; min-height: 0; }
+.columna-lateral.ajustada > .plegable.abierto .plegable-cuerpo > div { overflow-y: auto; scrollbar-width: thin; }
+.columna-lateral.ajustada .plegable { padding: 10px 16px; }
+.columna-lateral.ajustada .plegable-resumen { min-height: 36px; }
+.columna-lateral.ajustada .resumen-titulo { font-size: 1.25rem; }
+/* Hábitos de hoy en dos columnas y filas más bajitas. */
+.plegable-habitos .habitos-hoy-lista { grid-template-columns: 1fr 1fr !important; gap: 6px; }
+.plegable-habitos .habito-hoy { padding: 5px 8px; gap: 6px; border-radius: 8px; }
+.plegable-habitos .habito-icono { font-size: 1.1rem; }
+.plegable-habitos .habito-texto b { font-size: .86rem; }
+.plegable-habitos .habito-texto small { font-size: .7rem; }
+.plegable-habitos .habito-hoy .casilla { width: 26px; height: 26px; min-width: 26px; }
+.plegable-habitos .mas-menos button { padding: 2px 7px; min-width: 0; font-size: .85rem; }
+.plegable-habitos .constancia { margin-bottom: 8px; }
+.plegable-habitos .ver-todos-pie { margin-top: 6px; }
