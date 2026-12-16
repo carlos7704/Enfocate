@@ -5,6 +5,7 @@ import { sfx } from '../sonido.js'
 import { Pixel } from '../pixel.jsx'
 import Mascota from './Mascota.jsx'
 import Contador from '../Contador.jsx'
+import { RodilloTexto } from '../Rodillo.jsx'
 import Icono from '../Icono.jsx'
 import QueSigue from './QueSigue.jsx'
 import { t, tServidor } from '../idioma.js'
@@ -248,7 +249,7 @@ export default function Sesion({ estado, perfil, accion, avisar, ultimoStrike })
             })}
           </svg>
           <div className="anillo-centro">
-            <div className="reloj">{reloj(restante)}</div>
+            <div className="reloj"><RodilloTexto texto={reloj(restante)} duracion={380} sonido={false} sentido="corto" orden={false} /></div>
             <div className="anillo-porcentaje">
               {!pomo
                 ? t('{n}% completado', { n: Math.floor(progreso) })

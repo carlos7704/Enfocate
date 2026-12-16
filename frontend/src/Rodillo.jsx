@@ -8,7 +8,9 @@ import { sfx } from './sonido.js'
 const TIRA = '01234567890123456789'.split('')
 const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-function Cifra({ n, orden, duracion, sonido }) {
+// sentido "adelante": siempre gira hacia adelante (como tragamonedas).
+// sentido "corto": gira por el camino más corto (para relojes que cuentan hacia atrás).
+function Cifra({ n, orden, duracion, sonido, sentido }) {
   const tira = useRef(null)
   const pos = useRef(n)
   useLayoutEffect(() => {
@@ -21,21 +23,27 @@ function Cifra({ n, orden, duracion, sonido }) {
       el.style.transform = `translateY(${-n * 5}%)`
       return
     }
-    const destino = n > antes ? n : n + 10
+    // Lugares en la tira (0 a 19, la tira trae dos vueltas de 0 a 9).
+    let desde = antes
+    let hasta = n > antes ? n : n + 10
+    if (sentido === 'corto' && (n - antes + 10) % 10 > 5) {
+      // Hacia atrás: baja por la tira (si da la vuelta, arranca en la segunda copia).
+      desde = n < antes ? antes : antes + 10
+      hasta = n
+    }
     const ms = duracion + orden * 110
-    // Arranca desde donde estaba (sin transición) y luego gira.
     el.style.transition = 'none'
-    el.style.transform = `translateY(${-antes * 5}%)`
+    el.style.transform = `translateY(${-desde * 5}%)`
     el.getBoundingClientRect()
     el.style.transition = `transform ${ms}ms cubic-bezier(.22, 1, .36, 1)`
-    el.style.transform = `translateY(${-destino * 5}%)`
+    el.style.transform = `translateY(${-hasta * 5}%)`
     const fin = setTimeout(() => {
       el.style.transition = 'none'
       el.style.transform = `translateY(${-n * 5}%)`
       if (sonido) sfx('tic', Math.min(1, orden * 0.2))
     }, ms)
     return () => clearTimeout(fin)
-  }, [n, orden, duracion, sonido])
+  }, [n, orden, duracion, sonido, sentido])
   return (
     <span className="rodillo-cifra">
       <span ref={tira} className="rodillo-tira" style={{ transform: `translateY(${-n * 5}%)` }}>
@@ -47,19 +55,22 @@ function Cifra({ n, orden, duracion, sonido }) {
   )
 }
 
-export default function Rodillo({ valor, duracion = 520, sonido = true }) {
-  const v = Math.max(0, Math.round(Number(valor) || 0))
-  const texto = String(v)
-  const negativo = Number(valor) < 0
-  // Se cuentan desde la derecha para que cada columna conserve su lugar
-  // cuando el número gana una cifra.
+// Cualquier texto con cifras ("24:59", "1:05:00"): las cifras giran y lo demás queda fijo.
+// Cada cifra se cuenta desde la derecha para que conserve su lugar si el texto crece.
+export function RodilloTexto({ texto, duracion = 520, sonido = true, sentido = 'adelante', orden = true }) {
+  const letras = String(texto).split('')
   return (
-    <span className="rodillo" aria-label={String(Math.round(Number(valor) || 0))}>
-      {negativo && <span aria-hidden="true">-</span>}
-      {texto.split('').map((d, i) => {
-        const desdeDerecha = texto.length - 1 - i
-        return <Cifra key={desdeDerecha} n={Number(d)} orden={i} duracion={duracion} sonido={sonido} />
+    <span className="rodillo" aria-label={String(texto)}>
+      {letras.map((c, i) => {
+        const desdeDerecha = letras.length - 1 - i
+        if (!/[0-9]/.test(c)) return <span key={`s${desdeDerecha}`} className="rodillo-signo" aria-hidden="true">{c}</span>
+        return <Cifra key={desdeDerecha} n={Number(c)} orden={orden ? i : 0} duracion={duracion} sonido={sonido} sentido={sentido} />
       })}
     </span>
   )
+}
+
+export default function Rodillo({ valor, duracion = 520, sonido = true }) {
+  const v = Math.round(Number(valor) || 0)
+  return <RodilloTexto texto={String(v)} duracion={duracion} sonido={sonido} />
 }

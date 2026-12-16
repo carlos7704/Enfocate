@@ -14,16 +14,16 @@ export function diaCorto(iso) {
 
 const ALTO = 220
 
-// Gráficas que se dibujan: al aparecer, la línea se traza de izquierda a derecha
-// (rápido al principio y frenando al final) y cada punto o
-// barra crece cuando la línea llega a él. Con movimiento reducido salen quietas.
-const TRAZO_MS = 1300
+// Gráficas que se dibujan: al llegar a ellas con el scroll, la línea se traza
+// de izquierda a derecha como un lápiz (arranca y frena suave) y cada punto
+// aparece justo cuando la línea llega a él; las barras crecen una tras otra.
+// Con movimiento reducido salen quietas.
+const TRAZO_MS = 1600
 const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-// Momento (ms) en que el trazo llega a la fracción f del ancho.
-const llega = (f) => {
-  // inversa de ease-out cúbica: el trazo frena al final sin correr demasiado al principio
-  return TRAZO_MS * (1 - (1 - Math.min(1, Math.max(0, f))) ** (1 / 3))
-}
+// Momento (ms) en que el trazo llega a la fracción f del ancho. Es la inversa de
+// la curva suave de ida y vuelta (1 - cos(πt)) / 2: lento al inicio y al final.
+const llega = (f) => (TRAZO_MS * Math.acos(1 - 2 * Math.min(1, Math.max(0, f)))) / Math.PI
+
 const MARGEN = { arriba: 16, derecha: 12, abajo: 28, izquierda: 40 }
 
 // Ancho de la gráfica y si ya se vio en pantalla (se dibuja al llegar a ella con el scroll).
@@ -255,9 +255,11 @@ export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, 
                 quieto()
                   ? undefined
                   : {
-                      strokeDasharray: largo,
-                      '--largo': largo,
-                      animation: `traza-tramo ${Math.max(16, fin - ini).toFixed(0)}ms linear ${ini.toFixed(0)}ms backwards`,
+                      // El hueco es un poco más largo y el trazo arranca 4 px antes, así la
+                      // punta redonda no se asoma como puntito antes de tiempo.
+                      strokeDasharray: `${largo} ${largo + 8}`,
+                      strokeDashoffset: largo + 4,
+                      animation: `traza-tramo ${Math.max(16, fin - ini).toFixed(0)}ms linear ${ini.toFixed(0)}ms both`,
                     }
               }
             />
@@ -273,7 +275,7 @@ export function Linea({ datos, valor, color, maximo, formato = (v) => v, globo, 
             stroke="var(--panel)"
             strokeWidth="3"
             className="grafica-punto"
-            style={quieto() ? undefined : { animationDelay: `${llega(datos.length === 1 ? 0 : i / (datos.length - 1)).toFixed(0)}ms` }}
+            style={quieto() ? undefined : { animationDelay: `${Math.max(0, llega(datos.length === 1 ? 0 : i / (datos.length - 1)) - 140).toFixed(0)}ms` }}
           />
         ))}
         {datos.map(
