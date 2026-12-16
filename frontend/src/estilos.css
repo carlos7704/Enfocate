@@ -677,14 +677,21 @@ main.sacudida-suave { animation: sacudida-suave .3s; }
 .nueva-tarea .opciones-nueva { position: relative; min-width: 52px; }
 .nueva-tarea .opciones-nueva.activo { --b-borde: var(--oro); --b-texto: var(--oro); }
 .opciones-nueva .cuantas { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--oro); color: #1b1b1b; font-family: var(--pixel); font-size: .9rem; line-height: 20px; }
-.nueva-opciones { flex-basis: 100%; display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px 14px; align-items: end; padding: 12px; border-radius: 14px; background: var(--panel-2); }
-.nueva-opciones label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; color: var(--suave); min-width: 0; }
-.nueva-opciones label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--texto); padding-bottom: 10px; white-space: nowrap; }
-.nueva-opciones label.check input { width: 20px; height: 20px; }
-.nueva-opciones label.ancho { grid-column: 1 / -1; }
-.nueva-opciones select, .nueva-opciones input[type=date] { width: 100%; }
-.nueva-opciones textarea { width: 100%; resize: vertical; font-family: var(--ui); font-size: 1rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--texto); }
-@media (max-width: 900px) { .nueva-opciones { grid-template-columns: 1fr; } }
+/* Opciones del pendiente nuevo: se despliegan solas al escribir (solo alto y transform). */
+.nueva-opciones-caja { flex-basis: 100%; display: grid; grid-template-rows: minmax(0, 0fr); transition: grid-template-rows .35s cubic-bezier(.22, 1, .36, 1); }
+.nueva-opciones-caja > div { min-height: 0; overflow: hidden; }
+.nueva-tarea.escribiendo .nueva-opciones-caja { grid-template-rows: minmax(0, 1fr); }
+.nueva-opciones { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: var(--panel-2); border: 2px solid var(--borde); transform: translateY(-8px); transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.nueva-tarea.escribiendo .nueva-opciones { transform: none; }
+.fila-opcion { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nombre-opcion { font-weight: 800; color: var(--suave); font-size: .85rem; min-width: 112px; white-space: nowrap; }
+.chip-opcion { text-transform: none; letter-spacing: 0; font-family: var(--ui); font-weight: 800; font-size: .85rem; padding: 4px 10px; }
+.chip-opcion.activo { --b-fondo: var(--azul); --b-borde: var(--contorno); --b-texto: #fff; }
+.fecha-opcion { width: 150px; padding: 4px 8px; font-size: .85rem; }
+.fecha-opcion.activo { border-color: var(--azul); }
+.nueva-opciones textarea { width: 100%; resize: vertical; font-family: var(--ui); font-size: .95rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--texto); }
+@media (prefers-reduced-motion: reduce) { .nueva-opciones-caja, .nueva-opciones { transition: none; } }
+
 .nueva-tarea input { flex: 1; min-width: 0; }
 .nueva-tarea select { width: auto; }
 .nueva-tarea button { min-width: 52px; display: grid; place-items: center; }
@@ -2002,3 +2009,5 @@ body.arrastrando-algo [data-soltar="fila"]:not(.arrastre-fantasma), body.arrastr
 .plegable-habitos .mas-menos button { padding: 2px 7px; min-width: 0; font-size: .85rem; }
 .plegable-habitos .constancia { margin-bottom: 8px; }
 .plegable-habitos .ver-todos-pie { margin-top: 6px; }
+.nueva-tarea .fecha-opcion { flex: none; }
+.nueva-tarea .chip-opcion { min-width: 0; display: inline-flex; }

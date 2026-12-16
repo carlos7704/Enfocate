@@ -50,18 +50,40 @@ function useListas(avisar) {
 
 const SIN_OPCIONES = { fecha_limite: '', repetir: '', pasos: '' }
 
-// Agregar un pendiente. En la pestaña completa basta con escribir y Enter (lo demás se
-// ajusta en el panel); en Estudiar (compacto) queda el engrane con las opciones.
+// Fecha local AAAA-MM-DD a "dias" de hoy.
+function fechaEn(dias) {
+  const d = new Date()
+  d.setDate(d.getDate() + dias)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// Un botoncito de opción: se ilumina el elegido; otro clic en el elegido lo quita.
+function Chip({ activo, children, onClick, titulo }) {
+  return (
+    <button type="button" className={`chico chip-opcion ${activo ? 'activo' : ''}`} data-sfx="tab" onClick={onClick} title={titulo}>
+      {children}
+    </button>
+  )
+}
+
+// Agregar un pendiente. Al escribir se despliegan solas las opciones para personalizarlo
+// (Hoy, duración, fecha límite, repetir y pasos) como botoncitos de un clic; Enter lo agrega.
 function FormNueva({ listaId, cambiar, compacto, hoy = false, alAgregar }) {
   const [texto, setTexto] = useState('')
   const [minutos, setMinutos] = useState(25)
-  const [abiertas, setAbiertas] = useState(false)
   const [paraHoy, setParaHoy] = useState(hoy)
   const [op, setOp] = useState(SIN_OPCIONES)
-  const cuantas = [op.fecha_limite, op.repetir, op.pasos.trim()].filter(Boolean).length + (paraHoy && !hoy ? 1 : 0)
+  const [conPasos, setConPasos] = useState(false)
+  const abiertas = texto.trim().length > 0
+  const fechas = [
+    [tr('Hoy'), fechaEn(0)],
+    [tr('Mañana'), fechaEn(1)],
+    [tr('En una semana'), fechaEn(7)],
+  ]
+  const fechaPropia = op.fecha_limite && !fechas.some(([, f]) => f === op.fecha_limite)
   return (
     <form
-      className={`nueva-tarea ${compacto ? '' : 'simple'}`}
+      className={`nueva-tarea ${compacto ? '' : 'simple'} ${abiertas ? 'escribiendo' : ''}`}
       onSubmit={async (e) => {
         e.preventDefault()
         if (!texto.trim()) return
@@ -71,10 +93,11 @@ function FormNueva({ listaId, cambiar, compacto, hoy = false, alAgregar }) {
           setTexto('')
           setOp(SIN_OPCIONES)
           setParaHoy(hoy)
-          setAbiertas(false)
+          setConPasos(false)
           alAgregar?.(l)
         }
       }}
+      onKeyDown={(e) => e.key === 'Escape' && setTexto('')}
     >
       <input
         value={texto}
@@ -82,62 +105,65 @@ function FormNueva({ listaId, cambiar, compacto, hoy = false, alAgregar }) {
         placeholder={compacto ? tr('Agregar pendiente…') : hoy ? tr('Agregar algo para hoy…') : tr('Agrega un pendiente y presiona Enter…')}
         onChange={(e) => setTexto(e.target.value)}
       />
-      {compacto && (
-        <>
-          <select value={minutos} onChange={(e) => setMinutos(Number(e.target.value))} title={tr('Minutos de la sesión')}>
-            {MINUTOS.map((m) => (
-              <option key={m} value={m}>
-                {tr('{n} min', { n: m })}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className={`icono opciones-nueva ${abiertas ? 'activo' : ''}`}
-            data-sfx="abrir"
-            onClick={() => setAbiertas(!abiertas)}
-            title={tr('Más opciones: Hoy, fecha límite, repetir y pasos')}
-          >
-            <Icono nombre="engrane" tamano={18} />
-            {cuantas > 0 && <b className="cuantas">{cuantas}</b>}
-          </button>
-        </>
-      )}
       <button type="submit" className="azul" disabled={!texto.trim()} title={tr('Agregar')}>
         <Icono nombre="mas" tamano={20} />
       </button>
-      {abiertas && (
-        <div className="nueva-opciones">
-          <label className="check">
-            <input type="checkbox" checked={paraHoy} onChange={(e) => setParaHoy(e.target.checked)} />
-            ☀ {tr('Para hoy')}
-          </label>
-          <label>
-            {tr('Fecha límite')}
-            <input type="date" value={op.fecha_limite} onChange={(e) => setOp({ ...op, fecha_limite: e.target.value })} />
-          </label>
-          <label>
-            {tr('Repetir')}
-            <select value={op.repetir} onChange={(e) => setOp({ ...op, repetir: e.target.value })}>
-              {Object.entries(REPETIR).map(([v, n]) => (
-                <option key={v} value={v}>
-                  {tr(n)}
-                </option>
+      <div className="nueva-opciones-caja" aria-hidden={!abiertas}>
+        <div>
+          <div className="nueva-opciones">
+            <div className="fila-opcion">
+              <span className="nombre-opcion">⏲ {tr('Duración')}</span>
+              {MINUTOS.map((m) => (
+                <Chip key={m} activo={minutos === m} onClick={() => setMinutos(m)}>
+                  {tr('{n} min', { n: m })}
+                </Chip>
               ))}
-            </select>
-          </label>
-          <label className="ancho">
-            {tr('Pasos pequeños (uno por línea)')}
-            <textarea
-              rows={3}
-              maxLength={4000}
-              value={op.pasos}
-              placeholder={[tr('Abrir el libro en la página 40'), tr('Leer 2 páginas'), tr('Hacer el ejercicio 1')].join('\n')}
-              onChange={(e) => setOp({ ...op, pasos: e.target.value })}
-            />
-          </label>
+              {!hoy && (
+                <Chip activo={paraHoy} onClick={() => setParaHoy(!paraHoy)} titulo={tr('Para hoy')}>
+                  ☀ {tr('Para hoy')}
+                </Chip>
+              )}
+              <Chip activo={conPasos} onClick={() => setConPasos(!conPasos)} titulo={tr('Pasos pequeños (uno por línea)')}>
+                ☰ {tr('Pasos')}
+              </Chip>
+            </div>
+            <div className="fila-opcion">
+              <span className="nombre-opcion">📅 {tr('Fecha límite')}</span>
+              {fechas.map(([nombre, f]) => (
+                <Chip key={f} activo={op.fecha_limite === f} onClick={() => setOp({ ...op, fecha_limite: op.fecha_limite === f ? '' : f })}>
+                  {nombre}
+                </Chip>
+              ))}
+              <input
+                type="date"
+                className={`fecha-opcion ${fechaPropia ? 'activo' : ''}`}
+                value={op.fecha_limite}
+                tabIndex={abiertas ? 0 : -1}
+                onChange={(e) => setOp({ ...op, fecha_limite: e.target.value })}
+                title={tr('Otra fecha')}
+              />
+            </div>
+            <div className="fila-opcion">
+              <span className="nombre-opcion">🔁 {tr('Repetir')}</span>
+              {Object.entries(REPETIR_CORTO).map(([v, n]) => (
+                <Chip key={v} activo={op.repetir === v} onClick={() => setOp({ ...op, repetir: v })} titulo={tr(REPETIR[v])}>
+                  {tr(n)}
+                </Chip>
+              ))}
+            </div>
+            {conPasos && (
+              <textarea
+                rows={3}
+                maxLength={4000}
+                value={op.pasos}
+                autoFocus
+                placeholder={[tr('Abrir el libro en la página 40'), tr('Leer 2 páginas'), tr('Hacer el ejercicio 1')].join('\n')}
+                onChange={(e) => setOp({ ...op, pasos: e.target.value })}
+              />
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </form>
   )
 }
