@@ -4,10 +4,20 @@ import { desbloquearAudio, sfx } from '../sonido.js'
 import { celebrarTarea } from '../efectos.js'
 import { modoSesion, recordarArranque, desplegarPasos } from '../arranque.js'
 import Icono from '../Icono.jsx'
+import Tablero from './Tablero.jsx'
 // En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
 import { t as tr, tServidor } from '../idioma.js'
 
 const MINUTOS = [15, 25, 50, 90]
+
+// Cada lista recuerda si la ves como lista o como tablero.
+function vistasGuardadas() {
+  try {
+    return JSON.parse(localStorage.getItem('vista_listas') || '{}')
+  } catch {
+    return {}
+  }
+}
 
 // Carga las listas y da una función para cambiarlas (cada ruta devuelve las listas nuevas).
 function useListas(avisar) {
@@ -143,7 +153,7 @@ export function textoLimite(dias) {
 }
 
 // Etiquetas chiquitas junto al nombre: pasos, fecha límite, repetición, Hoy y tomates.
-function Etiquetas({ t, pomodoro, alPulsarPasos, conHoy, conNotas }) {
+export function Etiquetas({ t, pomodoro, alPulsarPasos, conHoy, conNotas }) {
   const limite = textoLimite(t.dias_para_limite)
   const pasosHechos = t.pasos.filter((p) => p.hecho).length
   return (
@@ -351,7 +361,7 @@ function Tarea({ t, cambiar, empezar, restantes = 2 }) {
 
 // Un campo de texto que guarda solo al salir de él (o con Enter si es de una línea).
 // Con "ajustable" es un área que crece con el texto pero Enter guarda (para nombres largos).
-function CampoQueGuarda({ valor, guardar, multilinea, ajustable, ...resto }) {
+export function CampoQueGuarda({ valor, guardar, multilinea, ajustable, ...resto }) {
   const [texto, setTexto] = useState(valor)
   const cancelado = useRef(false)
   useEffect(() => setTexto(valor), [valor])
@@ -411,6 +421,7 @@ function PanelTarea({ t, listas, cambiar, empezar, borrar, cerrar }) {
     [tr('En 3 días'), enDias(3)],
     [tr('En una semana'), enDias(7)],
   ]
+  const columnas = listas.find((l) => l.id === t.lista_id)?.columnas || []
   const duraciones = MINUTOS.includes(t.minutos) ? MINUTOS : [...MINUTOS, t.minutos].sort((a, b) => a - b)
   return (
     <aside className="tarjeta panel-tarea" key={t.id} onClick={(e) => e.stopPropagation()}>
@@ -537,6 +548,24 @@ function PanelTarea({ t, listas, cambiar, empezar, borrar, cerrar }) {
           guardar={(notas) => ed({ notas }, 'ok')}
         />
       </section>
+
+      {columnas.length > 0 && (
+        <section>
+          <h4>{tr('Columna del tablero')}</h4>
+          <div className="segmentos">
+            {columnas.map((c) => (
+              <button
+                key={c.id}
+                className={`chico ${t.columna === c.id ? 'activo' : ''}`}
+                data-sfx="tab"
+                onClick={() => t.columna !== c.id && cambiar(`/api/tareas/${t.id}/columna`, { columna_id: c.id }, c.tipo === 'hecho' ? 'tarea' : 'mover')}
+              >
+                {tr(c.nombre)}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {listas.length > 1 && (
         <section>
@@ -839,6 +868,7 @@ export default function Pendientes({ avisar, accion }) {
   const [nombreNueva, setNombreNueva] = useState('')
   const [renombrando, setRenombrando] = useState(false)
   const [elegidaId, setElegidaId] = useState(null)
+  const [vistas, setVistas] = useState(vistasGuardadas)
   const arrastre = useArrastre(cambiar)
   const borrado = useBorrarConDeshacer(cambiar)
 
@@ -862,6 +892,12 @@ export default function Pendientes({ avisar, accion }) {
   const pendientes = lista.tareas.filter((t) => !t.hecha)
   const hechas = lista.tareas.filter((t) => t.hecha)
   const minutosTotales = pendientes.reduce((a, t) => a + t.minutos, 0)
+  const enTablero = vistas[lista.id] === 'tablero'
+  const cambiarVista = (v) => {
+    const nuevas = { ...vistas, [lista.id]: v }
+    setVistas(nuevas)
+    localStorage.setItem('vista_listas', JSON.stringify(nuevas))
+  }
   const todas = visibles.flatMap((l) => l.tareas)
   const elegida = todas.find((t) => t.id === elegidaId)
   const empezar = iniciarTarea(accion)
@@ -970,6 +1006,14 @@ export default function Pendientes({ avisar, accion }) {
                 </h1>
               )}
               <span className="nota">{tr('{n} pendiente(s) · {m} min', { n: pendientes.length, m: minutosTotales })}</span>
+              <div className="cambiar-vista" role="tablist">
+                <button className={`chico ${enTablero ? '' : 'activo'}`} data-sfx="tab" onClick={() => cambiarVista('lista')}>
+                  ☰ {tr('Lista')}
+                </button>
+                <button className={`chico ${enTablero ? 'activo' : ''}`} data-sfx="tab" onClick={() => cambiarVista('tablero')}>
+                  ▦ {tr('Tablero')}
+                </button>
+              </div>
             </div>
             {lista.tareas.length > 0 && (
               <div className="barra mini" title={tr('{n} de {total} hechas', { n: hechas.length, total: lista.tareas.length })}>
@@ -977,21 +1021,31 @@ export default function Pendientes({ avisar, accion }) {
               </div>
             )}
 
-            <FormNueva listaId={lista.id} cambiar={cambiar} />
+            {enTablero ? (
+              <Tablero lista={lista} cambiar={cambiar} empezar={empezar} elegidaId={elegidaId} alElegir={elegir} />
+            ) : (
+              <>
+                <FormNueva listaId={lista.id} cambiar={cambiar} />
 
-            <ul className="lista-tareas">
-              {pendientes.map((t) => filaArrastrable(t, { restantes: pendientes.length }))}
-              {pendientes.length === 0 && <li className="nota vacia">{tr('¡Todo listo en esta lista!')} 🎉</li>}
-            </ul>
+                <ul className="lista-tareas">
+                  {pendientes.map((t) => filaArrastrable(t, { restantes: pendientes.length }))}
+                  {pendientes.length === 0 && <li className="nota vacia">{tr('¡Todo listo en esta lista!')} 🎉</li>}
+                </ul>
 
-            <Hechas titulo={tr('Hechas ({n})', { n: hechas.length })} tareas={hechas} filas={(t) => fila(t)}>
-              <button className="chico" onClick={() => cambiar(`/api/tareas/listas/${lista.id}/borrar-hechas`)}>
-                {tr('Borrar las hechas')}
-              </button>
-            </Hechas>
+                <Hechas titulo={tr('Hechas ({n})', { n: hechas.length })} tareas={hechas} filas={(t) => fila(t)}>
+                  <button className="chico" onClick={() => cambiar(`/api/tareas/listas/${lista.id}/borrar-hechas`)}>
+                    {tr('Borrar las hechas')}
+                  </button>
+                </Hechas>
+              </>
+            )}
 
             <div className="acciones pie-lista">
-              <span className="nota">{tr('Clic en un pendiente para ver y editar todo. Arrástralo para ordenarlo o suéltalo en otra lista o en Hoy.')}</span>
+              <span className="nota">
+                {enTablero
+                  ? tr('Arrastra las cartas entre columnas. Soltarla en Hecho la tacha; ▶ la pasa a Haciendo y empieza.')
+                  : tr('Clic en un pendiente para ver y editar todo. Arrástralo para ordenarlo o suéltalo en otra lista o en Hoy.')}
+              </span>
               {visibles.length > 1 && (
                 <button
                   className="chico peligro-suave"

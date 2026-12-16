@@ -91,7 +91,11 @@
   },
   "tareas": {
     "_nota": "Al retomar un pendiente a medias, la sesión dura lo que falta, pero nunca menos de esto.",
-    "minutos_minimos_al_retomar": 15
+    "minutos_minimos_al_retomar": 15,
+    "_nota_tablero": "Columnas con que empieza el tablero de cada lista y cuántas cosas caben en Haciendo (0 = sin límite).",
+    "columnas_iniciales": ["Por hacer", "Haciendo", "Hecho"],
+    "limite_haciendo": 2,
+    "max_columnas": 8
   },
   "pausa": {
     "minutos": 5,

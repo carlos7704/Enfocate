@@ -269,3 +269,81 @@ def test_arrastrar_ordena_y_cambia_de_lista():
     with pytest.raises(ErrorJuego):
         c.editar_tarea(ids["tres"], {"lista_id": 999, "texto": "no cambia"})
     assert c.listas_tareas()[1]["tareas"][2]["texto"] == "tres"
+
+
+def columnas(listas, i=0):
+    return {c["nombre"]: c for c in listas[i]["columnas"]}
+
+
+def test_cada_lista_trae_su_tablero():
+    c, _ = nuevo()
+    listas = c.listas_tareas()
+    cols = listas[0]["columnas"]
+    assert [x["nombre"] for x in cols] == ["Por hacer", "Haciendo", "Hecho"]
+    assert [x["tipo"] for x in cols] == ["", "haciendo", "hecho"]
+    assert cols[1]["limite"] == 2
+    listas = c.crear_lista("Guitarra")
+    assert [x["nombre"] for x in listas[1]["columnas"]] == ["Por hacer", "Haciendo", "Hecho"]
+
+
+def test_mover_cartas_entre_columnas_tacha_y_respeta_el_limite():
+    c, _ = nuevo()
+    lista = c.listas_tareas()[0]["id"]
+    for texto in ("a", "b", "c"):
+        listas = c.agregar_tarea(lista, texto, 25)
+    cols = columnas(listas)
+    ids = {t["texto"]: t["id"] for t in listas[0]["tareas"]}
+    assert all(t["columna"] == cols["Por hacer"]["id"] for t in listas[0]["tareas"])
+    c.mover_a_columna(ids["a"], cols["Haciendo"]["id"])
+    c.mover_a_columna(ids["b"], cols["Haciendo"]["id"])
+    with pytest.raises(ErrorJuego):
+        c.mover_a_columna(ids["c"], cols["Haciendo"]["id"])
+    # Reordenar dentro de la columna llena sí se puede
+    c.mover_a_columna(ids["b"], cols["Haciendo"]["id"], ids["a"])
+    # Soltar en Hecho la tacha; regresarla la destacha
+    listas = c.mover_a_columna(ids["a"], cols["Hecho"]["id"])
+    a = next(t for t in listas[0]["tareas"] if t["id"] == ids["a"])
+    assert a["hecha"] and a["columna"] == cols["Hecho"]["id"]
+    listas = c.mover_a_columna(ids["a"], cols["Por hacer"]["id"])
+    a = next(t for t in listas[0]["tareas"] if t["id"] == ids["a"])
+    assert not a["hecha"] and a["columna"] == cols["Por hacer"]["id"]
+    # Tachar con la casilla también la manda a Hecho y desmarcar la regresa a donde estaba
+    listas = c.editar_tarea(ids["b"], {"hecha": True})
+    assert next(t for t in listas[0]["tareas"] if t["id"] == ids["b"])["columna"] == cols["Hecho"]["id"]
+    listas = c.editar_tarea(ids["b"], {"hecha": False})
+    assert next(t for t in listas[0]["tareas"] if t["id"] == ids["b"])["columna"] == cols["Haciendo"]["id"]
+
+
+def test_columnas_se_agregan_antes_de_hecho_y_se_editan():
+    c, _ = nuevo()
+    listas = c.listas_tareas()
+    lista = listas[0]["id"]
+    listas = c.agregar_columna(lista, "Repasar")
+    assert [x["nombre"] for x in listas[0]["columnas"]] == ["Por hacer", "Haciendo", "Repasar", "Hecho"]
+    cols = columnas(listas)
+    listas = c.editar_columna(cols["Haciendo"]["id"], {"limite": 0, "nombre": "En curso"})
+    cols = columnas(listas)
+    assert cols["En curso"]["limite"] is None
+    with pytest.raises(ErrorJuego):
+        c.borrar_columna(cols["Hecho"]["id"])
+    listas = c.agregar_tarea(lista, "x", 25)
+    tid = listas[0]["tareas"][0]["id"]
+    c.mover_a_columna(tid, cols["Repasar"]["id"])
+    listas = c.borrar_columna(cols["Repasar"]["id"])
+    assert listas[0]["tareas"][0]["columna"] == cols["Por hacer"]["id"]
+    c.borrar_columna(cols["En curso"]["id"])
+    with pytest.raises(ErrorJuego):
+        c.borrar_columna(cols["Por hacer"]["id"])
+    otra = c.crear_lista("Otra")[1]
+    with pytest.raises(ErrorJuego):
+        c.mover_a_columna(tid, otra["columnas"][0]["id"])
+
+
+def test_empezar_una_tarea_la_pasa_a_haciendo():
+    c, _ = nuevo()
+    lista = c.listas_tareas()[0]["id"]
+    listas = c.agregar_tarea(lista, "Leer", 25)
+    tid = listas[0]["tareas"][0]["id"]
+    c.iniciar_tarea(tid)
+    listas = c.listas_tareas()
+    assert listas[0]["tareas"][0]["columna"] == columnas(listas)["Haciendo"]["id"]

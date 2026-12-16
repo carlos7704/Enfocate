@@ -78,7 +78,16 @@ CREATE TABLE IF NOT EXISTS tareas (
     fecha_limite TEXT,                -- AAAA-MM-DD (opcional)
     repetir TEXT NOT NULL DEFAULT '', -- '' | diario | laborables | semanal
     tomates INTEGER DEFAULT 0,        -- pomodoros terminados con esta tarea
-    notas TEXT NOT NULL DEFAULT ''    -- notas y material (página, capítulo, enlace)
+    notas TEXT NOT NULL DEFAULT '',   -- notas y material (página, capítulo, enlace)
+    columna_id INTEGER                -- columna del tablero (NULL = la primera)
+);
+CREATE TABLE IF NOT EXISTS columnas_tablero (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- columnas del tablero de cada lista
+    lista_id INTEGER NOT NULL,
+    nombre TEXT NOT NULL,
+    tipo TEXT NOT NULL DEFAULT '',         -- '' (libre) | haciendo | hecho
+    limite INTEGER,                        -- cuántas caben (NULL = sin límite)
+    orden INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS pasos_tarea (
     id INTEGER PRIMARY KEY AUTOINCREMENT,  -- pasos pequeños dentro de un pendiente
@@ -133,6 +142,7 @@ class BaseDatos:
                 ("repetir", "TEXT NOT NULL DEFAULT ''"),
                 ("tomates", "INTEGER DEFAULT 0"),
                 ("notas", "TEXT NOT NULL DEFAULT ''"),
+                ("columna_id", "INTEGER"),
             ):
                 if columna not in columnas:
                     self._con.execute(f"ALTER TABLE tareas ADD COLUMN {columna} {tipo}")
@@ -152,11 +162,15 @@ class BaseDatos:
 
     def listas_tareas(self) -> list[dict]:
         listas = [dict(f) for f in self._consultar("SELECT * FROM listas_tareas ORDER BY orden, id")]
+        columnas: dict[int, list] = {}
+        for f in self._consultar("SELECT * FROM columnas_tablero ORDER BY orden, id"):
+            columnas.setdefault(f["lista_id"], []).append(dict(f))
         tareas = [dict(f) for f in self._consultar("SELECT * FROM tareas ORDER BY orden, id")]
         pasos: dict[int, list] = {}
         for f in self._consultar("SELECT * FROM pasos_tarea ORDER BY orden, id"):
             pasos.setdefault(f["tarea_id"], []).append({"id": f["id"], "texto": f["texto"], "hecho": bool(f["hecho"])})
         for lista in listas:
+            lista["columnas"] = columnas.get(lista["id"], [])
             lista["tareas"] = [
                 {**t, "hecha": bool(t["hecha"]), "pasos": pasos.get(t["id"], [])}
                 for t in tareas
@@ -175,6 +189,7 @@ class BaseDatos:
         self._ejecutar("UPDATE listas_tareas SET nombre = ? WHERE id = ?", (nombre, lista_id))
 
     def borrar_lista(self, lista_id: int) -> None:
+        self._ejecutar("DELETE FROM columnas_tablero WHERE lista_id = ?", (lista_id,))
         self._ejecutar("DELETE FROM pasos_tarea WHERE tarea_id IN (SELECT id FROM tareas WHERE lista_id = ?)", (lista_id,))
         self._ejecutar("DELETE FROM tareas WHERE lista_id = ?", (lista_id,))
         self._ejecutar("DELETE FROM listas_tareas WHERE id = ?", (lista_id,))
@@ -211,6 +226,49 @@ class BaseDatos:
             (lista_id,),
         )
         self._ejecutar("DELETE FROM tareas WHERE lista_id = ? AND hecha = 1", (lista_id,))
+
+    # --- Columnas del tablero ---
+
+    def columna(self, columna_id: int) -> dict | None:
+        filas = self._consultar("SELECT * FROM columnas_tablero WHERE id = ?", (columna_id,))
+        return dict(filas[0]) if filas else None
+
+    def columnas(self, lista_id: int) -> list[dict]:
+        return [dict(f) for f in self._consultar(
+            "SELECT * FROM columnas_tablero WHERE lista_id = ? ORDER BY orden, id", (lista_id,)
+        )]
+
+    def listas_sin_columnas(self) -> list[int]:
+        return [f["id"] for f in self._consultar(
+            "SELECT id FROM listas_tareas WHERE id NOT IN (SELECT lista_id FROM columnas_tablero)"
+        )]
+
+    def agregar_columna(self, lista_id: int, nombre: str, tipo: str = "", limite: int | None = None,
+                        orden: int | None = None) -> int:
+        if orden is None:
+            orden = self._consultar(
+                "SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM columnas_tablero WHERE lista_id = ?", (lista_id,)
+            )[0]["o"]
+        return self._ejecutar(
+            "INSERT INTO columnas_tablero (lista_id, nombre, tipo, limite, orden) VALUES (?, ?, ?, ?, ?)",
+            (lista_id, nombre, tipo, limite, orden),
+        ).lastrowid
+
+    def ordenar_columnas(self, ids: list[int]) -> None:
+        with self._lock:
+            for orden, ident in enumerate(ids, start=1):
+                self._con.execute("UPDATE columnas_tablero SET orden = ? WHERE id = ?", (orden, ident))
+            self._con.commit()
+
+    def actualizar_columna(self, columna_id: int, **campos) -> None:
+        if not campos:
+            return
+        columnas = ", ".join(f"{k} = ?" for k in campos)
+        self._ejecutar(f"UPDATE columnas_tablero SET {columnas} WHERE id = ?", (*campos.values(), columna_id))
+
+    def borrar_columna(self, columna_id: int) -> None:
+        self._ejecutar("UPDATE tareas SET columna_id = NULL WHERE columna_id = ?", (columna_id,))
+        self._ejecutar("DELETE FROM columnas_tablero WHERE id = ?", (columna_id,))
 
     # --- Pasos dentro de un pendiente ---
 

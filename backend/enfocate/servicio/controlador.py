@@ -931,6 +931,7 @@ class Controlador:
                 self.db.crear_lista("Mis pendientes", self._ahora_dt())
             hoy = self._ahora_dt().date()
             self._renovar_repetidas(hoy)
+            self._asegurar_columnas()
             listas = self.db.listas_tareas()
             al_final = self.reglas["pomodoro"].get("hechas_al_final", False)
             for lista in listas:
@@ -945,9 +946,115 @@ class Controlador:
                     t["tomates_estimados"] = self.pomodoros_para(t["minutos"])
                     t["tomates_faltan"] = self._tomates_faltan(t)
                     t["minutos_faltan"] = self._minutos_faltan(t)
+                    t["columna"] = self._columna_efectiva(t, lista["columnas"])
                 if al_final:  # las tachadas bajan al final (sort estable: el resto conserva su orden)
                     lista["tareas"].sort(key=lambda t: bool(t["hecha"]))
             return listas
+
+    # --- tablero: columnas de cada lista
+
+    def _asegurar_columnas(self) -> None:
+        """Cada lista empieza con Por hacer, Haciendo (con límite) y Hecho."""
+        cfg = self.reglas.get("tareas", {})
+        nombres = cfg.get("columnas_iniciales") or ["Por hacer", "Haciendo", "Hecho"]
+        limite = cfg.get("limite_haciendo", 2) or None
+        for lista_id in self.db.listas_sin_columnas():
+            for i, nombre in enumerate(nombres):
+                if i == len(nombres) - 1:
+                    self.db.agregar_columna(lista_id, nombre, "hecho")
+                elif i == 1:
+                    self.db.agregar_columna(lista_id, nombre, "haciendo", limite)
+                else:
+                    self.db.agregar_columna(lista_id, nombre)
+
+    @staticmethod
+    def _columna_efectiva(t: dict, columnas: list[dict]) -> int | None:
+        """Hecha = columna Hecho; si no, la suya (si existe y no es Hecho) o la primera."""
+        if not columnas:
+            return None
+        hecho = next((c["id"] for c in columnas if c["tipo"] == "hecho"), None)
+        if t["hecha"] and hecho is not None:
+            return hecho
+        abiertas = [c["id"] for c in columnas if c["tipo"] != "hecho"]
+        if t.get("columna_id") in abiertas:
+            return t["columna_id"]
+        return abiertas[0] if abiertas else hecho
+
+    def _columna_existe(self, columna_id: int) -> dict:
+        col = self.db.columna(columna_id)
+        if not col:
+            raise ErrorJuego("Esa columna ya no existe.")
+        return col
+
+    def _en_columna(self, lista_id: int, columna_id: int, sin: int | None = None) -> int:
+        lista = next(l for l in self.listas_tareas() if l["id"] == lista_id)
+        return sum(1 for t in lista["tareas"] if t["columna"] == columna_id and t["id"] != sin)
+
+    def mover_a_columna(self, tarea_id: int, columna_id: int, antes_de: int | None = None) -> list[dict]:
+        """Arrastrar una carta del tablero: a Hecho la tacha; de Hecho a otra la destacha."""
+        with self._lock:
+            t = self._tarea_existe(tarea_id)
+            col = self._columna_existe(columna_id)
+            if col["lista_id"] != t["lista_id"]:
+                raise ErrorJuego("Esa columna es de otra lista.")
+            if col["tipo"] == "hecho":
+                if not t["hecha"]:
+                    self.editar_tarea(tarea_id, {"hecha": True})
+            else:
+                limite = col["limite"]
+                if limite and self._en_columna(t["lista_id"], columna_id, sin=tarea_id) >= limite:
+                    raise ErrorJuego(f"«{col['nombre']}» ya está lleno. Termina algo antes de empezar otra cosa.")
+                if t["hecha"]:
+                    self.editar_tarea(tarea_id, {"hecha": False})
+            self.db.actualizar_tarea(tarea_id, columna_id=columna_id)
+            if antes_de is not None:
+                otra = self.db.tarea(antes_de)
+                if otra and otra["lista_id"] == t["lista_id"] and otra["id"] != tarea_id:
+                    self.db.colocar_tarea(tarea_id, t["lista_id"], antes_de)
+            return self.listas_tareas()
+
+    def agregar_columna(self, lista_id: int, nombre: str) -> list[dict]:
+        with self._lock:
+            self._lista_existe(lista_id)
+            self._asegurar_columnas()
+            columnas = self.db.columnas(lista_id)
+            maximo = self.reglas.get("tareas", {}).get("max_columnas", 8)
+            if len(columnas) >= maximo:
+                raise ErrorJuego(f"Un tablero puede tener como máximo {maximo} columnas.")
+            nueva = self.db.agregar_columna(lista_id, self._texto(nombre, 30, "el nombre de la columna"))
+            # Las columnas nuevas van antes de Hecho, que siempre queda al final.
+            ids = [c["id"] for c in columnas if c["tipo"] != "hecho"] + [nueva]
+            ids += [c["id"] for c in columnas if c["tipo"] == "hecho"]
+            self.db.ordenar_columnas(ids)
+            return self.listas_tareas()
+
+    def editar_columna(self, columna_id: int, cambios: dict) -> list[dict]:
+        with self._lock:
+            self._columna_existe(columna_id)
+            campos = {}
+            if "nombre" in cambios:
+                campos["nombre"] = self._texto(cambios["nombre"], 30, "el nombre de la columna")
+            if "limite" in cambios:
+                try:
+                    limite = int(cambios["limite"] or 0)
+                except (TypeError, ValueError):
+                    raise ErrorJuego("El límite debe ser un número.") from None
+                if not 0 <= limite <= 20:
+                    raise ErrorJuego("El límite va de 0 (sin límite) a 20.")
+                campos["limite"] = limite or None
+            self.db.actualizar_columna(columna_id, **campos)
+            return self.listas_tareas()
+
+    def borrar_columna(self, columna_id: int) -> list[dict]:
+        with self._lock:
+            col = self._columna_existe(columna_id)
+            if col["tipo"] == "hecho":
+                raise ErrorJuego("La columna Hecho no se puede borrar.")
+            abiertas = [c for c in self.db.columnas(col["lista_id"]) if c["tipo"] != "hecho"]
+            if len(abiertas) <= 1:
+                raise ErrorJuego("El tablero necesita al menos una columna antes de Hecho.")
+            self.db.borrar_columna(columna_id)
+            return self.listas_tareas()
 
     def crear_lista(self, nombre: str) -> list[dict]:
         with self._lock:
@@ -1166,6 +1273,10 @@ class Controlador:
                 self.iniciar(t["texto"], tarea_id=tarea_id, pomodoros=self._tomates_faltan(t))
             else:
                 self.iniciar(t["texto"], self._minutos_faltan(t), tarea_id=tarea_id)
+            # En el tablero, empezarla la pasa a Haciendo (aunque esté lleno: estudiar nunca se bloquea).
+            haciendo = next((c for c in self.db.columnas(t["lista_id"]) if c["tipo"] == "haciendo"), None)
+            if haciendo:
+                self.db.actualizar_tarea(tarea_id, columna_id=haciendo["id"])
 
     def _tomates_faltan(self, t: dict) -> int:
         """Pomodoros que faltan según lo estimado (al menos 1, aunque ya te hayas pasado)."""

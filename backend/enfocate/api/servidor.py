@@ -94,6 +94,11 @@ class Colocar(BaseModel):
     antes_de: int | None = None
 
 
+class MoverColumna(BaseModel):
+    columna_id: int
+    antes_de: int | None = None
+
+
 class Direccion(BaseModel):
     direccion: int
 
@@ -303,6 +308,22 @@ def crear_app(
     @app.post("/api/tareas/{tarea_id}/colocar")
     def colocar_tarea(tarea_id: int, datos: Colocar):
         return accion(c.colocar_tarea, tarea_id, datos.lista_id, datos.antes_de)
+
+    @app.post("/api/tareas/{tarea_id}/columna")
+    def mover_a_columna(tarea_id: int, datos: MoverColumna):
+        return accion(c.mover_a_columna, tarea_id, datos.columna_id, datos.antes_de)
+
+    @app.post("/api/tareas/listas/{lista_id}/columnas")
+    def agregar_columna(lista_id: int, datos: NombreLista):
+        return accion(c.agregar_columna, lista_id, datos.nombre)
+
+    @app.post("/api/columnas/{columna_id}")
+    def editar_columna(columna_id: int, datos: dict):
+        return accion(c.editar_columna, columna_id, datos)
+
+    @app.post("/api/columnas/{columna_id}/borrar")
+    def borrar_columna(columna_id: int):
+        return accion(c.borrar_columna, columna_id)
 
     @app.post("/api/tareas/{tarea_id}/pasos")
     def agregar_pasos(tarea_id: int, datos: dict):
