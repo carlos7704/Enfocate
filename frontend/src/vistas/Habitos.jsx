@@ -158,11 +158,21 @@ function Cuadrito({ h, d, cambiar, hoy, limite }) {
 // con { fecha, avance 0..1, fuera, descanso, toca }. Con "maximo" se ven solo las últimas semanas.
 // Con "lleno" se ven siempre las últimas "maximo" semanas a todo lo ancho (como en GitHub),
 // aunque el hábito sea nuevo: lo de antes queda como cuadritos vacíos por llenar.
-// Con "detalle(dia)" el mapa se vuelve vivo: al pasar el mouse el cuadrito crece, suena,
-// deja un rastro y sale una mini ventana con lo que pasó ese día.
-export function Mapa({ h, dias, maximo, lleno, hoy, detalle }) {
-  const [sobre, setSobre] = useState(null) // { d, x, y } en coordenadas de la pantalla
+// "meses" pone el nombre del mes arriba y los días de la semana a la izquierda.
+// Con "detalle(dia)" el mapa se vuelve vivo: los cuadritos cerca del mouse crecen y se hacen
+// a un lado (como una lupa), suena, queda un rastro y, si te detienes, sale una mini ventana.
+const ESPERA_MINI = 260 // ms quieto sobre un día para que salga la mini ventana
+const LUPA = { radio: 3.2, crece: 0.38, empuja: 0.28, elegido: 1.55 } // radio y empuje en cuadritos
+
+export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
+  const [sobre, setSobre] = useState(null) // { d, x, y, abajo } en coordenadas de la pantalla
+  const [mostrar, setMostrar] = useState(false)
   const ultimoSonido = useRef(0)
+  const caja = useRef(null)
+  const centros = useRef(null)
+  const cuadro = useRef(0)
+  const espera = useRef(null)
+  useEffect(() => () => (clearTimeout(espera.current), cancelAnimationFrame(cuadro.current)), [])
   const lista = dias || h.historial
   const semanas = []
   for (let i = 0; i < lista.length; i += 7) semanas.push(lista.slice(i, i + 7))
@@ -173,12 +183,73 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle }) {
   }
   if (maximo && semanas.length > maximo) semanas.splice(0, semanas.length - maximo)
 
+  // Nombre del mes en la columna donde empieza (la que tiene el día 1), como en GitHub.
+  const nombreMes = (s, i) => {
+    const uno = s.find((d) => d.fecha.slice(8, 10) === '01')
+    // La primera columna lleva su mes solo si queda espacio antes del siguiente.
+    const d = uno || (i === 0 && Number(s[0].fecha.slice(8, 10)) <= 17 ? s[0] : null)
+    if (!d) return ''
+    return new Date(`${d.fecha}T12:00`).toLocaleDateString(local(), { month: 'short' }).replace('.', '')
+  }
+
+  // Lupa: cada cuadrito crece y se aleja del mouse según qué tan cerca está.
+  function medir() {
+    centros.current = [...caja.current.querySelectorAll('.mapa-dia')].map((el) => ({
+      el,
+      x: el.offsetLeft + el.offsetWidth / 2,
+      y: el.offsetTop + el.offsetHeight / 2,
+      t: el.offsetWidth,
+    }))
+  }
+  function lupa(e) {
+    if (!detalle || !caja.current) return
+    const { clientX, clientY } = e
+    cancelAnimationFrame(cuadro.current)
+    cuadro.current = requestAnimationFrame(() => {
+      if (!centros.current) medir()
+      const r = caja.current.getBoundingClientRect()
+      const px = clientX - r.left + caja.current.scrollLeft
+      const py = clientY - r.top
+      for (const c of centros.current) {
+        const tam = c.t + 3
+        const dx = c.x - px
+        const dy = c.y - py
+        const dist = Math.hypot(dx, dy) / tam
+        const f = Math.max(0, 1 - dist / LUPA.radio)
+        if (!f) {
+          if (c.el.style.transform) c.el.style.transform = ''
+          continue
+        }
+        const suave = f * f * (3 - 2 * f)
+        const empuje = (LUPA.empuja * tam * Math.sin(Math.PI * Math.min(1, dist / LUPA.radio))) / Math.max(dist, 0.001) / tam
+        const escala = c.el.classList.contains('sobre') ? LUPA.elegido : 1 + LUPA.crece * suave
+        c.el.style.transform = `translate(${(dx * empuje).toFixed(1)}px, ${(dy * empuje).toFixed(1)}px) scale(${escala.toFixed(3)})`
+      }
+    })
+  }
+  function soltarLupa() {
+    cancelAnimationFrame(cuadro.current)
+    clearTimeout(espera.current)
+    for (const c of centros.current || []) c.el.style.transform = ''
+    centros.current = null
+    setSobre(null)
+    setMostrar(false)
+  }
+
   function entrar(e, d) {
     if (!detalle || d.fuera) return
     const el = e.currentTarget
     el.classList.remove('rastro')
     const r = el.getBoundingClientRect()
     setSobre({ d, x: r.left + r.width / 2, y: r.top, abajo: r.bottom })
+    // La mini ventana espera a que te detengas: así puedes recorrer el mapa con calma.
+    setMostrar(false)
+    clearTimeout(espera.current)
+    espera.current = setTimeout(() => {
+      const r2 = el.getBoundingClientRect()
+      setSobre({ d, x: r2.left + r2.width / 2, y: r2.top, abajo: r2.bottom })
+      setMostrar(true)
+    }, ESPERA_MINI)
     const ahora = performance.now()
     if (ahora - ultimoSonido.current > 40) {
       ultimoSonido.current = ahora
@@ -194,14 +265,29 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle }) {
     el.classList.add('rastro')
   }
 
+  const primeraSemana = semanas.find((s) => s.length === 7) || semanas[0] || []
   return (
     <div
-      className={`mapa-habito ${lleno ? 'lleno' : ''} ${detalle ? 'vivo' : ''}`}
+      ref={caja}
+      className={`mapa-habito ${lleno ? 'lleno' : ''} ${ancho ? 'ancho' : ''} ${detalle ? 'vivo' : ''} ${meses ? 'con-meses' : ''}`}
       aria-label={tr('Últimos meses')}
-      onPointerLeave={() => setSobre(null)}
+      onPointerEnter={() => detalle && medir()}
+      onPointerMove={lupa}
+      onPointerLeave={soltarLupa}
     >
+      {meses && (
+        <div className="mapa-semana mapa-letras" aria-hidden="true">
+          <span className="mapa-mes" />
+          {primeraSemana.map((d, i) => (
+            <span key={i} className="mapa-letra">
+              {i % 2 === 0 && i < 6 ? diaCorto(d.fecha, 'short').replace('.', '') : ''}
+            </span>
+          ))}
+        </div>
+      )}
       {semanas.map((s, i) => (
-        <div key={i} className={`mapa-semana ${sobre && s.some((x) => x.fecha === sobre.d.fecha) ? 'con-sobre' : ''}`}>
+        <div key={i} className="mapa-semana">
+          {meses && <span className="mapa-mes">{nombreMes(s, i)}</span>}
           {s.map((d) => (
             <span
               key={d.fecha}
@@ -214,7 +300,7 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle }) {
           ))}
         </div>
       ))}
-      {sobre && detalle && createPortal(<MiniDia {...sobre} hoy={hoy}>{detalle(sobre.d)}</MiniDia>, document.body)}
+      {sobre && mostrar && detalle && createPortal(<MiniDia {...sobre} hoy={hoy}>{detalle(sobre.d)}</MiniDia>, document.body)}
     </div>
   )
 }
@@ -222,9 +308,9 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle }) {
 // Mini ventana sobre el cuadrito: fecha, porcentaje y lo que hiciste ese día.
 // Se mueve con transform (sin fundidos) y nunca se sale de la pantalla.
 function MiniDia({ d, x, y, abajo, hoy, children }) {
-  const ancho = 250
+  const ancho = 192
   const izq = Math.max(8, Math.min(window.innerWidth - ancho - 8, x - ancho / 2))
-  const arriba = y > 220 // si no cabe arriba, va abajo del cuadrito
+  const arriba = y > 170 // si no cabe arriba, va abajo del cuadrito
   const pct = Math.round(d.avance * 100)
   return (
     <div
@@ -467,7 +553,7 @@ export default function Habitos({ datos, cambiar }) {
 
       {form && <FormHabito key={form.id || 'nuevo'} inicial={form.id ? form : null} cambiar={cambiar} cerrar={() => setForm(null)} />}
 
-      {habitos.length > 0 && <MapaConstancia datos={datos} maximo={30} />}
+      {habitos.length > 0 && <MapaConstancia datos={datos} maximo={53} ancho />}
 
       {habitos.length > 0 && (
         <>
@@ -580,20 +666,20 @@ function DetalleDia({ datos, d }) {
     <>
       <p className="mini-dia-resumen">{tr('{n} de {total} hechos', { n: hechos, total: fila.length })}</p>
       <ul className="mini-dia-lista">
-        {fila.slice(0, 6).map((x) => (
+        {fila.slice(0, 4).map((x) => (
           <li key={x.id} className={x.estado}>
             <span className="mini-dia-icono">{x.icono}</span>
             <span className="mini-dia-nombre">{x.nombre}</span>
             <span className="mini-dia-marca">{x.estado === 'parcial' ? `${Math.round(x.avance * 100)}%` : MARCAS[x.estado]}</span>
           </li>
         ))}
-        {fila.length > 6 && <li className="mini-dia-mas">{tr('y {n} más', { n: fila.length - 6 })}</li>}
+        {fila.length > 4 && <li className="mini-dia-mas">{tr('y {n} más', { n: fila.length - 4 })}</li>}
       </ul>
     </>
   )
 }
 
-export function MapaConstancia({ datos, maximo = 20, sinDatos }) {
+export function MapaConstancia({ datos, maximo = 20, sinDatos, ancho }) {
   if (!datos?.habitos.length) return null
   const c = constancia(datos)
   return (
@@ -610,7 +696,7 @@ export function MapaConstancia({ datos, maximo = 20, sinDatos }) {
           )}
         </div>
       )}
-      <Mapa dias={c.dias} maximo={maximo} lleno hoy={datos.hoy} detalle={(d) => <DetalleDia datos={datos} d={d} />} />
+      <Mapa dias={c.dias} maximo={maximo} lleno meses ancho={ancho} hoy={datos.hoy} detalle={(d) => <DetalleDia datos={datos} d={d} />} />
       <div className="constancia-leyenda nota">
         {tr('Menos')}
         {[0, 0.34, 0.67, 1].map((a) => (

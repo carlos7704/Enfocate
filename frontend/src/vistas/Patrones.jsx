@@ -41,11 +41,17 @@ export function Barras({ filas, valor, texto, maximo }) {
   )
 }
 
-export default function Patrones() {
+// "parte": 'datos' = tu semana y récords (lo que se revisa seguido);
+// 'graficas' = mejor hora, día, duración y distractores (se revisa de vez en cuando).
+export function usePatrones() {
   const [p, setP] = useState(null)
   useEffect(() => {
     obtener('/api/metricas/patrones').then(setP).catch(() => setP(null))
   }, [])
+  return p
+}
+
+export default function Patrones({ p, parte }) {
   if (!p || !p.por_hora.length) return null
 
   const { semana, records, tomates } = p
@@ -56,8 +62,8 @@ export default function Patrones() {
 
   return (
     <section className="patrones">
-      <h2>{t('Tus patrones')}</h2>
-      <div className="kpis">
+      {parte === 'datos' ? <h2>{t('Tu semana')}</h2> : <h2>{t('Tus patrones')}</h2>}
+      {parte === 'datos' && <div className="kpis">
         <Dato
           etiqueta={t('Esta semana')}
           valor={minutos(semana.esta)}
@@ -86,9 +92,9 @@ export default function Patrones() {
             detalle={t('{n} de {total} sin strikes', { n: tomates.limpios, total: tomates.total })}
           />
         )}
-      </div>
+      </div>}
 
-      <div className="rejilla-graficas">
+      {parte === 'graficas' && <div className="rejilla-graficas">
         <div className="tarjeta grafica-panel">
           <CabeceraGrafica
             titulo={t('Tu mejor hora')}
@@ -157,7 +163,7 @@ export default function Patrones() {
             <p className="nota">{t('Todavía no hay distracciones registradas. ¡Bien!')}</p>
           )}
         </div>
-      </div>
+      </div>}
     </section>
   )
 }

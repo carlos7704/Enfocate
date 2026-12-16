@@ -2,7 +2,8 @@ import MetricasPlanear from './MetricasPlanear.jsx'
 import { useEffect, useState } from 'react'
 import { obtener, reloj } from '../api.js'
 import Contador from '../Contador.jsx'
-import Patrones from './Patrones.jsx'
+import Patrones, { usePatrones } from './Patrones.jsx'
+import { MapaConstancia, useHabitos } from './Habitos.jsx'
 import { CabeceraGrafica, COLOR_COMPLETO, COLOR_LINEA_BASE, diaCorto, Linea } from './Graficas.jsx'
 import { t } from '../idioma.js'
 
@@ -116,9 +117,15 @@ function Comparacion({ dias }) {
   )
 }
 
+const sinAviso = () => {}
+
+// Ordenadas de lo que más se revisa a lo que menos: tu semana, la constancia de tus hábitos,
+// tus metas y proyectos, la tendencia por día, tus patrones y, al final, el experimento.
 export default function Metricas() {
   const [dias, setDias] = useState(null)
   const [verTabla, setVerTabla] = useState(false)
+  const patrones = usePatrones()
+  const [habitos] = useHabitos(sinAviso)
   useEffect(() => {
     obtener('/api/metricas').then(setDias).catch(() => setDias([]))
   }, [])
@@ -135,26 +142,31 @@ export default function Metricas() {
 
   return (
     <div className="metricas">
-      <div className="titulo-con-accion">
-        <h1>{t('Métricas del experimento')}</h1>
-        {dias.length > 0 && (
-          <button className="chico" onClick={() => setVerTabla(!verTabla)}>
-            {verTabla ? '📊 ' + t('Ver gráficas') : '📋 ' + t('Ver tabla')}
-          </button>
-        )}
-      </div>
+      <h1>{t('Métricas')}</h1>
       {!dias.length ? (
         <p className="nota">{t('Sin datos todavía. Termina tu primera sesión y aquí aparecerán tus estadísticas.')}</p>
       ) : (
         <>
-          <div className="kpis">
-            <Tarjeta etiqueta={t('Tiempo estudiado')} valor={horas(tot.activos)} detalle={t('{n} día(s)', { n: dias.length })} />
-            <Tarjeta etiqueta={t('Tiempo enfocado')} valor={`${tot.porcentaje}%`} detalle={t('{t} sin distraerte', { t: horas(tot.enfocados) })} />
-            <Tarjeta etiqueta={t('Sesiones')} valor={tot.sesiones} detalle={t('{n} misiones cumplidas', { n: tot.misiones })} />
-            <Tarjeta etiqueta={t('Strikes por hora')} valor={tot.strikesHora} detalle={t('{n} strikes en total', { n: tot.strikes })} />
-            <Tarjeta etiqueta={t('Screamers')} valor={tot.screamers} />
-          </div>
+          <Patrones p={patrones} parte="datos" />
 
+          {habitos?.habitos.length > 0 && (
+            <section className="patrones">
+              <h2>{t('Tus hábitos')}</h2>
+              <div className="tarjeta constancia-metricas">
+                <MapaConstancia datos={habitos} maximo={53} ancho />
+              </div>
+            </section>
+          )}
+
+          <MetricasPlanear />
+
+          <section className="patrones">
+            <div className="titulo-con-accion">
+              <h2>{t('Día a día')}</h2>
+              <button className="chico" onClick={() => setVerTabla(!verTabla)}>
+                {verTabla ? '📊 ' + t('Ver gráficas') : '📋 ' + t('Ver tabla')}
+              </button>
+            </div>
           {verTabla ? (
             <div className="tarjeta tabla-marco">
               <table className="tabla">
@@ -248,8 +260,20 @@ export default function Metricas() {
               </div>
             </div>
           )}
-          <Patrones />
-          <MetricasPlanear />
+          </section>
+
+          <Patrones p={patrones} parte="graficas" />
+
+          <section className="patrones">
+            <h2>{t('Experimento')}</h2>
+            <div className="kpis">
+              <Tarjeta etiqueta={t('Tiempo estudiado')} valor={horas(tot.activos)} detalle={t('{n} día(s)', { n: dias.length })} />
+              <Tarjeta etiqueta={t('Tiempo enfocado')} valor={`${tot.porcentaje}%`} detalle={t('{t} sin distraerte', { t: horas(tot.enfocados) })} />
+              <Tarjeta etiqueta={t('Sesiones')} valor={tot.sesiones} detalle={t('{n} misiones cumplidas', { n: tot.misiones })} />
+              <Tarjeta etiqueta={t('Strikes por hora')} valor={tot.strikesHora} detalle={t('{n} strikes en total', { n: tot.strikes })} />
+              <Tarjeta etiqueta={t('Screamers')} valor={tot.screamers} />
+            </div>
+          </section>
           <Comparacion dias={dias} />
         </>
       )}

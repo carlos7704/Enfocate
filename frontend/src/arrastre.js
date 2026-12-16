@@ -10,6 +10,9 @@ import { sfx } from './sonido.js'
 //   destino → un botón de la barra (otra lista, Hoy)
 //   columna → una columna del tablero
 // Solo se anima transform (nunca opacity), y con movimiento reducido no hay inclinación.
+//
+// Mientras arrastras, las demás filas o cartas se hacen a un lado para abrir el hueco donde
+// caería (y el hueco viaja con el mouse, también a otra columna del tablero).
 
 const UMBRAL = 6 // px que hay que mover antes de que cuente como arrastre (así el clic sigue funcionando)
 const SEGUIR = 0.32 // qué tanto se acerca al mouse por fotograma (menos = más inercia)
@@ -56,6 +59,78 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
     const base = { x: 0, y: 0 }
     let tope = MAX_GIRO
     const quieto = reducido()
+    // Para el hueco: grupos de hermanos (filas de la lista, cartas de cada columna) medidos al empezar.
+    let grupos = []
+    let origen = null
+    let alto = 0
+    let hueco = null // { grupo, ins, top, left }
+
+    const medirGrupos = () => {
+      const tipo = nodo.dataset.soltar
+      const porPadre = new Map()
+      for (const el of document.querySelectorAll(`[data-soltar="${tipo}"]`)) {
+        if (el.classList.contains('arrastre-fantasma')) continue
+        if (!porPadre.has(el.parentElement)) porPadre.set(el.parentElement, [])
+        porPadre.get(el.parentElement).push({ el, r: el.getBoundingClientRect() })
+      }
+      // Columnas vacías del tablero: también pueden abrir hueco.
+      for (const col of document.querySelectorAll('[data-soltar="columna"]')) {
+        const ul = col.querySelector('ul')
+        if (tipo === 'carta' && ul && !porPadre.has(ul)) porPadre.set(ul, [])
+      }
+      grupos = [...porPadre.entries()].map(([padre, items]) => ({ padre, items }))
+      origen = grupos.find((g) => g.padre === nodo.parentElement)
+      const yo = origen.items.findIndex((x) => x.el === nodo)
+      const sig = origen.items[yo + 1] || origen.items[yo - 1]
+      const r = origen.items[yo].r
+      const espacio = sig ? (sig.r.top > r.top ? sig.r.top - r.bottom : r.top - sig.r.bottom) : 8
+      alto = r.height + Math.max(0, Math.min(24, espacio))
+      origen.yo = yo
+    }
+
+    // ¿En qué grupo está el mouse y en qué posición caería? (con las medidas del principio,
+    // así lo que se mueve no cambia la respuesta y no tiembla).
+    const calcularHueco = (x, y) => {
+      for (const g of grupos) {
+        const rp = g.padre.getBoundingClientRect()
+        const columna = g.padre.closest('[data-soltar="columna"]')?.getBoundingClientRect()
+        const area = columna || rp
+        if (x < area.left || x > area.right || y < area.top - 24 || y > Math.max(area.bottom, rp.bottom) + 24) continue
+        const otros = g.items.filter((it) => it.el !== nodo)
+        const tope = (it) => it.r.top - (g === origen && g.items.indexOf(it) > origen.yo ? alto : 0)
+        let ins = 0
+        for (const it of otros) if (y > tope(it) + it.r.height / 2) ins += 1
+        const top = ins < otros.length ? tope(otros[ins]) : otros.length ? tope(otros.at(-1)) + alto : g === origen ? origen.items[origen.yo].r.top : rp.top
+        const left = g.items[0] ? g.items[0].r.left : rp.left
+        return { grupo: g, ins, otros, top, left }
+      }
+      return null
+    }
+
+    const moverHermanos = (h) => {
+      for (const g of grupos) {
+        const otros = g.items.filter((it) => it.el !== nodo)
+        otros.forEach((it, i) => {
+          let dy = 0
+          if (h && g === origen && g.items.indexOf(it) > origen.yo) dy -= alto
+          if (h && g === h.grupo && i >= h.ins) dy += alto
+          it.el.style.transform = dy ? `translateY(${dy}px)` : ''
+        })
+      }
+      // La columna que recibe crece lo de una carta para que nada se salga de ella.
+      for (const g of grupos) g.padre.style.paddingBottom = h && g === h.grupo && g !== origen ? `${alto}px` : ''
+      const yo = origen.items[origen.yo]
+      // El hueco punteado (la fila original) viaja a donde caería.
+      yo.el.style.transform = h ? `translate(${h.left - yo.r.left}px, ${h.top - yo.r.top}px)` : ''
+    }
+    const quitarHermanos = () => {
+      for (const g of grupos) g.padre.style.paddingBottom = ''
+      for (const g of grupos) for (const it of g.items) {
+        it.el.style.transition = 'none'
+        it.el.style.transform = ''
+      }
+      requestAnimationFrame(() => grupos.forEach((g) => g.items.forEach((it) => (it.el.style.transition = ''))))
+    }
 
     const pintar = () => {
       const antes = fis.x
@@ -86,6 +161,7 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
       const cero = fantasma.getBoundingClientRect()
       base.x = cero.left
       base.y = cero.top
+      medirGrupos()
       document.body.classList.add('arrastrando-algo')
       setId(item.id)
       sfx('carta')
@@ -100,8 +176,27 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
       fis.tx = ev.clientX - fis.dx
       fis.ty = ev.clientY - fis.dy
       let nuevo = lugarEn(ev.clientX, ev.clientY)
-      const sobreSiMisma = (nuevo?.tipo === 'fila' || nuevo?.tipo === 'carta') && String(nuevo.valor) === String(item.id)
-      if (nuevo && (sobreSiMisma || !ref.current.puedeSoltar(item, nuevo))) nuevo = null
+      let h = nuevo?.tipo === 'destino' ? null : calcularHueco(ev.clientX, ev.clientY)
+      if (h) {
+        const { otros, ins, grupo } = h
+        if (grupo === origen && ins === origen.yo) nuevo = null // en su mismo lugar
+        else if (otros.length) {
+          const el = otros[Math.min(ins, otros.length - 1)].el
+          nuevo = { tipo: el.dataset.soltar, valor: el.dataset.valor, lado: ins < otros.length ? 'antes' : 'despues', el }
+        } else {
+          const col = grupo.padre.closest('[data-soltar="columna"]')
+          nuevo = col ? { tipo: 'columna', valor: col.dataset.valor, lado: null, el: col } : null
+        }
+        if (nuevo && !ref.current.puedeSoltar(item, nuevo)) (nuevo = null), (h = null)
+      } else {
+        const sobreSiMisma = (nuevo?.tipo === 'fila' || nuevo?.tipo === 'carta') && String(nuevo.valor) === String(item.id)
+        if (nuevo && (sobreSiMisma || !ref.current.puedeSoltar(item, nuevo))) nuevo = null
+      }
+      if ((h?.grupo !== hueco?.grupo || h?.ins !== hueco?.ins) && !quieto) {
+        if (h && hueco) sfx('deslizar', 0.3)
+        hueco = h
+        moverHermanos(h)
+      }
       if (!mismoLugar(nuevo, lugar)) {
         lugar = nuevo
         setSobre(nuevo && { tipo: nuevo.tipo, valor: nuevo.valor, lado: nuevo.lado })
@@ -137,6 +232,7 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
       window.removeEventListener('keydown', tecla)
       fantasma?.remove()
       fantasma = null
+      quitarHermanos()
       document.body.classList.remove('arrastrando-algo')
       setId(null)
       setSobre(null)
@@ -154,7 +250,9 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
     }
 
     const regresar = () => {
-      const r = nodo.getBoundingClientRect()
+      hueco = null
+      moverHermanos(null)
+      const r = origen?.items[origen.yo].r || nodo.getBoundingClientRect()
       caer({ x: r.left, y: r.top }, limpiar)
     }
 
@@ -166,14 +264,34 @@ export function useArrastreFisico({ alSoltar, puedeSoltar = () => true }) {
       const r = lugar.el.getBoundingClientRect()
       const final = { tipo: lugar.tipo, valor: lugar.valor, lado: lugar.lado }
       // A un botón (otra lista, Hoy) se encoge hacia él; a una fila o columna se acomoda ahí.
-      const destino =
-        lugar.tipo === 'destino'
+      const destino = hueco
+        ? { x: hueco.left, y: hueco.top }
+        : lugar.tipo === 'destino'
           ? { x: r.left + r.width / 2 - fis.dx * 0.4, y: r.top + r.height / 2 - fis.dy * 0.4, escala: 0.4 }
           : lugar.tipo === 'columna'
             ? { x: r.left + 8, y: Math.min(fis.y, r.bottom - 60) }
             : { x: r.left, y: final.lado === 'antes' ? r.top - 4 : r.bottom - fantasma.offsetHeight + 4 }
       caer(destino, () => {
-        limpiar()
+        if (!hueco) {
+          limpiar()
+          ref.current.alSoltar(item, final)
+          return
+        }
+        // Se deja el hueco abierto hasta que la lista se reacomoda de verdad (si no, parpadea).
+        fantasma.remove()
+        fantasma = null
+        const padres = [...new Set(grupos.map((g) => g.padre))]
+        let listo = false
+        const terminar = () => {
+          if (listo) return
+          listo = true
+          observador.disconnect()
+          clearTimeout(reserva)
+          limpiar()
+        }
+        const observador = new MutationObserver(terminar)
+        padres.forEach((p) => observador.observe(p, { childList: true }))
+        const reserva = setTimeout(terminar, 900)
         ref.current.alSoltar(item, final)
       })
     }

@@ -1900,38 +1900,38 @@ body.arrastrando-algo, body.arrastrando-algo * { cursor: grabbing !important; us
 .habito-rapido.hecho { filter: none; background: color-mix(in srgb, var(--verde) 30%, var(--panel-2)); border-color: var(--verde); }
 
 /* Mapa vivo: el cuadrito crece con un rebotito, la semana se ilumina y queda un rastro. */
-.mapa-habito.vivo .mapa-dia { position: relative; transition: transform .28s cubic-bezier(.34, 1.4, .64, 1), box-shadow .28s; cursor: crosshair; }
-.mapa-habito.vivo .mapa-semana.con-sobre .mapa-dia:not(.fuera):not(.antes) { transform: scale(1.12); }
-.mapa-habito.vivo .mapa-dia.sobre { transform: scale(1.7) !important; z-index: 2; box-shadow: 0 0 0 2px var(--contorno), 0 0 0 4px var(--texto); }
+.mapa-habito.vivo { position: relative; }
+.mapa-habito.vivo .mapa-dia { position: relative; transition: transform .16s cubic-bezier(.22, 1, .36, 1), box-shadow .28s; cursor: crosshair; will-change: transform; }
+.mapa-habito.vivo .mapa-dia.sobre { z-index: 2; box-shadow: 0 0 0 2px var(--contorno), 0 0 0 3px var(--texto); }
 .mapa-habito.vivo .mapa-dia.rastro { animation: rastro-mapa .7s ease-out; }
 .mapa-dia.es-hoy { box-shadow: 0 0 0 2px var(--azul); }
 @keyframes rastro-mapa {
-  from { box-shadow: 0 0 0 2px var(--azul), 0 0 10px 2px color-mix(in srgb, var(--azul) 70%, transparent); transform: scale(1.3); }
-  to { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+  from { box-shadow: 0 0 0 2px var(--azul), 0 0 10px 2px color-mix(in srgb, var(--azul) 70%, transparent); }
+  to { box-shadow: 0 0 0 0 transparent; }
 }
 
 /* Mini ventana del día (sale sobre el cuadrito; se mueve con transform, sin fundidos). */
 .mini-dia { position: fixed; left: 0; top: 0; z-index: 900; pointer-events: none; transition: transform .14s cubic-bezier(.22, 1, .36, 1); }
-.mini-dia-dentro { position: relative; padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 3px solid var(--borde); box-shadow: 0 0 0 3px var(--contorno), 0 6px 0 3px var(--contorno); transform-origin: var(--flecha) 100%; animation: mini-dia-entra .32s cubic-bezier(.34, 1.4, .64, 1); }
+.mini-dia-dentro { position: relative; padding: 7px 9px 8px; border-radius: 10px; background: var(--panel); border: 3px solid var(--borde); box-shadow: 0 0 0 3px var(--contorno), 0 6px 0 3px var(--contorno); transform-origin: var(--flecha) 100%; animation: mini-dia-entra .32s cubic-bezier(.34, 1.4, .64, 1); }
 .mini-dia.abajo .mini-dia-dentro { transform-origin: var(--flecha) 0; }
-.mini-dia-dentro::after { content: ''; position: absolute; left: calc(var(--flecha) - 7px); bottom: -10px; width: 12px; height: 12px; background: var(--panel); border-right: 3px solid var(--borde); border-bottom: 3px solid var(--borde); transform: rotate(45deg); }
-.mini-dia.abajo .mini-dia-dentro::after { bottom: auto; top: -10px; transform: rotate(225deg); }
+.mini-dia-dentro::after { content: ''; position: absolute; left: calc(var(--flecha) - 7px); bottom: -8px; width: 10px; height: 10px; background: var(--panel); border-right: 3px solid var(--borde); border-bottom: 3px solid var(--borde); transform: rotate(45deg); }
+.mini-dia.abajo .mini-dia-dentro::after { bottom: auto; top: -8px; transform: rotate(225deg); }
 @keyframes mini-dia-entra { from { transform: scale(.85) translateY(6px); } to { transform: none; } }
 .mini-dia-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.mini-dia-fecha { font-family: var(--pixel); font-size: 1rem; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mini-dia-fecha { font-family: var(--pixel); font-size: .85rem; color: var(--suave); white-space: nowrap; min-width: 0; }
 .mini-dia-fecha::first-letter { text-transform: uppercase; }
-.mini-dia-pct { font-family: var(--pixel); font-weight: 400; font-size: 1.55rem; line-height: 1; color: color-mix(in srgb, var(--verde) calc(40% + var(--avance) * 60%), var(--suave)); }
-.mini-dia .barra.mini { margin: 6px 0 8px; height: 8px; }
+.mini-dia-pct { font-family: var(--pixel); font-weight: 400; font-size: 1.2rem; line-height: 1; color: color-mix(in srgb, var(--verde) calc(40% + var(--avance) * 60%), var(--suave)); }
+.mini-dia .barra.mini { margin: 4px 0 5px; height: 5px; }
 .mini-dia .barra.mini span { background: var(--verde); }
-.mini-dia-resumen, .mini-dia-nada { margin: 0 0 4px; font-size: .82rem; color: var(--suave); font-weight: 700; }
-.mini-dia-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.mini-dia-lista li { display: flex; align-items: center; gap: 7px; font-size: .88rem; }
+.mini-dia-resumen, .mini-dia-nada { margin: 0 0 3px; font-size: .72rem; color: var(--suave); font-weight: 700; }
+.mini-dia-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.mini-dia-lista li { display: flex; align-items: center; gap: 5px; font-size: .76rem; line-height: 1.35; }
 .mini-dia-nombre { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mini-dia-marca { flex: none; font-family: var(--pixel); font-size: 1.05rem; min-width: 22px; text-align: right; }
+.mini-dia-marca { flex: none; font-family: var(--pixel); font-size: .9rem; min-width: 18px; text-align: right; }
 .mini-dia-lista .hecho .mini-dia-marca { color: var(--verde); }
 .mini-dia-lista .parcial .mini-dia-marca { color: var(--amarillo, var(--naranja)); }
 .mini-dia-lista .falta { color: var(--suave); }
-.mini-dia-mas { color: var(--suave); font-size: .8rem; }
+.mini-dia-mas { color: var(--suave); font-size: .7rem; }
 @media (prefers-reduced-motion: reduce) {
   .mini-dia, .mini-dia-dentro, .plegable-cuerpo, .plegable-dentro, .plegable-flecha, .mapa-habito.vivo .mapa-dia { transition: none; animation: none; }
 }
@@ -1941,3 +1941,20 @@ body.arrastrando-algo, body.arrastrando-algo * { cursor: grabbing !important; us
 .plegable-habitos .habito-rapido { width: 28px; height: 28px; font-size: .95rem; }
 .plegable-siempre { padding-top: 10px; }
 .plegable-siempre .constancia { margin: 0; }
+
+/* Mapa con meses arriba y días a la izquierda (como GitHub). */
+.mapa-habito.con-meses .mapa-mes { height: 1.15em; font-size: .72rem; line-height: 1; color: var(--suave); white-space: nowrap; overflow: visible; font-weight: 700; flex: none; }
+.mapa-habito .mapa-letras { flex: none !important; width: auto !important; display: grid; grid-template-rows: auto repeat(7, 1fr); padding-right: 4px; }
+.mapa-letra { font-size: .66rem; color: var(--suave); display: flex; align-items: center; line-height: 1; font-weight: 700; white-space: nowrap; }
+.mapa-habito.lleno.ancho { justify-content: stretch; gap: 3px; }
+.mapa-habito.lleno.ancho .mapa-semana:not(.mapa-letras) { flex: 1 1 0; }
+.mapa-habito.lleno.ancho .mapa-dia { border-radius: 3px; }
+
+/* Al arrastrar, las demás filas/cartas se hacen a un lado con suavidad para abrir el hueco. */
+body.arrastrando-algo [data-soltar="fila"]:not(.arrastre-fantasma), body.arrastrando-algo [data-soltar="carta"]:not(.arrastre-fantasma) { transition: transform .28s cubic-bezier(.22, 1, .36, 1) !important; }
+@media (prefers-reduced-motion: reduce) { body.arrastrando-algo [data-soltar="fila"], body.arrastrando-algo [data-soltar="carta"] { transition: none !important; } }
+.constancia-metricas { padding: 18px 22px; }
+/* Con el hueco que se abre ya se ve dónde cae: la rayita dorada solo queda con movimiento reducido. */
+@media (prefers-reduced-motion: no-preference) {
+  body.arrastrando-algo .fila-tarea.soltar-antes::before, body.arrastrando-algo .fila-tarea.soltar-despues::after, body.arrastrando-algo .tarjeta-tablero.soltar-antes::before, body.arrastrando-algo .hueco-tablero { display: none; }
+}

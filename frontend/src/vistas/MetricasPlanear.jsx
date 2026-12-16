@@ -41,6 +41,23 @@ export default function MetricasPlanear() {
       </div>
 
       <div className="rejilla-graficas">
+        {m.metas.length > 0 && (
+          <div className="tarjeta grafica-panel ancha">
+            <h3>{t('Metas de tus listas')}</h3>
+            <div className="metas-metricas">
+              {m.metas.map((x) => (
+                <div key={x.lista} className="meta-metrica">
+                  <span>
+                    <b>📋 {t(x.lista)}</b> · {nombreMeta(x)}
+                    <em className={`chip-tarea estado-meta ${estadoMeta(x).clase}`}>{t(estadoMeta(x).texto)}</em>
+                  </span>
+                  <MetaBarra meta={x} />
+                  <span className="nota">{textoRitmo(x)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {m.tiempo_por_lista.length > 0 && (
           <div className="tarjeta grafica-panel">
             <h3>{t('A qué le dedicas tu tiempo')}</h3>
@@ -89,23 +106,6 @@ export default function MetricasPlanear() {
           </div>
         )}
 
-        {m.metas.length > 0 && (
-          <div className="tarjeta grafica-panel ancha">
-            <h3>{t('Metas de tus listas')}</h3>
-            <div className="metas-metricas">
-              {m.metas.map((x) => (
-                <div key={x.lista} className="meta-metrica">
-                  <span>
-                    <b>📋 {t(x.lista)}</b> · {nombreMeta(x)}
-                    <em className={`chip-tarea estado-meta ${estadoMeta(x).clase}`}>{t(estadoMeta(x).texto)}</em>
-                  </span>
-                  <MetaBarra meta={x} />
-                  <span className="nota">{textoRitmo(x)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </section>
   )

@@ -1241,5 +1241,8 @@
   "Elige dificultad": "选择难度",
   "Ese día no tocaba ningún hábito.": "那天没有要做的习惯。",
   "y {n} más": "还有 {n} 个",
-  "{n} de {total} hechos": "已完成 {n}/{total}"
+  "{n} de {total} hechos": "已完成 {n}/{total}",
+  "Día a día": "每日",
+  "Tu semana": "你的一周",
+  "Tus hábitos": "你的习惯"
 }
