@@ -162,7 +162,7 @@ function Cuadrito({ h, d, cambiar, hoy, limite }) {
 // Con "detalle(dia)" el mapa se vuelve vivo: los cuadritos cerca del mouse crecen y se hacen
 // a un lado (como una lupa), suena, queda un rastro y, si te detienes, sale una mini ventana.
 const ESPERA_MINI = 650 // ms quieto sobre un día para que salga la mini ventana (solo fecha y %)
-const LUPA = { radio: 3.2, crece: 0.38, empuja: 0.28, elegido: 1.55 } // radio y empuje en cuadritos
+const LUPA = { radio: 3, crece: 0.28, empuja: 0.22, elegido: 1.45 } // radio y empuje en cuadritos
 
 export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
   const [sobre, setSobre] = useState(null) // { d, x, y, abajo } en coordenadas de la pantalla
@@ -328,14 +328,19 @@ export function Mapa({ h, dias, maximo, lleno, hoy, detalle, meses, ancho }) {
 // Mini ventana sobre el cuadrito: fecha, porcentaje y lo que hiciste ese día.
 // Se mueve con transform (sin fundidos) y nunca se sale de la pantalla.
 function MiniDia({ d, x, y, abajo, hoy, abierta, children }) {
-  const ancho = abierta ? 200 : 112
-  const izq = Math.max(8, Math.min(window.innerWidth - ancho - 8, x - ancho / 2))
+  // La corta mide lo que su texto (fecha y %); la abierta tiene ancho fijo.
+  const ancho = abierta ? 200 : 124
+  const centro = Math.max(8 + ancho / 2, Math.min(window.innerWidth - 8 - ancho / 2, x))
   const arriba = y > (abierta ? 170 : 70) // si no cabe arriba, va abajo del cuadrito
   const pct = Math.round(d.avance * 100)
   return (
     <div
       className={`mini-dia ${arriba ? '' : 'abajo'} ${abierta ? 'abierta' : 'corta'}`}
-      style={{ width: ancho, transform: `translate(${izq}px, ${arriba ? y - 10 : abajo + 10}px) translateY(${arriba ? '-100%' : '0'})`, '--flecha': `${x - izq}px` }}
+      style={{
+        width: abierta ? ancho : 'max-content',
+        transform: `translate(${centro}px, ${arriba ? y - 10 : abajo + 10}px) translate(-50%, ${arriba ? '-100%' : '0'})`,
+        '--flecha': `calc(50% + ${x - centro}px)`,
+      }}
       aria-hidden="true"
     >
       <div className="mini-dia-dentro">
@@ -734,16 +739,10 @@ export function MapaConstancia({ datos, maximo = 20, sinDatos, ancho }) {
 
 // Resumen de una línea para Estudiar: cuántos van hoy, la constancia y cada hábito de hoy
 // como un botoncito para marcarlo sin abrir nada.
-export function ResumenHabitos({ datos, cambiar }) {
+export function ResumenHabitos({ datos }) {
   if (!datos) return null
   const c = constancia(datos)
-  const deHoy = datos.habitos.filter((h) => h.toca_hoy && !h.hoy.descanso)
   const listo = datos.tocan_hoy > 0 && datos.hechos_hoy >= datos.tocan_hoy
-  const marcar = (e, h) => {
-    e.stopPropagation()
-    if (h.auto || h.tipo === 'cantidad') return
-    cambiar(`/api/habitos/${h.id}/marcar`, { fecha: datos.hoy, valor: h.hoy.hecho ? 0 : 1 }, h.hoy.hecho ? 'click' : 'tarea')
-  }
   return (
     <span className="resumen-plegable">
       <span className="resumen-icono">🌱</span>
@@ -759,20 +758,6 @@ export function ResumenHabitos({ datos, cambiar }) {
           {c.porcentaje}%
         </span>
       )}
-      <span className="habitos-rapidos">
-        {deHoy.slice(0, 6).map((h) => (
-          <button
-            key={h.id}
-            type="button"
-            className={`habito-rapido ${h.hoy.hecho ? 'hecho' : ''}`}
-            data-sfx="ninguno"
-            title={`${h.nombre}${h.auto ? ` · ${tr('Se marca solo con tus sesiones de Enfócate')}` : h.tipo === 'cantidad' ? ` · ${h.hoy.valor}/${textoMeta(h)}` : ''}`}
-            onClick={(e) => marcar(e, h)}
-          >
-            {h.icono}
-          </button>
-        ))}
-      </span>
     </span>
   )
 }

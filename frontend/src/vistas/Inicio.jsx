@@ -32,6 +32,13 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [elegidaId, setElegidaId] = useState(null) // null = sesión libre
   const [habitos, cambiarHabitos] = useHabitos(avisar)
   const [cambiarJefe, setCambiarJefe] = useState(false)
+  // Acordeón de la columna derecha: Hábitos está abierto siempre; al pasar el mouse por otra
+  // tarjeta, esa se abre y Hábitos se cierra para hacerle espacio.
+  const [enfoque, setEnfoque] = useState(null)
+  const acordeon = (id) => ({
+    abierta: (enfoque ?? 'habitos') === id,
+    alPedir: (si) => setEnfoque((e) => (si ? id : e === id ? null : e)),
+  })
   const esPomodoro = modo === 'pomodoro'
   useEffect(() => {
     configPomodoro().then(setCfg)
@@ -71,10 +78,10 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   return (
     <div className="inicio">
       <div className="columna-principal">
-      <form className="tarjeta nueva-sesion" onSubmit={iniciar}>
+      <form className="tarjeta nueva-sesion compacta" onSubmit={iniciar}>
         <div className="nueva-cabeza">
-          <h1>{t('Nueva misión')}</h1>
-          <Mascota animo="feliz" tamano={72} />
+          <h2>{t('Nueva misión')}</h2>
+          <Mascota animo="feliz" tamano={44} sinGlobo />
         </div>
         <div className="en-que">
           <span className="etiqueta-campo">{t('¿En qué vas a trabajar?')}</span>
@@ -122,6 +129,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
           )}
           <CuentaPara tarea={elegida} lista={listaDe(elegida)} />
         </div>
+        <div className="fila-modo">
         <div className="modo-sesion" role="tablist" aria-label={t('Modo de sesión')}>
           {[
             ['pomodoro', '🍅 Pomodoro'],
@@ -142,9 +150,7 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
           ))}
         </div>
         {esPomodoro && (
-          <label>
-            {t('Pomodoros')}
-            <div className="minutos">
+            <div className="minutos" role="group" aria-label={t('Pomodoros')}>
               {[1, 2, 3, 4].map((n) => (
                 <button type="button" key={n} className={pomodoros === n ? 'activo' : ''} onClick={() => setPomodoros(n)}>
                   {n} 🍅
@@ -161,20 +167,12 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
                 onChange={(e) => e.target.value && setPomodoros(Math.max(1, Math.min(12, Math.round(Number(e.target.value)) || 1)))}
               />
             </div>
-          </label>
-        )}
-        {esPomodoro && cfg && (
-          <p className="nota pomodoro-detalle">
-            {t('{texto} con descansos de {corto} min (largo de {largo} cada {cada}).', { texto: textoPomodoro(pomodoros, cfg), corto: cfg.corto, largo: cfg.largo, cada: cfg.cada })}
-          </p>
         )}
         {!esPomodoro && (
-          <label>
-            {t('Minutos')}
-            <div className="minutos">
+            <div className="minutos" role="group" aria-label={t('Minutos')}>
               {[25, 50, 90].map((m) => (
                 <button type="button" key={m} className={Number(minutos) === m ? 'activo' : ''} onClick={() => setMinutos(m)}>
-                  {m}
+                  {t('{n} min', { n: m })}
                 </button>
               ))}
               <input
@@ -188,7 +186,12 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
                 onChange={(e) => Number(e.target.value) > 0 && setMinutos(e.target.value)}
               />
             </div>
-          </label>
+        )}
+        </div>
+        {esPomodoro && cfg && (
+          <p className="nota pomodoro-detalle">
+            {t('{texto} con descansos de {corto} min (largo de {largo} cada {cada}).', { texto: textoPomodoro(pomodoros, cfg), corto: cfg.corto, largo: cfg.largo, cada: cfg.cada })}
+          </p>
         )}
         <button
           className="primario grande boton-empezar"
@@ -204,31 +207,13 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
 
       {perfil && (
         <div className="columna-lateral">
-          <Plegable id="racha" className={`racha-tarjeta ${perfil.racha_en_peligro ? 'en-peligro' : ''}`} resumen={<ResumenRacha perfil={perfil} />}>
+          <Plegable id="racha" {...acordeon('racha')} className={`racha-tarjeta ${perfil.racha_en_peligro ? 'en-peligro' : ''}`} resumen={<ResumenRacha perfil={perfil} />}>
             <Racha perfil={perfil} dentro />
           </Plegable>
-          <Plegable
-            id="habitos"
-            className="plegable-habitos"
-            resumen={<ResumenHabitos datos={habitos} cambiar={cambiarHabitos} />}
-            siempre={habitos?.habitos.length ? <MapaConstancia datos={habitos} maximo={17} sinDatos /> : null}
-          >
-            <HabitosDeHoy
-              datos={habitos}
-              cambiar={cambiarHabitos}
-              conMapa={!habitos?.habitos.length}
-              compacto
-              sinCabeza
-              verTodos={() => {
-                localStorage.setItem('planear_abrir', 'habitos')
-                verPendientes()
-              }}
-            />
-          </Plegable>
-          <Plegable id="misiones" resumen={<ResumenMisiones misiones={perfil.misiones_diarias} />}>
+          <Plegable id="misiones" {...acordeon('misiones')} resumen={<ResumenMisiones misiones={perfil.misiones_diarias} />}>
             <Misiones misiones={perfil.misiones_diarias} dentro />
           </Plegable>
-          <Plegable id="jefe" className="jefe" resumen={<ResumenJefe jefe={jefe} />}>
+          <Plegable id="jefe" {...acordeon('jefe')} className="jefe" resumen={<ResumenJefe jefe={jefe} />}>
           {jefe?.dificultad ? (
             <>
               <p>
@@ -270,6 +255,19 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
             </div>
           )}
           {cambiarJefe && jefe?.fijada_esta_semana && !jefe.cobrado && <p className="nota chica">{t('Esta semana puedes subir la dificultad, pero no bajarla.')}</p>}
+          </Plegable>
+          <Plegable id="habitos" className="plegable-habitos" resumen={<ResumenHabitos datos={habitos} />} {...acordeon('habitos')}>
+            <HabitosDeHoy
+              datos={habitos}
+              cambiar={cambiarHabitos}
+              conMapa
+              compacto
+              sinCabeza
+              verTodos={() => {
+                localStorage.setItem('planear_abrir', 'habitos')
+                verPendientes()
+              }}
+            />
           </Plegable>
         </div>
       )}

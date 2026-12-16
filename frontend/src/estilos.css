@@ -1961,8 +1961,23 @@ body.arrastrando-algo [data-soltar="fila"]:not(.arrastre-fantasma), body.arrastr
 
 /* Mini ventana corta (al detenerte): solo fecha y %. Con clic se abre la completa. */
 .mini-dia.corta .mini-dia-dentro { padding: 4px 8px 3px; border-width: 2px; border-radius: 8px; box-shadow: 0 0 0 2px var(--contorno), 0 4px 0 2px var(--contorno); }
-.mini-dia.corta .mini-dia-cabeza { align-items: center; gap: 6px; }
+.mini-dia.corta .mini-dia-cabeza { align-items: center; justify-content: flex-start; gap: 8px; white-space: nowrap; }
 .mini-dia.corta .mini-dia-fecha { font-size: .8rem; }
 .mini-dia.corta .mini-dia-pct { font-size: 1rem; }
 .mini-dia.corta .mini-dia-dentro::after { width: 8px; height: 8px; bottom: -6px; left: calc(var(--flecha) - 5px); border-width: 2px; }
 .mini-dia.corta.abajo .mini-dia-dentro::after { top: -6px; }
+
+/* Nueva misión compacta: lo esencial en pocas filas. */
+.nueva-sesion.compacta { gap: 12px; padding: 18px 22px; }
+.nueva-sesion.compacta .nueva-cabeza h2 { margin: 0; font-size: 1.9rem; }
+.nueva-sesion.compacta .nueva-cabeza .mascota { margin: -6px 0; }
+.nueva-sesion.compacta .en-que { gap: 6px; }
+.nueva-sesion.compacta .etiqueta-campo { font-size: .85rem; }
+.nueva-sesion.compacta .fila-modo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nueva-sesion.compacta .modo-sesion { margin: 0; padding: 3px; }
+.nueva-sesion.compacta .modo-sesion button { font-size: 1rem; padding: 4px 10px; }
+.nueva-sesion.compacta .minutos { gap: 6px; }
+.nueva-sesion.compacta .minutos button { min-width: 0; padding: 6px 10px; font-size: 1rem; }
+.nueva-sesion.compacta .minutos .otro-numero { width: 72px; flex-basis: 72px; padding: 6px; }
+.nueva-sesion.compacta .pomodoro-detalle { margin: -4px 0 0; font-size: .82rem; }
+.nueva-sesion.compacta .boton-empezar { font-size: 1.3rem !important; padding: 12px !important; }

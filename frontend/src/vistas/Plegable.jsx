@@ -18,9 +18,14 @@ const RETRASO_CERRAR = 250
 // un clic en el resumen la deja abierta. "siempre" va siempre a la vista (por ejemplo el mapa
 // de hábitos): pasar por ahí no la despliega, pero tampoco la cierra si ya estaba abierta.
 // Solo se anima el alto (grid-template-rows) y transform, nunca opacity desde 0.
-export default function Plegable({ id, className = '', resumen, siempre, children }) {
+// Con "abierta" + "alPedir" la controla quien la usa (acordeón: una abierta a la vez):
+// alPedir(true) al pasar el mouse por el resumen y alPedir(false) al salir de la tarjeta.
+export default function Plegable({ id, className = '', resumen, siempre, children, abierta, alPedir }) {
   const [fijo, setFijo] = useState(() => !!leerFijos()[id])
-  const [abierto, setAbierto] = useState(false)
+  const [propio, setPropio] = useState(false)
+  const controlada = abierta !== undefined
+  const abierto = controlada ? abierta : propio
+  const setAbierto = (v) => (controlada ? alPedir?.(v) : setPropio(v))
   const reloj = useRef(null)
   useEffect(() => () => clearTimeout(reloj.current), [])
   const programar = (valor, ms) => {
@@ -38,7 +43,7 @@ export default function Plegable({ id, className = '', resumen, siempre, childre
     <div
       className={`tarjeta plegable ${fijo || abierto ? 'abierto' : ''} ${fijo ? 'fijo' : ''} ${className}`}
       onPointerLeave={() => programar(false, RETRASO_CERRAR)}
-      onPointerEnter={() => abierto && clearTimeout(reloj.current)}
+      onPointerEnter={() => (controlada ? abrir() : abierto && clearTimeout(reloj.current))}
     >
       <div
         className="plegable-resumen"
