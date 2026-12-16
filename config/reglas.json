@@ -97,6 +97,14 @@
     "limite_haciendo": 2,
     "max_columnas": 8
   },
+  "habitos": {
+    "_nota": "Fuerza de un hábito: cuántas veces seguidas sin cumplir le quitan la mitad (días en los diarios, semanas en los semanales). Solo se corrigen los últimos días.",
+    "vida_media_dias": 14,
+    "vida_media_semanas": 3,
+    "dias_para_corregir": 7,
+    "semanas_historial": 26,
+    "max_habitos": 20
+  },
   "pausa": {
     "minutos": 5,
     "maximo_por_sesion": 2

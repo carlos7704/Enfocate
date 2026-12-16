@@ -99,6 +99,16 @@ class MoverColumna(BaseModel):
     antes_de: int | None = None
 
 
+class MarcarHabito(BaseModel):
+    fecha: str | None = None
+    valor: float = 1
+    descanso: bool = False
+
+
+class Orden(BaseModel):
+    ids: list[int]
+
+
 class Direccion(BaseModel):
     direccion: int
 
@@ -324,6 +334,30 @@ def crear_app(
     @app.post("/api/columnas/{columna_id}/borrar")
     def borrar_columna(columna_id: int):
         return accion(c.borrar_columna, columna_id)
+
+    @app.get("/api/habitos")
+    def habitos():
+        return c.habitos()
+
+    @app.post("/api/habitos")
+    def crear_habito(datos: dict):
+        return accion(c.crear_habito, datos)
+
+    @app.post("/api/habitos/ordenar")
+    def ordenar_habitos(datos: Orden):
+        return accion(c.ordenar_habitos, datos.ids)
+
+    @app.post("/api/habitos/{habito_id}")
+    def editar_habito(habito_id: int, datos: dict):
+        return accion(c.editar_habito, habito_id, datos)
+
+    @app.post("/api/habitos/{habito_id}/borrar")
+    def borrar_habito(habito_id: int):
+        return accion(c.borrar_habito, habito_id)
+
+    @app.post("/api/habitos/{habito_id}/marcar")
+    def marcar_habito(habito_id: int, datos: MarcarHabito):
+        return accion(c.marcar_habito, habito_id, datos.fecha, datos.valor, datos.descanso)
 
     @app.post("/api/tareas/{tarea_id}/pasos")
     def agregar_pasos(tarea_id: int, datos: dict):

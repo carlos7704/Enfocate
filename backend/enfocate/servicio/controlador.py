@@ -36,6 +36,7 @@ from enfocate.economia.reglas import (
 from enfocate.economia.logros import nuevos, premio_nivel, progreso
 from enfocate.idioma import IDIOMAS, tr
 from enfocate.motor import screamer_propio
+from enfocate.servicio import habitos as cuentas_habitos
 from enfocate.motor.reproductor import listar_screamers
 from enfocate.motor.screamers import elegir_screamer
 from enfocate.motor.sesion import Sesion
@@ -1255,6 +1256,173 @@ class Controlador:
                     antes_de = None
             self.db.colocar_tarea(tarea_id, lista_id, antes_de)
             return self.listas_tareas()
+
+    # --- hábitos (Planear → Hábitos)
+
+    def _cfg_habitos(self) -> dict:
+        return self.reglas.get("habitos", {})
+
+    def _habito_existe(self, habito_id: int) -> dict:
+        h = self.db.habito(habito_id)
+        if not h:
+            raise ErrorJuego("Ese hábito ya no existe.")
+        return h
+
+    def _limpiar_habito(self, datos: dict, actual: dict | None = None) -> dict:
+        """Revisa lo que llega de la pantalla y deja solo valores válidos."""
+        limpio: dict = {}
+        if "nombre" in datos or actual is None:
+            limpio["nombre"] = self._texto(datos.get("nombre"), 40, "el nombre del hábito")
+        if "icono" in datos:
+            limpio["icono"] = str(datos["icono"] or "✅").strip()[:8] or "✅"
+        if "frecuencia" in datos:
+            if datos["frecuencia"] not in cuentas_habitos.FRECUENCIAS:
+                raise ErrorJuego("Esa frecuencia no existe.")
+            limpio["frecuencia"] = datos["frecuencia"]
+        if "dias" in datos:
+            dias = datos["dias"]
+            if isinstance(dias, str):
+                dias = [d for d in dias.split(",") if d.strip()]
+            try:
+                dias = sorted({int(d) for d in dias})
+            except (TypeError, ValueError):
+                raise ErrorJuego("Elige al menos un día de la semana.") from None
+            if any(not 0 <= d <= 6 for d in dias):
+                raise ErrorJuego("Elige al menos un día de la semana.")
+            limpio["dias"] = ",".join(str(d) for d in dias)
+        if "veces" in datos:
+            veces = datos["veces"]
+            if isinstance(veces, bool) or not isinstance(veces, int) or not 1 <= veces <= 7:
+                raise ErrorJuego("Las veces por semana deben estar entre 1 y 7.")
+            limpio["veces"] = veces
+        if "tipo" in datos:
+            if datos["tipo"] not in cuentas_habitos.TIPOS:
+                raise ErrorJuego("Ese tipo de hábito no existe.")
+            limpio["tipo"] = datos["tipo"]
+        if "meta" in datos:
+            meta = datos["meta"]
+            if isinstance(meta, bool) or not isinstance(meta, (int, float)) or not 0 < meta <= 10000:
+                raise ErrorJuego("La meta diaria debe estar entre 1 y 10000.")
+            limpio["meta"] = float(meta)
+        if "unidad" in datos:
+            limpio["unidad"] = str(datos["unidad"] or "").strip()[:12]
+        if "auto" in datos:
+            if datos["auto"] not in ("", "minutos"):
+                raise ErrorJuego("Ese hábito automático no existe.")
+            limpio["auto"] = datos["auto"]
+
+        final = {**(actual or {}), **limpio}
+        if final.get("frecuencia") == "dias" and not final.get("dias"):
+            raise ErrorJuego("Elige al menos un día de la semana.")
+        if final.get("auto") == "minutos":
+            # Se llena solo con los minutos que estudiaste ese día en Enfócate.
+            limpio["tipo"] = "cantidad"
+            limpio["unidad"] = "min"
+            if "meta" not in limpio and (actual or {}).get("tipo") != "cantidad":
+                limpio["meta"] = 60.0
+        elif final.get("tipo") == "si_no":
+            limpio["meta"] = 1.0
+        elif final.get("tipo") == "cantidad" and "meta" not in limpio and (actual or {}).get("tipo") != "cantidad":
+            raise ErrorJuego("Escribe cuánto quieres hacer al día.")
+        return limpio
+
+    def _registros_con_auto(self, h: dict, registros: dict[str, dict]) -> dict[str, dict]:
+        if h["auto"] != "minutos":
+            return registros
+        # Los minutos vienen de tus sesiones; los descansos que marques se respetan.
+        juntos = {f: r for f, r in registros.items() if r.get("descanso")}
+        for dia, segundos in self.db.segundos_enfocados_por_dia().items():
+            if dia not in juntos and segundos >= 60:
+                juntos[dia] = {"valor": round(segundos / 60), "descanso": False}
+        return juntos
+
+    def habitos(self) -> dict:
+        with self._lock:
+            cfg = self._cfg_habitos()
+            hoy = self._ahora_dt().date()
+            todos = self.db.registros_habitos()
+            lista = []
+            for h in self.db.habitos():
+                regs = self._registros_con_auto(h, todos.get(h["id"], {}))
+                r_hoy = regs.get(hoy.isoformat())
+                lista.append(
+                    {
+                        **h,
+                        "dias": [int(d) for d in h["dias"].split(",") if d.strip()],
+                        "meta": cuentas_habitos.meta(h),
+                        "toca_hoy": cuentas_habitos.toca(h, hoy),
+                        "hoy": {
+                            "valor": (r_hoy or {}).get("valor") or 0,
+                            "descanso": bool(r_hoy and r_hoy.get("descanso")),
+                            "hecho": cuentas_habitos.cumplido(h, r_hoy),
+                        },
+                        "semana": cuentas_habitos.semana_actual(h, regs, hoy),
+                        "hechos_semana": cuentas_habitos.hechos_esta_semana(h, regs, hoy),
+                        "racha": cuentas_habitos.racha(h, regs, hoy),
+                        "mejor_racha": cuentas_habitos.mejor_racha(h, regs, hoy),
+                        "fuerza": cuentas_habitos.fuerza(
+                            h, regs, hoy, cfg.get("vida_media_dias", 14), cfg.get("vida_media_semanas", 3)
+                        ),
+                        "historial": cuentas_habitos.historial(h, regs, hoy, cfg.get("semanas_historial", 26)),
+                    }
+                )
+            # En los semanales "toca hoy" si todavía no cumpliste la semana.
+            for h in lista:
+                if h["frecuencia"] == "semana":
+                    h["toca_hoy"] = h["hechos_semana"] < h["veces"] or h["hoy"]["hecho"]
+            tocan = [h for h in lista if h["toca_hoy"] and not h["hoy"]["descanso"]]
+            return {
+                "hoy": hoy.isoformat(),
+                "habitos": lista,
+                "tocan_hoy": len(tocan),
+                "hechos_hoy": sum(h["hoy"]["hecho"] for h in tocan),
+                "dias_para_corregir": cfg.get("dias_para_corregir", 7),
+            }
+
+    def crear_habito(self, datos: dict) -> dict:
+        with self._lock:
+            maximo = self._cfg_habitos().get("max_habitos", 20)
+            if len(self.db.habitos()) >= maximo:
+                raise ErrorJuego(f"Puedes tener como máximo {maximo} hábitos.")
+            base = {"frecuencia": "diario", "tipo": "si_no", "dias": "", "veces": 3, "meta": 1, "unidad": "", "auto": ""}
+            limpio = self._limpiar_habito({**datos}, None)
+            self.db.crear_habito({**base, **{k: v for k, v in limpio.items()}}, self._ahora_dt())
+            return self.habitos()
+
+    def editar_habito(self, habito_id: int, cambios: dict) -> dict:
+        with self._lock:
+            actual = self._habito_existe(habito_id)
+            self.db.editar_habito(habito_id, self._limpiar_habito(cambios, actual))
+            return self.habitos()
+
+    def borrar_habito(self, habito_id: int) -> dict:
+        with self._lock:
+            self._habito_existe(habito_id)
+            self.db.borrar_habito(habito_id)
+            return self.habitos()
+
+    def ordenar_habitos(self, ids: list[int]) -> dict:
+        with self._lock:
+            existentes = {h["id"] for h in self.db.habitos()}
+            self.db.ordenar_habitos([i for i in ids if i in existentes])
+            return self.habitos()
+
+    def marcar_habito(self, habito_id: int, fecha: str | None, valor: float = 1, descanso: bool = False) -> dict:
+        """Marca (o desmarca con valor 0) un día. Se puede corregir hasta unos días atrás, nunca el futuro."""
+        with self._lock:
+            h = self._habito_existe(habito_id)
+            hoy = self._ahora_dt().date()
+            dia = date.fromisoformat(self._fecha(fecha) or hoy.isoformat())
+            if dia > hoy:
+                raise ErrorJuego("No puedes marcar días que todavía no llegan.")
+            if (hoy - dia).days > self._cfg_habitos().get("dias_para_corregir", 7):
+                raise ErrorJuego("Ese día ya quedó atrás; solo se corrige la última semana.")
+            if h["auto"] and not descanso and valor:
+                raise ErrorJuego("Este hábito se marca solo con tus sesiones.")
+            if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not 0 <= valor <= 10000:
+                raise ErrorJuego("Ese valor no es válido.")
+            self.db.marcar_habito(habito_id, dia.isoformat(), 0.0 if descanso else float(valor), bool(descanso))
+            return self.habitos()
 
     def pomodoros_para(self, minutos: float) -> int:
         """Cuántos pomodoros cubren esos minutos (60 min de tarea con bloques de 25 = 3)."""

@@ -5,6 +5,7 @@ import { celebrarTarea } from '../efectos.js'
 import { modoSesion, recordarArranque, desplegarPasos } from '../arranque.js'
 import Icono from '../Icono.jsx'
 import Tablero from './Tablero.jsx'
+import Habitos, { HabitosDeHoy, useHabitos } from './Habitos.jsx'
 // En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
 import { t as tr, tServidor } from '../idioma.js'
 
@@ -700,7 +701,7 @@ function Hechas({ titulo, tareas, filas, children }) {
 
 // "Hoy": de 1 a 3 cosas elegidas de cualquier lista. Se vacía cada noche y al día
 // siguiente te sugiere lo que quedó pendiente y lo que está por vencer.
-function VistaHoy({ listas, cambiar, fila }) {
+function VistaHoy({ listas, cambiar, fila, habitos }) {
   const { pendientes, hechas, sugeridas } = deHoy(listas)
   const minutosTotales = pendientes.reduce((a, t) => a + t.minutos, 0)
   return (
@@ -711,6 +712,8 @@ function VistaHoy({ listas, cambiar, fila }) {
       </div>
 
       <FormNueva listaId={listas[0].id} cambiar={cambiar} hoy />
+
+      {habitos}
 
       <ul className="lista-tareas">
         {pendientes.map((t) => fila(t, { lista: t.lista, restantes: pendientes.length }))}
@@ -864,6 +867,7 @@ function useBorrarConDeshacer(cambiar) {
 // Pestaña completa: Hoy, Próximos y tus listas; cada pendiente se abre en un panel.
 export default function Pendientes({ avisar, accion }) {
   const [listas, cambiar] = useListas(avisar)
+  const [habitos, cambiarHabitos] = useHabitos(avisar)
   const [listaId, setListaId] = useState(null)
   const [nombreNueva, setNombreNueva] = useState('')
   const [renombrando, setRenombrando] = useState(false)
@@ -887,7 +891,7 @@ export default function Pendientes({ avisar, accion }) {
   const hoy = deHoy(visibles)
   const proximos = deProximos(visibles).reduce((a, g) => a + (g.nombre === tr('Más adelante') ? 0 : g.tareas.length), 0)
   // Si ya elegiste algo para hoy (o hay algo por vencer), se abre en "Hoy".
-  const vista = listaId ?? (hoy.pendientes.length + hoy.hechas.length + hoy.sugeridas.length > 0 ? 'hoy' : visibles[0].id)
+  const vista = listaId ?? (hoy.pendientes.length + hoy.hechas.length + hoy.sugeridas.length + (habitos?.tocan_hoy || 0) > 0 ? 'hoy' : visibles[0].id)
   const lista = visibles.find((l) => l.id === vista) || visibles[0]
   const pendientes = lista.tareas.filter((t) => !t.hecha)
   const hechas = lista.tareas.filter((t) => t.hecha)
@@ -934,9 +938,9 @@ export default function Pendientes({ avisar, accion }) {
         setRenombrando(false)
         setElegidaId(null)
       }}
-      onDragOver={destino === 'proximos' ? undefined : (e) => arrastre.sobreBoton(e, destino)}
+      onDragOver={['proximos', 'habitos'].includes(destino) ? undefined : (e) => arrastre.sobreBoton(e, destino)}
       onDragLeave={() => arrastre.salirBoton(destino)}
-      onDrop={destino === 'proximos' ? undefined : (e) => arrastre.soltarEnBoton(e, destino)}
+      onDrop={['proximos', 'habitos'].includes(destino) ? undefined : (e) => arrastre.soltarEnBoton(e, destino)}
     >
       {contenido}
     </button>
@@ -948,6 +952,12 @@ export default function Pendientes({ avisar, accion }) {
         <nav>
           {botonLista('hoy', <><span>☀ {tr('Hoy')}</span><b>{hoy.pendientes.length}</b></>, vista === 'hoy', 'boton-hoy')}
           {botonLista('proximos', <><span>📅 {tr('Próximos')}</span><b>{proximos}</b></>, vista === 'proximos', 'boton-hoy')}
+          {botonLista(
+            'habitos',
+            <><span>🔥 {tr('Hábitos')}</span><b>{habitos?.habitos.length ? `${habitos.hechos_hoy}/${habitos.tocan_hoy}` : ''}</b></>,
+            vista === 'habitos',
+            'boton-hoy',
+          )}
         </nav>
         <h3 className="listas-titulo">{tr('Listas')}</h3>
         <nav>
@@ -979,9 +989,16 @@ export default function Pendientes({ avisar, accion }) {
 
       <div className="pendientes-centro" onClick={(e) => e.target === e.currentTarget && setElegidaId(null)}>
         {vista === 'hoy' ? (
-          <VistaHoy listas={visibles} cambiar={cambiar} fila={fila} />
+          <VistaHoy
+            listas={visibles}
+            cambiar={cambiar}
+            fila={fila}
+            habitos={<HabitosDeHoy datos={habitos} cambiar={cambiarHabitos} verTodos={() => setListaId('habitos')} />}
+          />
         ) : vista === 'proximos' ? (
           <VistaProximos listas={visibles} fila={fila} />
+        ) : vista === 'habitos' ? (
+          <Habitos datos={habitos} cambiar={cambiarHabitos} />
         ) : (
           <section className="tarjeta pendientes" onClick={(e) => e.stopPropagation()}>
             <div className="pendientes-cabeza">

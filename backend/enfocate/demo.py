@@ -104,6 +104,25 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
     personal = db.crear_lista("Personal", ahora - timedelta(days=5))
     guitarra = db.agregar_tarea(personal, "Practicar guitarra", 25, ahora - timedelta(days=2))
     db.actualizar_tarea(guitarra, repetir="diario", hoy=hoy.isoformat())
+    # Hábitos con historia: uno fuerte, uno semanal, uno de cantidad y uno automático.
+    base = {"frecuencia": "diario", "dias": "", "veces": 3, "tipo": "si_no", "meta": 1, "unidad": "", "auto": ""}
+    leer = db.crear_habito({**base, "nombre": "Leer 10 páginas", "icono": "📖", "tipo": "cantidad", "meta": 10, "unidad": "páginas"}, ahora - timedelta(days=60))
+    correr = db.crear_habito({**base, "nombre": "Correr", "icono": "🏃", "frecuencia": "dias", "dias": "0,2,4"}, ahora - timedelta(days=40))
+    guit = db.crear_habito({**base, "nombre": "Practicar guitarra", "icono": "🎸", "frecuencia": "semana", "veces": 3}, ahora - timedelta(days=50))
+    db.crear_habito({**base, "nombre": "Estudiar 30 min", "icono": "📚", "tipo": "cantidad", "meta": 30, "unidad": "min", "auto": "minutos"}, ahora - timedelta(days=30))
+    agua = db.crear_habito({**base, "nombre": "Beber agua", "icono": "💧", "tipo": "cantidad", "meta": 8, "unidad": "vasos"}, ahora - timedelta(days=20))
+    for n in range(1, 61):
+        dia = (ahora - timedelta(days=n)).date()
+        if rng.random() < 0.85 or n < 6:
+            db.marcar_habito(leer, dia.isoformat(), float(rng.choice([10, 10, 12, 15, 6])), False)
+        if n <= 40 and dia.weekday() in (0, 2, 4) and rng.random() < 0.7:
+            db.marcar_habito(correr, dia.isoformat(), 1.0, False)
+        if n <= 50 and rng.random() < 0.45:
+            db.marcar_habito(guit, dia.isoformat(), 1.0, False)
+        if n <= 20:
+            db.marcar_habito(agua, dia.isoformat(), float(rng.randint(4, 9)), False)
+    db.marcar_habito(agua, hoy.isoformat(), 3.0, False)
+    db.marcar_habito(leer, (ahora - timedelta(days=9)).date().isoformat(), 0.0, True)
     # Mascota: temas de colores y dos cosméticos puestos (todo es solo visual).
     for dias, motivo, articulo, precio in [
         (8, "compra:temas_mascota", "temas_mascota", 150),

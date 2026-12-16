@@ -112,6 +112,28 @@ CREATE TABLE IF NOT EXISTS recompensas (
 CREATE TABLE IF NOT EXISTS congelados (
     fecha TEXT PRIMARY KEY        -- días salvados con un congelador de racha
 );
+CREATE TABLE IF NOT EXISTS habitos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- hábitos (Planear → Hábitos)
+    nombre TEXT NOT NULL,
+    icono TEXT NOT NULL DEFAULT '✅',
+    frecuencia TEXT NOT NULL DEFAULT 'diario',  -- diario | dias | semana
+    dias TEXT NOT NULL DEFAULT '',         -- con frecuencia "dias": 0,2,4 (0 = lunes)
+    veces INTEGER NOT NULL DEFAULT 3,      -- con frecuencia "semana": cuántas veces por semana
+    tipo TEXT NOT NULL DEFAULT 'si_no',    -- si_no | cantidad
+    meta REAL NOT NULL DEFAULT 1,          -- con tipo "cantidad": cuánto al día
+    unidad TEXT NOT NULL DEFAULT '',       -- min, páginas, vasos…
+    auto TEXT NOT NULL DEFAULT '',         -- '' (a mano) | minutos (se llena con tus minutos enfocados)
+    creado TEXT NOT NULL,
+    orden INTEGER DEFAULT 0,
+    borrado INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS registros_habito (
+    habito_id INTEGER NOT NULL,
+    fecha TEXT NOT NULL,
+    valor REAL NOT NULL DEFAULT 0,
+    descanso INTEGER NOT NULL DEFAULT 0,   -- día de descanso: no cuenta ni rompe la racha
+    PRIMARY KEY (habito_id, fecha)
+);
 CREATE TABLE IF NOT EXISTS hitos (
     clave TEXT PRIMARY KEY,       -- p. ej. tarea:12:2026-12-13 (cuenta una sola vez aunque marques y desmarques)
     tipo TEXT NOT NULL,           -- tarea, paso, hoy_completo
@@ -468,6 +490,56 @@ class BaseDatos:
             "WHERE fin IS NOT NULL AND resultado != 'abandonada' GROUP BY dia"
         )
         return {f["dia"]: f["s"] or 0.0 for f in filas}
+
+    # --- Hábitos ----------------------------------------------------------------
+
+    CAMPOS_HABITO = ("nombre", "icono", "frecuencia", "dias", "veces", "tipo", "meta", "unidad", "auto")
+
+    def habitos(self) -> list[dict]:
+        return [dict(f) for f in self._consultar("SELECT * FROM habitos WHERE borrado = 0 ORDER BY orden, id")]
+
+    def habito(self, habito_id: int) -> dict | None:
+        filas = self._consultar("SELECT * FROM habitos WHERE id = ? AND borrado = 0", (habito_id,))
+        return dict(filas[0]) if filas else None
+
+    def crear_habito(self, datos: dict, momento: datetime) -> int:
+        campos = [c for c in self.CAMPOS_HABITO if c in datos]
+        orden = self._consultar("SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM habitos")[0]["o"]
+        return self._ejecutar(
+            f"INSERT INTO habitos ({', '.join(campos)}, creado, orden) VALUES ({', '.join('?' for _ in campos)}, ?, ?)",
+            (*[datos[c] for c in campos], momento.isoformat(timespec="seconds"), orden),
+        ).lastrowid
+
+    def editar_habito(self, habito_id: int, datos: dict) -> None:
+        campos = [c for c in self.CAMPOS_HABITO if c in datos]
+        if campos:
+            self._ejecutar(
+                f"UPDATE habitos SET {', '.join(f'{c} = ?' for c in campos)} WHERE id = ?",
+                (*[datos[c] for c in campos], habito_id),
+            )
+
+    def borrar_habito(self, habito_id: int) -> None:
+        # Se marca como borrado: así sus registros no se pierden si luego hay metas que los usan.
+        self._ejecutar("UPDATE habitos SET borrado = 1 WHERE id = ?", (habito_id,))
+
+    def ordenar_habitos(self, ids: list[int]) -> None:
+        for i, habito_id in enumerate(ids):
+            self._ejecutar("UPDATE habitos SET orden = ? WHERE id = ?", (i + 1, habito_id))
+
+    def registros_habitos(self) -> dict[int, dict[str, dict]]:
+        registros: dict[int, dict[str, dict]] = {}
+        for f in self._consultar("SELECT * FROM registros_habito"):
+            registros.setdefault(f["habito_id"], {})[f["fecha"]] = {"valor": f["valor"], "descanso": bool(f["descanso"])}
+        return registros
+
+    def marcar_habito(self, habito_id: int, fecha: str, valor: float, descanso: bool) -> None:
+        if not valor and not descanso:
+            self._ejecutar("DELETE FROM registros_habito WHERE habito_id = ? AND fecha = ?", (habito_id, fecha))
+            return
+        self._ejecutar(
+            "INSERT OR REPLACE INTO registros_habito (habito_id, fecha, valor, descanso) VALUES (?, ?, ?, ?)",
+            (habito_id, fecha, valor, int(descanso)),
+        )
 
     # --- Eventos ----------------------------------------------------------------
 
