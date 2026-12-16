@@ -14,7 +14,7 @@ function minutos(m) {
   return m >= 60 ? t('{h} h {m} min', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }) : t('{n} min', { n: m })
 }
 
-function Dato({ etiqueta, valor, detalle, clase = '' }) {
+export function Dato({ etiqueta, valor, detalle, clase = '' }) {
   return (
     <div className={`tarjeta kpi carta ${clase}`}>
       <div className="kpi-etiqueta">{t(etiqueta)}</div>
@@ -24,7 +24,7 @@ function Dato({ etiqueta, valor, detalle, clase = '' }) {
   )
 }
 
-function Barras({ filas, valor, texto, maximo }) {
+export function Barras({ filas, valor, texto, maximo }) {
   const tope = maximo || Math.max(1, ...filas.map(valor))
   return (
     <div className="barras-patron">

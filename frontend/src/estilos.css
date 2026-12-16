@@ -1478,12 +1478,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .patrones h2 { margin: 0; }
 .kpi-sube .kpi-detalle { color: var(--verde); font-weight: 800; }
 .barras-patron { display: flex; flex-direction: column; gap: 10px; margin: 6px 0; }
-.barra-patron { display: grid; grid-template-columns: minmax(110px, 40%) 1fr 48px; align-items: center; gap: 10px; font-weight: 700; font-size: .92rem; }
+.barra-patron { display: grid; grid-template-columns: minmax(110px, 40%) 1fr minmax(48px, auto); align-items: center; gap: 10px; font-weight: 700; font-size: .92rem; }
 .barra-patron-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barra-patron-pista { height: 14px; border-radius: 999px; background: var(--panel-2); overflow: hidden; box-shadow: inset 0 2px 0 #0005; }
 .barra-patron-pista span { display: block; height: 100%; border-radius: inherit; background: var(--verde); }
 .barra-patron.mejor .barra-patron-pista span { background: var(--oro); }
-.barra-patron b { font-family: var(--pixel); font-weight: 400; font-size: 1.1rem; text-align: right; }
+.barra-patron b { font-family: var(--pixel); font-weight: 400; font-size: 1.1rem; text-align: right; white-space: nowrap; }
 .barra-patron.mejor b { color: var(--oro); }
 .estilo-carta:not(:hover) .screamer-mini.estilo-clasico { animation: none; background: #b00000; }
 
@@ -1754,3 +1754,59 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .form-meta input[type=date] { width: auto; }
 .metas .hechas { margin-top: 14px; }
 .form-meta select { width: auto; max-width: 340px; flex: 0 1 auto; }
+.meta-avanzar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 2px dashed var(--borde-2); }
+.meta-avanzar-texto { display: flex; flex-direction: column; flex: 1 1 240px; min-width: 0; color: var(--suave); font-weight: 700; font-size: .9rem; }
+.meta-avanzar-texto b { font-family: var(--pixel); font-weight: 400; font-size: 1.05rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--azul); }
+.meta-avanzar-controles { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.meta-avanzar-controles .primario { padding: 8px 16px; font-size: 1.05rem; }
+.meta-siguiente { display: flex; flex-direction: column; min-width: 0; max-width: 260px; }
+.meta-siguiente small { color: var(--suave); font-weight: 800; font-size: .75rem; }
+.meta-siguiente b { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta-anotar { align-items: center; gap: 8px; }
+.meta-anotar input[type=number] { width: 90px; }
+
+/* --- Metas dentro de las listas y unión con Estudiar --- */
+.meta-lista { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 2px solid var(--borde); }
+.meta-lista.vacia { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; border-style: dashed; }
+.meta-lista.vacia .nota { margin: 0; }
+.meta-lista.lograda { border-color: var(--oro); }
+.meta-lista-cabeza { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.meta-lista-cabeza b { font-weight: 800; }
+.meta-lista-cabeza .estado-meta { margin-left: auto; }
+.meta-lista .meta-ritmo { margin: 0; }
+.meta-barra.mal .meta-relleno { background: var(--naranja); box-shadow: inset 0 -4px 0 var(--naranja-osc); }
+.meta-barra.lograda .meta-relleno { background: var(--oro); box-shadow: inset 0 -4px 0 var(--oro-oscuro); }
+.meta-barra { height: 14px; }
+.editor-meta { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; padding: 12px; border-radius: 12px; background: var(--panel-2); border: 2px solid var(--borde-2); animation: baja-suave .4s var(--m-entra) both; }
+.editor-meta .acciones { display: flex; gap: 8px; justify-content: flex-end; }
+.editor-meta .nota { margin: 0; }
+.editor-meta input[type=date] { width: auto; }
+.meta-horas { align-items: center; gap: 6px; }
+.meta-horas input { width: 80px; }
+.en-que { display: flex; flex-direction: column; gap: 8px; }
+.etiqueta-campo { font-weight: 800; color: var(--suave); }
+.chips-pendientes { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips-pendientes button { text-transform: none; letter-spacing: 0; font-family: var(--ui); font-weight: 800; font-size: .92rem; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips-pendientes button small { color: var(--suave); font-weight: 700; }
+.otro-pendiente { width: auto; max-width: 200px; padding: 6px 10px; font-weight: 800; }
+.cuenta-para { margin: 0; }
+.cuenta-para.con-tarea { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 2px dashed var(--borde-2); color: var(--suave); font-weight: 700; font-size: .92rem; }
+.cuenta-para b { color: var(--texto); }
+.cuenta-para em, .avance-lista b.bien, .avance-lista b.mal, .avance-lista b.lograda { font-style: normal; }
+.cuenta-para em.bien, .avance-lista .bien { color: var(--verde); }
+.cuenta-para em.mal, .avance-lista .mal { color: var(--naranja); }
+.cuenta-para em.lograda, .avance-lista .lograda { color: var(--oro); }
+.avance-sesion { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.avance-lista { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 2px solid var(--borde); font-weight: 700; }
+.avance-lista .nota { margin: 0; }
+.a-que-lo-sumo { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 2px dashed var(--azul); }
+.con-fecha { margin-top: 14px; }
+.con-fecha h3 { margin: 4px 0 8px; color: var(--suave); }
+.con-fecha h4 { margin: 6px 0; font-family: var(--pixel); font-weight: 400; font-size: 1rem; letter-spacing: 1.5px; color: var(--suave); text-transform: uppercase; }
+.error-chico { color: var(--rojo); margin: 0; }
+.metas-metricas { display: flex; flex-direction: column; gap: 14px; }
+.meta-metrica { display: flex; flex-direction: column; gap: 6px; }
+.meta-metrica > span:first-child { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; color: var(--suave); }
+.meta-metrica b { color: var(--texto); }
+.meta-metrica em { font-style: normal; margin-left: auto; }
+.meta-metrica .nota { margin: 0; }

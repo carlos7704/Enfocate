@@ -123,14 +123,25 @@ def sembrar(db: BaseDatos, hoy: date | None = None, dias: int = 30, semilla: int
             db.marcar_habito(agua, dia.isoformat(), float(rng.randint(4, 9)), False)
     db.marcar_habito(agua, hoy.isoformat(), 3.0, False)
     db.marcar_habito(leer, (ahora - timedelta(days=9)).date().isoformat(), 0.0, True)
-    # Metas de cada tipo, con fechas para que se vea el ritmo.
+    # Metas dentro de las listas y tiempo dedicado a cada pendiente (como si vinieran de sesiones).
     def dia(n):
         return (ahora + timedelta(days=n)).date().isoformat()
-    db.crear_meta({"nombre": "Estudiar 25 h este mes", "icono": "📚", "tipo": "horas", "objetivo": 25, "inicio": dia(-12), "fecha_limite": dia(18)}, ahora - timedelta(days=12))
-    db.crear_meta({"nombre": "Entregar todo de Escuela", "icono": "🎓", "tipo": "proyecto", "objetivo": 0, "lista_id": escuela, "inicio": dia(-5), "fecha_limite": dia(6)}, ahora - timedelta(days=5))
-    db.crear_meta({"nombre": "Leer 30 días", "icono": "📖", "tipo": "habito", "objetivo": 30, "habito_id": leer, "inicio": dia(-20), "fecha_limite": dia(15)}, ahora - timedelta(days=20))
-    db.crear_meta({"nombre": "Ahorrar para una guitarra", "icono": "🎸", "tipo": "manual", "objetivo": 1500, "unidad": "pesos", "valor": 450, "inicio": dia(-30), "fecha_limite": dia(30)}, ahora - timedelta(days=30))
-    db.crear_meta({"nombre": "Primeras 10 h", "icono": "🏁", "tipo": "horas", "objetivo": 10, "inicio": dia(-29), "lograda": dia(-20)}, ahora - timedelta(days=29))
+    db.editar_meta_lista(escuela, {"meta": "todo", "meta_fecha": dia(6), "meta_desde": dia(-5)})
+    juego = db.crear_lista("Videojuego", ahora - timedelta(days=14))
+    db.editar_meta_lista(juego, {"meta": "horas", "meta_horas": 20, "meta_fecha": dia(16), "meta_desde": dia(-14)})
+    ideas = db.agregar_tarea(juego, "Diseñar el primer nivel", 50, ahora - timedelta(days=14))
+    sprites = db.agregar_tarea(juego, "Dibujar sprites del personaje", 50, ahora - timedelta(days=14))
+    db.agregar_tarea(juego, "Programar el salto", 25, ahora - timedelta(days=10))
+    db.actualizar_tarea(ideas, hecha=1, completada_en=(ahora - timedelta(days=6)).isoformat(timespec="seconds"))
+    for n, tarea_id, minutos in [
+        (13, ideas, 50), (11, ideas, 75), (9, ideas, 40), (7, sprites, 60), (5, sprites, 50), (3, sprites, 90), (1, sprites, 45),
+        (4, ids[1], 30), (2, ids[2], 50), (1, ids[0], 55), (3, ids[0], 40), (2, guitarra, 25), (1, guitarra, 25),
+    ]:
+        db.sumar_sesion_a_tarea(tarea_id, minutos, False, ahora - timedelta(days=n))
+    # Pendientes terminados en las últimas semanas (para la gráfica de Métricas).
+    for n in (1, 2, 4, 6, 8, 9, 12, 15, 16, 19, 23, 26, 30, 33, 40, 44):
+        momento = (ahora - timedelta(days=n)).isoformat(timespec="seconds")
+        db._ejecutar("INSERT OR IGNORE INTO hitos (clave, tipo, momento) VALUES (?, 'tarea', ?)", (f"demo:{n}", momento))
     # Mascota: temas de colores y dos cosméticos puestos (todo es solo visual).
     for dias, motivo, articulo, precio in [
         (8, "compra:temas_mascota", "temas_mascota", 150),

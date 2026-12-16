@@ -61,7 +61,20 @@ CREATE TABLE IF NOT EXISTS listas_tareas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL,
     creada TEXT NOT NULL,
-    orden INTEGER DEFAULT 0
+    orden INTEGER DEFAULT 0,
+    meta TEXT NOT NULL DEFAULT '',   -- meta de la lista: '' (ninguna) | todo (tachar todo) | horas
+    meta_horas REAL,                 -- con meta "horas": cuántas horas
+    meta_fecha TEXT,                 -- fecha límite (opcional)
+    meta_desde TEXT,                 -- desde cuándo cuenta (el día que la pusiste)
+    meta_lograda TEXT                -- fecha en que se cumplió (ya no se pierde)
+);
+CREATE TABLE IF NOT EXISTS tiempo_tareas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- minutos de cada sesión que fueron para un pendiente
+    sesion_id INTEGER,
+    tarea_id INTEGER NOT NULL,
+    lista_id INTEGER NOT NULL,             -- se guarda aparte: si borras el pendiente, la lista conserva su tiempo
+    momento TEXT NOT NULL,
+    minutos REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS tareas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -185,6 +198,26 @@ class BaseDatos:
             ):
                 if columna not in columnas:
                     self._con.execute(f"ALTER TABLE tareas ADD COLUMN {columna} {tipo}")
+            # Bases creadas antes de las metas dentro de las listas.
+            columnas = {f["name"] for f in self._con.execute("PRAGMA table_info(listas_tareas)")}
+            for columna, tipo in (
+                ("meta", "TEXT NOT NULL DEFAULT ''"), ("meta_horas", "REAL"), ("meta_fecha", "TEXT"),
+                ("meta_desde", "TEXT"), ("meta_lograda", "TEXT"),
+            ):
+                if columna not in columnas:
+                    self._con.execute(f"ALTER TABLE listas_tareas ADD COLUMN {columna} {tipo}")
+            # Las metas de tipo proyecto (pestaña Metas, ya quitada) pasan a ser la meta de su lista.
+            hecho = self._con.execute("SELECT 1 FROM ajustes WHERE clave = 'metas_a_listas'").fetchone()
+            if not hecho:
+                for m in self._con.execute(
+                    "SELECT * FROM metas WHERE borrada = 0 AND tipo = 'proyecto' AND lista_id IS NOT NULL"
+                ).fetchall():
+                    self._con.execute(
+                        "UPDATE listas_tareas SET meta = 'todo', meta_fecha = ?, meta_desde = ?, meta_lograda = ? "
+                        "WHERE id = ? AND meta = ''",
+                        (m["fecha_limite"], m["inicio"], m["lograda"], m["lista_id"]),
+                    )
+                self._con.execute("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES ('metas_a_listas', '1')")
             self._con.commit()
 
     def _ejecutar(self, sql: str, parametros: tuple = ()) -> sqlite3.Cursor:
@@ -371,8 +404,15 @@ class BaseDatos:
             self._con.commit()
 
     def sumar_sesion_a_tarea(
-        self, tarea_id: int, minutos: float, completada: bool, momento: datetime, tomates: int = 0
+        self, tarea_id: int, minutos: float, completada: bool, momento: datetime, tomates: int = 0,
+        sesion_id: int | None = None,
     ) -> None:
+        tarea = self.tarea(tarea_id)
+        if tarea and minutos > 0:
+            self._ejecutar(
+                "INSERT INTO tiempo_tareas (sesion_id, tarea_id, lista_id, momento, minutos) VALUES (?, ?, ?, ?, ?)",
+                (sesion_id, tarea_id, tarea["lista_id"], momento.isoformat(timespec="seconds"), minutos),
+            )
         self._ejecutar(
             "UPDATE tareas SET sesiones = sesiones + 1, minutos_estudiados = minutos_estudiados + ?,"
             " tomates = COALESCE(tomates, 0) + ? WHERE id = ?",
@@ -558,7 +598,35 @@ class BaseDatos:
             (habito_id, fecha, valor, int(descanso)),
         )
 
-    # --- Metas ------------------------------------------------------------------
+    # --- Tiempo dedicado a pendientes y listas -----------------------------------
+
+    CAMPOS_META_LISTA = ("meta", "meta_horas", "meta_fecha", "meta_desde", "meta_lograda")
+
+    def editar_meta_lista(self, lista_id: int, datos: dict) -> None:
+        campos = [c for c in self.CAMPOS_META_LISTA if c in datos]
+        if campos:
+            self._ejecutar(
+                f"UPDATE listas_tareas SET {', '.join(f'{c} = ?' for c in campos)} WHERE id = ?",
+                (*[datos[c] for c in campos], lista_id),
+            )
+
+    def minutos_de_sesion_asignados(self, sesion_id: int) -> float:
+        return self._consultar(
+            "SELECT COALESCE(SUM(minutos), 0) AS m FROM tiempo_tareas WHERE sesion_id = ?", (sesion_id,)
+        )[0]["m"]
+
+    def minutos_por_lista(self, desde: str | None = None) -> dict[int, float]:
+        sql = "SELECT lista_id, SUM(minutos) AS m FROM tiempo_tareas"
+        parametros: tuple = ()
+        if desde:
+            sql += " WHERE momento >= ?"
+            parametros = (desde,)
+        return {f["lista_id"]: f["m"] for f in self._consultar(sql + " GROUP BY lista_id", parametros)}
+
+    def tiempo_tareas(self) -> list[dict]:
+        return [dict(f) for f in self._consultar("SELECT * FROM tiempo_tareas ORDER BY id")]
+
+    # --- Metas (pestaña antigua; solo se lee para no perder logros) -------------
 
     CAMPOS_META = ("nombre", "icono", "tipo", "objetivo", "unidad", "lista_id", "habito_id", "valor", "inicio", "fecha_limite", "lograda")
 

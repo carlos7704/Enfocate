@@ -1,3 +1,4 @@
+import MetricasPlanear from './MetricasPlanear.jsx'
 import { useEffect, useState } from 'react'
 import { obtener, reloj } from '../api.js'
 import Contador from '../Contador.jsx'
@@ -248,6 +249,7 @@ export default function Metricas() {
             </div>
           )}
           <Patrones />
+          <MetricasPlanear />
           <Comparacion dias={dias} />
         </>
       )}

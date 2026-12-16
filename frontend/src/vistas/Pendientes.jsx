@@ -6,7 +6,7 @@ import { modoSesion, recordarArranque, desplegarPasos } from '../arranque.js'
 import Icono from '../Icono.jsx'
 import Tablero from './Tablero.jsx'
 import Habitos, { HabitosDeHoy, useHabitos } from './Habitos.jsx'
-import Metas, { useMetas } from './Metas.jsx'
+import { CabezaMeta, textoHoras } from './MetaLista.jsx'
 // En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
 import { t as tr, tServidor } from '../idioma.js'
 
@@ -194,7 +194,12 @@ export function Etiquetas({ t, pomodoro, alPulsarPasos, conHoy, conNotas }) {
           🍅 {t.tomates}/{t.tomates_estimados}
         </span>
       ) : (
-        t.sesiones > 0 && <small> · {tr('{n} min estudiados', { n: Math.round(t.minutos_estudiados) })}</small>
+        null
+      )}
+      {t.minutos_estudiados >= 1 && (
+        <span className="chip-tarea" title={tr('Tiempo que le has dedicado')}>
+          ⏱ {textoHoras(t.minutos_estudiados)}
+        </span>
       )}
     </span>
   )
@@ -746,27 +751,29 @@ function VistaHoy({ listas, cambiar, fila, habitos }) {
         </div>
       )}
 
+      <ConFecha listas={listas} fila={fila} sin={new Set([...pendientes, ...sugeridas].map((t) => t.id))} />
+
       <Hechas titulo={tr('Hechas hoy ({n})', { n: hechas.length })} tareas={hechas} filas={(t) => fila(t, { lista: t.lista })} />
     </section>
   )
 }
 
-function VistaProximos({ listas, fila }) {
+// Lo que tiene fecha (antes "Próximos"), dentro de Hoy: sin repetir lo que ya está arriba.
+function ConFecha({ listas, fila, sin }) {
   const grupos = deProximos(listas)
+    .map((g) => ({ ...g, tareas: g.tareas.filter((t) => !sin.has(t.id)) }))
+    .filter((g) => g.tareas.length)
+  if (!grupos.length) return null
   return (
-    <section className="tarjeta pendientes">
-      <div className="pendientes-cabeza">
-        <h1>📅 {tr('Próximos')}</h1>
-        <span className="nota">{tr('Lo que tiene fecha límite, de lo más urgente a lo más lejano')}</span>
-      </div>
-      {grupos.length === 0 && <p className="nota vacia">{tr('Nada con fecha. Ponle fecha límite a un pendiente desde su panel y aparecerá aquí.')}</p>}
+    <div className="con-fecha">
+      <h3>📅 {tr('Con fecha')}</h3>
       {grupos.map((g) => (
         <div key={g.nombre} className="grupo-proximos">
-          <h3>{g.nombre}</h3>
+          <h4>{g.nombre}</h4>
           <ul className="lista-tareas">{g.tareas.map((t) => fila(t, { lista: t.lista }))}</ul>
         </div>
       ))}
-    </section>
+    </div>
   )
 }
 
@@ -869,7 +876,6 @@ function useBorrarConDeshacer(cambiar) {
 export default function Pendientes({ avisar, accion }) {
   const [listas, cambiar] = useListas(avisar)
   const [habitos, cambiarHabitos, recargarHabitos] = useHabitos(avisar)
-  const [metas, cambiarMetas, recargarMetas] = useMetas(avisar)
   const [listaId, setListaId] = useState(null)
   const [nombreNueva, setNombreNueva] = useState('')
   const [renombrando, setRenombrando] = useState(false)
@@ -891,7 +897,6 @@ export default function Pendientes({ avisar, accion }) {
   // Lo que está por borrarse ya no se ve en ningún lado.
   const visibles = listas.map((l) => ({ ...l, tareas: l.tareas.filter((t) => t.id !== borrado.oculto) }))
   const hoy = deHoy(visibles)
-  const proximos = deProximos(visibles).reduce((a, g) => a + (g.nombre === tr('Más adelante') ? 0 : g.tareas.length), 0)
   // Si ya elegiste algo para hoy (o hay algo por vencer), se abre en "Hoy".
   const vista = listaId ?? (hoy.pendientes.length + hoy.hechas.length + hoy.sugeridas.length + (habitos?.tocan_hoy || 0) > 0 ? 'hoy' : visibles[0].id)
   const lista = visibles.find((l) => l.id === vista) || visibles[0]
@@ -937,14 +942,13 @@ export default function Pendientes({ avisar, accion }) {
       className={`${extraClase} ${activo ? 'activo' : ''} ${arrastre.sobreLista === destino ? 'destino' : ''}`}
       onClick={() => {
         setListaId(destino)
-        if (destino === 'metas') recargarMetas()
         if (destino === 'habitos') recargarHabitos()
         setRenombrando(false)
         setElegidaId(null)
       }}
-      onDragOver={['proximos', 'habitos', 'metas'].includes(destino) ? undefined : (e) => arrastre.sobreBoton(e, destino)}
+      onDragOver={destino === 'habitos' ? undefined : (e) => arrastre.sobreBoton(e, destino)}
       onDragLeave={() => arrastre.salirBoton(destino)}
-      onDrop={['proximos', 'habitos', 'metas'].includes(destino) ? undefined : (e) => arrastre.soltarEnBoton(e, destino)}
+      onDrop={destino === 'habitos' ? undefined : (e) => arrastre.soltarEnBoton(e, destino)}
     >
       {contenido}
     </button>
@@ -955,14 +959,12 @@ export default function Pendientes({ avisar, accion }) {
       <aside className="tarjeta listas-lado" onClick={(e) => e.stopPropagation()}>
         <nav>
           {botonLista('hoy', <><span>☀ {tr('Hoy')}</span><b>{hoy.pendientes.length}</b></>, vista === 'hoy', 'boton-hoy')}
-          {botonLista('proximos', <><span>📅 {tr('Próximos')}</span><b>{proximos}</b></>, vista === 'proximos', 'boton-hoy')}
           {botonLista(
             'habitos',
             <><span>🔥 {tr('Hábitos')}</span><b>{habitos?.habitos.length ? `${habitos.hechos_hoy}/${habitos.tocan_hoy}` : ''}</b></>,
             vista === 'habitos',
             'boton-hoy',
           )}
-          {botonLista('metas', <><span>🎯 {tr('Metas')}</span><b>{metas?.activas || ''}</b></>, vista === 'metas', 'boton-hoy')}
         </nav>
         <h3 className="listas-titulo">{tr('Listas')}</h3>
         <nav>
@@ -1000,12 +1002,8 @@ export default function Pendientes({ avisar, accion }) {
             fila={fila}
             habitos={<HabitosDeHoy datos={habitos} cambiar={cambiarHabitos} verTodos={() => setListaId('habitos')} />}
           />
-        ) : vista === 'proximos' ? (
-          <VistaProximos listas={visibles} fila={fila} />
         ) : vista === 'habitos' ? (
           <Habitos datos={habitos} cambiar={cambiarHabitos} />
-        ) : vista === 'metas' ? (
-          <Metas datos={metas} cambiar={cambiarMetas} abrirLista={(id) => setListaId(id)} />
         ) : (
           <section className="tarjeta pendientes" onClick={(e) => e.stopPropagation()}>
             <div className="pendientes-cabeza">
@@ -1039,11 +1037,7 @@ export default function Pendientes({ avisar, accion }) {
                 </button>
               </div>
             </div>
-            {lista.tareas.length > 0 && (
-              <div className="barra mini" title={tr('{n} de {total} hechas', { n: hechas.length, total: lista.tareas.length })}>
-                <span style={{ width: `${(100 * hechas.length) / lista.tareas.length}%` }} />
-              </div>
-            )}
+            <CabezaMeta key={lista.id} lista={lista} cambiar={cambiar} />
 
             {enTablero ? (
               <Tablero lista={lista} cambiar={cambiar} empezar={empezar} elegidaId={elegidaId} alElegir={elegir} />

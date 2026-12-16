@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { obtener } from '../api.js'
 import { desbloquearAudio } from '../sonido.js'
 import {
   configPomodoro,
@@ -6,6 +7,8 @@ import {
   fijarModoSesion,
   minutosPreferidos,
   modoSesion,
+  ordenarPorUrgencia,
+  recordarArranque,
   pomodorosPreferidos,
   textoPomodoro,
 } from '../arranque.js'
@@ -13,6 +16,7 @@ import Mascota from './Mascota.jsx'
 import Racha from './Racha.jsx'
 import Misiones from './Misiones.jsx'
 import { PendientesCompacto } from './Pendientes.jsx'
+import { CuentaPara } from './MetaLista.jsx'
 import Icono from '../Icono.jsx'
 import { t } from '../idioma.js'
 
@@ -22,14 +26,40 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
   const [modo, setModo] = useState(modoSesion)
   const [pomodoros, setPomodoros] = useState(pomodorosPreferidos)
   const [cfg, setCfg] = useState(null)
+  const [listas, setListas] = useState([])
+  const [elegidaId, setElegidaId] = useState(null) // null = sesión libre
   const esPomodoro = modo === 'pomodoro'
   useEffect(() => {
     configPomodoro().then(setCfg)
+    obtener('/api/tareas')
+      .then(setListas)
+      .catch(() => setListas([]))
   }, [])
+
+  // Tus pendientes, lo más urgente primero (Hoy, por vencer…).
+  const pendientes = ordenarPorUrgencia(listas.flatMap((l) => l.tareas.filter((x) => !x.hecha)))
+  const elegida = pendientes.find((x) => x.id === elegidaId) || null
+  const listaDe = (x) => listas.find((l) => l.id === x?.lista_id)
+  const atajos = pendientes.slice(0, 3)
+  if (elegida && !atajos.includes(elegida)) atajos.push(elegida)
+
+  function elegir(x) {
+    setElegidaId(x?.id ?? null)
+    if (x) {
+      // Se propone lo que le falta; puedes cambiarlo abajo.
+      setMinutos(Math.round(x.minutos_faltan ?? x.minutos))
+      setPomodoros(x.tomates_faltan || 1)
+    }
+  }
 
   function iniciar(e) {
     e.preventDefault()
     desbloquearAudio()
+    if (elegida) {
+      recordarArranque({ mision: elegida.texto, minutos: Number(minutos), tarea_id: elegida.id })
+      accion(`/api/tareas/${elegida.id}/iniciar`, esPomodoro ? { pomodoro: true, pomodoros } : { minutos: Number(minutos) })
+      return
+    }
     empezar(accion, { mision, minutos: Number(minutos), ...(esPomodoro ? { pomodoros } : {}) })
   }
 
@@ -42,16 +72,52 @@ export default function Inicio({ perfil, accion, avisar, verPendientes }) {
           <h1>{t('Nueva misión')}</h1>
           <Mascota animo="feliz" tamano={72} />
         </div>
-        <label>
-          {t('Misión (opcional: pequeña y concreta)')}
-          <input
-            value={mision}
-            onChange={(e) => setMision(e.target.value)}
-            placeholder={t('Ej: resolver 3 ejercicios de BDD')}
-            maxLength={200}
-            autoFocus
-          />
-        </label>
+        <div className="en-que">
+          <span className="etiqueta-campo">{t('¿En qué vas a trabajar?')}</span>
+          <div className="chips-pendientes">
+            <button type="button" className={`chico ${elegida ? '' : 'activo'}`} data-sfx="tab" onClick={() => elegir(null)}>
+              {t('Libre')}
+            </button>
+            {atajos.map((x) => (
+              <button type="button" key={x.id} className={`chico ${elegida?.id === x.id ? 'activo' : ''}`} data-sfx="tab" onClick={() => elegir(x)} title={t(listaDe(x)?.nombre || '')}>
+                {x.en_hoy && '☀ '}
+                {x.texto}
+              </button>
+            ))}
+            {pendientes.length > atajos.length && (
+              <select
+                className="otro-pendiente"
+                value=""
+                onChange={(e) => elegir(pendientes.find((x) => x.id === Number(e.target.value)))}
+                aria-label={t('Otro pendiente')}
+              >
+                <option value="">{t('Otro…')}</option>
+                {listas.map((l) => {
+                  const de = pendientes.filter((x) => x.lista_id === l.id && !atajos.includes(x))
+                  return de.length ? (
+                    <optgroup key={l.id} label={t(l.nombre)}>
+                      {de.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.texto}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null
+                })}
+              </select>
+            )}
+          </div>
+          {!elegida && (
+            <input
+              value={mision}
+              onChange={(e) => setMision(e.target.value)}
+              placeholder={t('Misión (opcional). Ej: resolver 3 ejercicios de BDD')}
+              maxLength={200}
+              autoFocus
+            />
+          )}
+          <CuentaPara tarea={elegida} lista={listaDe(elegida)} />
+        </div>
         <div className="modo-sesion" role="tablist" aria-label={t('Modo de sesión')}>
           {[
             ['pomodoro', '🍅 Pomodoro'],

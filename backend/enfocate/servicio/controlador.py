@@ -172,6 +172,7 @@ class Controlador:
         self._tarea_id: int | None = None
         # Pendientes tachados con «Terminé la tarea» en esta sesión ({"id", "texto"}).
         self._tareas_hechas: list[dict] = []
+        self._metas_inicio: dict = {}
         # Desde dónde cuenta la tarea en curso (al cambiar de tarea a media sesión).
         self._tarea_base = {"activos": 0.0, "tomates": 0}
         self._pomo: dict | None = None  # datos del Pomodoro; None = sesión normal
@@ -218,6 +219,8 @@ class Controlador:
                 }
             if not 1 <= minutos <= 600:
                 raise ErrorJuego("La sesión debe durar entre 1 y 600 minutos.")
+            # Cómo iban las metas de tus listas al empezar (para decirte cuánto avanzaste).
+            self._metas_inicio = self._info_listas()
             t = self._reloj()
             self.sesion = Sesion(minutos, mision.strip() or "(sin misión)")
             self.sesion_id = self.db.crear_sesion(self._ahora_dt(), self.sesion.mision, minutos, self.modo)
@@ -596,12 +599,31 @@ class Controlador:
         if self._tarea_id is not None and self.db.tarea(self._tarea_id):
             completada = tarea_en_curso_hecha and self._resultado != "abandonada"
             minutos, tomates = self._aporte_tarea()
-            self.db.sumar_sesion_a_tarea(self._tarea_id, minutos, completada, ahora, tomates)
+            self.db.sumar_sesion_a_tarea(self._tarea_id, minutos, completada, ahora, tomates, self.sesion_id)
             if completada:
                 tareas_completadas.append(self.db.tarea(self._tarea_id)["texto"])
                 self._anotar_tarea_hecha(self._tarea_id)
             elif self._resultado != "abandonada":
                 tarea_pendiente = self._tarea_id
+
+        # Cuánto avanzó cada lista (y su meta) con esta sesión, y los minutos que no fueron de ningún pendiente.
+        por_lista: dict[int, list] = {}
+        for fila in self.db.tiempo_tareas():
+            if fila["sesion_id"] == self.sesion_id:
+                por_lista.setdefault(fila["lista_id"], []).append(fila)
+        despues = self._info_listas() if por_lista else {}
+        textos = {}
+        for filas in por_lista.values():
+            for f in filas:
+                tarea = self.db.tarea(f["tarea_id"])
+                textos[f["lista_id"]] = tarea["texto"] if tarea else ""
+        avance_listas = [
+            self._avance_lista(self._metas_inicio.get(lid), despues.get(lid), sum(f["minutos"] for f in filas), textos.get(lid, ""))
+            for lid, filas in por_lista.items()
+        ]
+        minutos_libres = 0 if self._resultado == "abandonada" else max(
+            0, round(r.segundos_activos / 60 - self.db.minutos_de_sesion_asignados(self.sesion_id))
+        )
 
         logros_despues = self.logros()
         logros_nuevos = nuevos(logros_antes, logros_despues)
@@ -651,6 +673,8 @@ class Controlador:
             if self._pomo else None,
             "tomates": list(self._pomo["tomates"]) if self._pomo else None,
             "segundos_mejor_tramo": round(r.segundos_mejor_tramo),
+            "avance_listas": avance_listas,
+            "minutos_libres": minutos_libres,
             **progreso,
         }
         self._emitir("sesion_cerrada", resumen=self.ultimo_resumen)
@@ -713,7 +737,7 @@ class Controlador:
             tarea = self.db.tarea(self._tarea_id)
             if tarea:
                 minutos, tomates = self._aporte_tarea()
-                self.db.sumar_sesion_a_tarea(self._tarea_id, minutos, True, self._ahora_dt(), tomates)
+                self.db.sumar_sesion_a_tarea(self._tarea_id, minutos, True, self._ahora_dt(), tomates, self.sesion_id)
                 self._anotar_tarea_hecha(self._tarea_id)
                 self._tareas_hechas.append({"id": tarea["id"], "texto": tarea["texto"]})
                 self.db.registrar_evento(self.sesion_id, self._ahora_dt(), "tarea_hecha", str(tarea["id"]))
@@ -936,7 +960,11 @@ class Controlador:
             self._asegurar_columnas()
             listas = self.db.listas_tareas()
             al_final = self.reglas["pomodoro"].get("hechas_al_final", False)
+            minutos_total = self.db.minutos_por_lista()
             for lista in listas:
+                lista["minutos"] = round(minutos_total.get(lista["id"], 0))
+                desde = lista["meta_desde"] or hoy.isoformat()
+                lista["meta_info"] = self._meta_lista(lista, hoy, self.db.minutos_por_lista(desde).get(lista["id"], 0.0))
                 for t in lista["tareas"]:
                     t["en_curso"] = t["id"] == self._tarea_id and self.fase != "inicio"
                     t["en_hoy"] = t["hoy"] == hoy.isoformat()
@@ -1425,182 +1453,134 @@ class Controlador:
             self.db.marcar_habito(habito_id, dia.isoformat(), 0.0 if descanso else float(valor), bool(descanso))
             return self.habitos()
 
-    # --- metas (Planear → Metas)
+    # --- meta de cada lista (terminar todo o juntar X horas, con fecha opcional)
 
-    def _cfg_metas(self) -> dict:
-        return self.reglas.get("metas", {})
+    def _meta_lista(self, lista: dict, hoy: date, minutos_desde: float) -> dict | None:
+        """Cuánto llevas de la meta de una lista y si vas a tiempo. minutos_desde: minutos
+        dedicados a la lista desde que pusiste la meta."""
+        if not lista.get("meta"):
+            return None
+        if lista["meta"] == "todo":
+            actual = sum(1 for t in lista["tareas"] if t["hecha"])
+            objetivo = len(lista["tareas"])
+        else:
+            actual = round(minutos_desde / 60, 2)
+            objetivo = lista["meta_horas"] or 1
+        if not objetivo:  # meta "todo" en una lista vacía: aún no hay qué medir
+            return {"tipo": lista["meta"], "actual": 0, "objetivo": 0, "porcentaje": 0, "fecha": lista["meta_fecha"],
+                    "desde": lista["meta_desde"], "lograda": lista["meta_lograda"],
+                    "ritmo": {"estado": "lograda" if lista["meta_lograda"] else "sin_pendientes", "falta": 0,
+                              "esperado": None, "por_dia": None, "dias_quedan": None}}
+        cumplida = actual >= objetivo
+        if cumplida and not lista["meta_lograda"]:
+            lista["meta_lograda"] = hoy.isoformat()
+            self.db.editar_meta_lista(lista["id"], {"meta_lograda": lista["meta_lograda"]})
+        desde = date.fromisoformat(lista["meta_desde"] or hoy.isoformat())
+        limite = date.fromisoformat(lista["meta_fecha"]) if lista["meta_fecha"] else None
+        margen = self.reglas.get("metas", {}).get("margen_ritmo", 0.05)
+        ritmo = cuentas_metas.ritmo(actual, objetivo, desde, limite, hoy, margen)
+        if lista["meta_lograda"]:
+            ritmo["estado"] = "lograda"
+        return {
+            "tipo": lista["meta"],
+            "actual": actual,
+            "objetivo": objetivo,
+            "porcentaje": round(100 * min(1.0, actual / objetivo)) if objetivo else 0,
+            "fecha": lista["meta_fecha"],
+            "desde": lista["meta_desde"],
+            "lograda": lista["meta_lograda"],
+            "ritmo": ritmo,
+        }
 
-    def _meta_existe(self, meta_id: int) -> dict:
-        m = self.db.meta(meta_id)
-        if not m:
-            raise ErrorJuego("Esa meta ya no existe.")
-        return m
-
-    def _limpiar_meta(self, datos: dict, actual: dict | None, hoy: date) -> dict:
-        limpio: dict = {}
-        if "nombre" in datos or actual is None:
-            limpio["nombre"] = self._texto(datos.get("nombre"), 50, "el nombre de la meta")
-        if "icono" in datos:
-            limpio["icono"] = str(datos["icono"] or "🎯").strip()[:8] or "🎯"
-        if actual is None:
-            if datos.get("tipo") not in cuentas_metas.TIPOS:
-                raise ErrorJuego("Ese tipo de meta no existe.")
-            limpio["tipo"] = datos["tipo"]
-            limpio["inicio"] = hoy.isoformat()
-        tipo = limpio.get("tipo") or actual["tipo"]
-        if "objetivo" in datos and tipo != "proyecto":
-            objetivo = datos["objetivo"]
-            maximo = {"horas": 10000, "habito": 3650}.get(tipo, 1_000_000)
-            if isinstance(objetivo, bool) or not isinstance(objetivo, (int, float)) or not 0 < objetivo <= maximo:
-                raise ErrorJuego(f"La meta debe ser un número entre 1 y {maximo}.")
-            limpio["objetivo"] = float(objetivo)
-        elif actual is None and tipo != "proyecto":
-            raise ErrorJuego("Escribe a cuánto quieres llegar.")
-        if tipo == "proyecto" and ("lista_id" in datos or actual is None):
-            try:
-                lista_id = int(datos.get("lista_id"))
-            except (TypeError, ValueError):
-                raise ErrorJuego("Elige la lista de tu proyecto.") from None
-            self._lista_existe(lista_id)
-            limpio["lista_id"] = lista_id
-        if tipo == "habito" and ("habito_id" in datos or actual is None):
-            try:
-                habito_id = int(datos.get("habito_id"))
-            except (TypeError, ValueError):
-                raise ErrorJuego("Elige el hábito de tu meta.") from None
-            self._habito_existe(habito_id)
-            limpio["habito_id"] = habito_id
-        if tipo == "manual" and "unidad" in datos:
-            limpio["unidad"] = str(datos["unidad"] or "").strip()[:16]
-        if "fecha_limite" in datos:
-            limite = self._fecha(datos["fecha_limite"])
-            inicio = limpio.get("inicio") or actual["inicio"]
-            if limite and limite < max(inicio, hoy.isoformat()):
-                raise ErrorJuego("La fecha límite tiene que ser de hoy en adelante.")
-            limpio["fecha_limite"] = limite
-        return limpio
-
-    def _avance_meta(self, m: dict, hoy: date, por_dia: dict, listas: dict, habitos: dict, registros: dict) -> dict:
-        """Cuánto llevas y a cuánto quieres llegar, según el tipo de meta."""
-        inicio = m["inicio"]
-        fin = m["fecha_limite"] or "9999-12-31"
-        if m["tipo"] == "horas":
-            segundos = sum(s for d, s in por_dia.items() if inicio <= d <= fin)
-            return {"actual": round(segundos / 3600, 2), "objetivo": m["objetivo"], "unidad": "h", "perdida": False}
-        if m["tipo"] == "proyecto":
-            lista = listas.get(m["lista_id"])
-            if not lista:
-                return {"actual": 0, "objetivo": 0, "unidad": "", "perdida": True}
-            tareas = lista["tareas"]
-            return {
-                "actual": sum(1 for t in tareas if t["hecha"]),
-                "objetivo": len(tareas),
-                "unidad": "pendientes",
-                "perdida": False,
-                "lista": lista["nombre"],
-            }
-        if m["tipo"] == "habito":
-            h = habitos.get(m["habito_id"])
-            if not h:
-                return {"actual": 0, "objetivo": m["objetivo"], "unidad": "días", "perdida": True}
-            regs = self._registros_con_auto(h, registros.get(h["id"], {}))
-            hechos = sum(1 for d, r in regs.items() if inicio <= d <= fin and cuentas_habitos.cumplido(h, r))
-            return {"actual": hechos, "objetivo": m["objetivo"], "unidad": "días", "perdida": False, "habito": h["nombre"], "habito_icono": h["icono"]}
-        return {"actual": m["valor"], "objetivo": m["objetivo"], "unidad": m["unidad"], "perdida": False}
-
-    def metas(self) -> dict:
+    def fijar_meta_lista(self, lista_id: int, datos: dict) -> list[dict]:
+        """Pone, cambia o quita (meta = '') la meta de una lista."""
         with self._lock:
+            self._lista_existe(lista_id)
             hoy = self._ahora_dt().date()
-            margen = self._cfg_metas().get("margen_ritmo", 0.05)
-            por_dia = self.db.segundos_enfocados_por_dia()
-            listas = {l["id"]: l for l in self.db.listas_tareas()}
-            habitos = {h["id"]: h for h in self.db.habitos()}
-            registros = self.db.registros_habitos()
-            resultado = []
-            for m in self.db.metas():
-                avance = self._avance_meta(m, hoy, por_dia, listas, habitos, registros)
-                cumplida = avance["objetivo"] > 0 and avance["actual"] >= avance["objetivo"]
-                # Las comprobables, una vez logradas, se quedan logradas; las demás siguen lo que marques.
-                if cumplida and not m["lograda"]:
-                    m["lograda"] = hoy.isoformat()
-                    self.db.editar_meta(m["id"], {"lograda": m["lograda"]})
-                elif not cumplida and m["lograda"] and m["tipo"] not in cuentas_metas.COMPROBABLES:
-                    m["lograda"] = None
-                    self.db.editar_meta(m["id"], {"lograda": None})
-                limite = date.fromisoformat(m["fecha_limite"]) if m["fecha_limite"] else None
-                r = cuentas_metas.ritmo(
-                    avance["actual"], avance["objetivo"] or 0, date.fromisoformat(m["inicio"]), limite, hoy, margen
-                )
-                if m["lograda"]:
-                    r["estado"] = "lograda"
-                resultado.append({**m, **avance, "ritmo": r, "porcentaje": round(100 * min(1.0, avance["actual"] / avance["objetivo"])) if avance["objetivo"] else 0})
-            return {
-                "hoy": hoy.isoformat(),
-                "metas": resultado,
-                "activas": sum(1 for m in resultado if not m["lograda"]),
-                "listas": [{"id": l["id"], "nombre": l["nombre"]} for l in listas.values()],
-                "habitos": [{"id": h["id"], "nombre": h["nombre"], "icono": h["icono"]} for h in habitos.values()],
-            }
+            tipo = datos.get("meta", "")
+            if tipo not in ("", "todo", "horas"):
+                raise ErrorJuego("Ese tipo de meta no existe.")
+            if not tipo:
+                self.db.editar_meta_lista(lista_id, {"meta": "", "meta_horas": None, "meta_fecha": None, "meta_desde": None, "meta_lograda": None})
+                return self.listas_tareas()
+            horas = None
+            if tipo == "horas":
+                horas = datos.get("horas")
+                if isinstance(horas, bool) or not isinstance(horas, (int, float)) or not 0 < horas <= 10000:
+                    raise ErrorJuego("Las horas de la meta deben estar entre 1 y 10000.")
+                horas = float(horas)
+            fecha = self._fecha(datos.get("fecha"))
+            if fecha and fecha < hoy.isoformat():
+                raise ErrorJuego("La fecha límite tiene que ser de hoy en adelante.")
+            actual = next(l for l in self.db.listas_tareas() if l["id"] == lista_id)
+            # Si solo cambias la fecha, la meta sigue contando desde el mismo día; si cambias el tipo
+            # o las horas, es una meta nueva y empieza hoy.
+            misma = actual["meta"] == tipo and (tipo == "todo" or actual["meta_horas"] == horas)
+            cambios = {"meta": tipo, "meta_horas": horas, "meta_fecha": fecha}
+            if not misma:
+                cambios.update(meta_desde=hoy.isoformat(), meta_lograda=None)
+            self.db.editar_meta_lista(lista_id, cambios)
+            return self.listas_tareas()
 
     def _metas_logradas(self) -> int:
-        self.metas()  # marca las que se cumplieron desde la última vez
-        return self.db.contar_metas_logradas(cuentas_metas.COMPROBABLES)
+        self.listas_tareas()  # marca las metas que se cumplieron desde la última vez
+        return self.db.contar("listas_tareas", "meta_lograda IS NOT NULL") + self.db.contar_metas_logradas(
+            cuentas_metas.COMPROBABLES
+        )
 
-    def crear_meta(self, datos: dict) -> dict:
-        with self._lock:
-            maximo = self._cfg_metas().get("max_metas", 20)
-            if len(self.db.metas()) >= maximo:
-                raise ErrorJuego(f"Puedes tener como máximo {maximo} metas.")
-            limpio = self._limpiar_meta(datos, None, self._ahora_dt().date())
-            if limpio["tipo"] == "proyecto":
-                limpio["objetivo"] = 0.0
-            self.db.crear_meta(limpio, self._ahora_dt())
-            return self.metas()
+    def _info_listas(self) -> dict[int, dict]:
+        """Nombre y meta de cada lista (para el arranque y el resumen)."""
+        return {l["id"]: {"id": l["id"], "nombre": l["nombre"], "meta": l["meta_info"]} for l in self.listas_tareas()}
 
-    def editar_meta(self, meta_id: int, cambios: dict) -> dict:
+    def asignar_sesion(self, tarea_id: int) -> dict:
+        """Al terminar una sesión libre: «¿A qué lo sumo?». Los minutos que no eran de ningún
+        pendiente pasan a ese pendiente (y a su lista y su meta). Solo la última sesión y una vez."""
         with self._lock:
-            actual = self._meta_existe(meta_id)
-            limpio = self._limpiar_meta(cambios, actual, self._ahora_dt().date())
-            if "objetivo" in limpio and actual["tipo"] in cuentas_metas.COMPROBABLES and actual["lograda"]:
-                raise ErrorJuego("Esa meta ya la lograste. Crea una nueva más grande.")
-            self.db.editar_meta(meta_id, limpio)
-            return self.metas()
+            self._requiere("inicio")
+            r = self.ultimo_resumen
+            if not r or r.get("resultado") == "abandonada":
+                raise ErrorJuego("No hay una sesión que anotar.")
+            t = self._tarea_existe(tarea_id)
+            libres = r["segundos_activos"] / 60 - self.db.minutos_de_sesion_asignados(r["sesion_id"])
+            if libres < 1:
+                raise ErrorJuego("Esa sesión ya está anotada.")
+            antes = self._info_listas().get(t["lista_id"])
+            self.db.sumar_sesion_a_tarea(tarea_id, libres, False, self._ahora_dt(), 0, r["sesion_id"])
+            despues = self._info_listas().get(t["lista_id"])
+            r["minutos_libres"] = 0
+            r["avance_listas"] = [self._avance_lista(antes, despues, libres, t["texto"])]
+            return r
 
-    def borrar_meta(self, meta_id: int) -> dict:
-        with self._lock:
-            self._meta_existe(meta_id)
-            self.db.borrar_meta(meta_id)
-            return self.metas()
-
-    def avanzar_meta(self, meta_id: int, sumar: float | None = None, valor: float | None = None) -> dict:
-        """Solo en las metas de a mano: sumar (o restar) lo que avanzaste, o escribir el total."""
-        with self._lock:
-            m = self._meta_existe(meta_id)
-            if m["tipo"] != "manual":
-                raise ErrorJuego("Esta meta avanza sola con lo que haces en la app.")
-            nuevo = m["valor"] + sumar if sumar is not None else valor
-            if isinstance(nuevo, bool) or not isinstance(nuevo, (int, float)) or not 0 <= nuevo <= 1_000_000:
-                raise ErrorJuego("Ese valor no es válido.")
-            self.db.editar_meta(meta_id, {"valor": float(nuevo)})
-            return self.metas()
+    @staticmethod
+    def _avance_lista(antes: dict | None, despues: dict | None, minutos: float, tarea: str) -> dict:
+        return {
+            "lista": (despues or antes or {}).get("nombre"),
+            "tarea": tarea,
+            "minutos": round(minutos),
+            "meta_antes": (antes or {}).get("meta"),
+            "meta": (despues or {}).get("meta"),
+        }
 
     def pomodoros_para(self, minutos: float) -> int:
         """Cuántos pomodoros cubren esos minutos (60 min de tarea con bloques de 25 = 3)."""
         cfg = self.reglas["pomodoro"]
         return max(1, min(cfg.get("maximo_bloques", 12), math.ceil(minutos / cfg["minutos_enfoque"] - 1e-9)))
 
-    def iniciar_tarea(self, tarea_id: int, pomodoro: bool = False) -> None:
+    def iniciar_tarea(
+        self, tarea_id: int, pomodoro: bool = False, minutos: float | None = None, pomodoros: int | None = None
+    ) -> None:
         """Empieza una sesión de estudio con la tarea como misión y sus minutos
-        (en modo Pomodoro, sus minutos se convierten en bloques)."""
+        (en modo Pomodoro, sus minutos se convierten en bloques). Desde Estudiar puedes
+        elegir tú los minutos o los pomodoros."""
         with self._lock:
             t = self._tarea_existe(tarea_id)
             if t["hecha"]:
                 raise ErrorJuego("Esa tarea ya está hecha. Desmárcala si quieres repetirla.")
             # Se retoma donde te quedaste: solo lo que falta, no el total otra vez.
-            if pomodoro:
-                self.iniciar(t["texto"], tarea_id=tarea_id, pomodoros=self._tomates_faltan(t))
+            if pomodoro or pomodoros:
+                self.iniciar(t["texto"], tarea_id=tarea_id, pomodoros=pomodoros or self._tomates_faltan(t))
             else:
-                self.iniciar(t["texto"], self._minutos_faltan(t), tarea_id=tarea_id)
+                self.iniciar(t["texto"], minutos or self._minutos_faltan(t), tarea_id=tarea_id)
             # En el tablero, empezarla la pasa a Haciendo (aunque esté lleno: estudiar nunca se bloquea).
             haciendo = next((c for c in self.db.columnas(t["lista_id"]) if c["tipo"] == "haciendo"), None)
             if haciendo:
@@ -2645,6 +2625,75 @@ class Controlador:
                     "sesion_mas_larga": {"dia": sesion_top["inicio"][:10], "minutos": round((sesion_top["segundos_enfocados"] or 0) / 60),
                                          "mision": sesion_top["mision"]} if sesion_top else None,
                 },
+            }
+
+    def metricas_planear(self) -> dict:
+        """Métricas de Planear: a qué le dedicas tu tiempo, cuánto es libre, tus metas y tus hábitos."""
+        with self._lock:
+            hoy = self._ahora_dt().date()
+            lunes = (hoy - timedelta(days=hoy.weekday())).isoformat()
+            listas = self.listas_tareas()
+            por_lista = self.db.minutos_por_lista()
+            de_semana = self.db.minutos_por_lista(lunes)
+            nombres = {l["id"]: l["nombre"] for l in listas}
+            tiempo_por_lista = sorted(
+                (
+                    {"nombre": nombres.get(lid, "(lista borrada)"), "minutos": round(m), "minutos_semana": round(de_semana.get(lid, 0))}
+                    for lid, m in por_lista.items()
+                    if m >= 1
+                ),
+                key=lambda x: -x["minutos"],
+            )
+            tareas = [{**t, "lista": l["nombre"]} for l in listas for t in l["tareas"]]
+            top = sorted((t for t in tareas if (t["minutos_estudiados"] or 0) >= 1), key=lambda t: -t["minutos_estudiados"])[:8]
+            hechas_con_tiempo = [t["minutos_estudiados"] for t in tareas if t["hecha"] and (t["minutos_estudiados"] or 0) >= 1]
+            # Tiempo total estudiado (sesiones terminadas) contra el que fue para un pendiente.
+            total = sum((x["segundos_activos"] or 0) for x in self.db.historial(limite=100_000) if x["resultado"] != "abandonada") / 60
+            ligado = sum(por_lista.values())
+            total_semana = sum(
+                (x["segundos_activos"] or 0) for x in self.db.historial(limite=100_000)
+                if x["resultado"] != "abandonada" and x["inicio"][:10] >= lunes
+            ) / 60
+            ligado_semana = sum(de_semana.values())
+            # Pendientes terminados por semana (las últimas 8).
+            por_semana: dict[str, int] = {}
+            for fila in self.db._consultar("SELECT momento FROM hitos WHERE tipo = 'tarea'"):
+                d = date.fromisoformat(fila["momento"][:10])
+                clave = (d - timedelta(days=d.weekday())).isoformat()
+                por_semana[clave] = por_semana.get(clave, 0) + 1
+            semanas = [(date.fromisoformat(lunes) - timedelta(days=7 * i)).isoformat() for i in range(7, -1, -1)]
+            # Hábitos: cumplimiento de los últimos 30 días.
+            habitos = []
+            for h in self.habitos()["habitos"]:
+                regs = self._registros_con_auto(h, self.db.registros_habitos().get(h["id"], {}))
+                tocan = hechos = 0
+                for i in range(30):
+                    dia = hoy - timedelta(days=i)
+                    if dia < cuentas_habitos.inicio(h, regs):
+                        break
+                    r = regs.get(dia.isoformat())
+                    if (r and r.get("descanso")) or (i == 0 and not cuentas_habitos.cumplido(h, r)):
+                        continue
+                    if cuentas_habitos.toca(h, dia) or cuentas_habitos.cumplido(h, r):
+                        tocan += 1
+                        hechos += cuentas_habitos.cumplido(h, r)
+                habitos.append({
+                    "nombre": h["nombre"], "icono": h["icono"], "fuerza": h["fuerza"], "racha": h["racha"],
+                    "frecuencia": h["frecuencia"], "porcentaje": round(100 * hechos / tocan) if tocan else 0,
+                })
+            return {
+                "tiempo_por_lista": tiempo_por_lista,
+                "top_pendientes": [{"texto": t["texto"], "lista": t["lista"], "minutos": round(t["minutos_estudiados"]), "hecha": t["hecha"]} for t in top],
+                "minutos_total": round(total),
+                "minutos_ligados": round(ligado),
+                "minutos_total_semana": round(total_semana),
+                "minutos_ligados_semana": round(ligado_semana),
+                "promedio_por_pendiente": round(sum(hechas_con_tiempo) / len(hechas_con_tiempo)) if hechas_con_tiempo else None,
+                "pendientes_por_semana": [{"semana": w, "hechos": por_semana.get(w, 0)} for w in semanas],
+                "metas": [
+                    {"lista": l["nombre"], **l["meta_info"]} for l in listas if l["meta_info"]
+                ],
+                "habitos": habitos,
             }
 
     def metricas(self) -> list[dict]:

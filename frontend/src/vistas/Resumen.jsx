@@ -1,3 +1,4 @@
+import { AvanceSesion } from './MetaLista.jsx'
 import Ondula from '../Ondula.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { DESGLOSE, nivelParaXp, RESULTADOS, reloj, xpParaNivel } from '../api.js'
@@ -353,6 +354,8 @@ export default function Resumen({ resumen, alCerrar, otraRonda }) {
               {resumen.distractor.veces === 1 ? t('1 vez') : t('{n} veces', { n: resumen.distractor.veces })})
             </p>
           )}
+
+          {etapa >= ETAPAS.final && <AvanceSesion resumen={resumen} />}
         </div>
 
         <div className="resumen-col">

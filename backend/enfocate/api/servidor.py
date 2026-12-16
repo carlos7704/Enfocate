@@ -35,6 +35,18 @@ class Inicio(BaseModel):
 
 class InicioTarea(BaseModel):
     pomodoro: bool = False
+    minutos: float | None = None
+    pomodoros: int | None = None
+
+
+class MetaLista(BaseModel):
+    meta: str = ""
+    horas: float | None = None
+    fecha: str | None = None
+
+
+class Asignar(BaseModel):
+    tarea_id: int
 
 
 class Cierre(BaseModel):
@@ -105,11 +117,6 @@ class MarcarHabito(BaseModel):
     descanso: bool = False
 
 
-class AvanceMeta(BaseModel):
-    sumar: float | None = None
-    valor: float | None = None
-
-
 class Orden(BaseModel):
     ids: list[int]
 
@@ -166,6 +173,10 @@ def crear_app(
     @app.get("/api/metricas")
     def metricas():
         return c.metricas()
+
+    @app.get("/api/metricas/planear")
+    def metricas_planear():
+        return c.metricas_planear()
 
     @app.get("/api/metricas/patrones")
     def patrones():
@@ -340,25 +351,13 @@ def crear_app(
     def borrar_columna(columna_id: int):
         return accion(c.borrar_columna, columna_id)
 
-    @app.get("/api/metas")
-    def metas():
-        return c.metas()
+    @app.post("/api/tareas/listas/{lista_id}/meta")
+    def meta_lista(lista_id: int, datos: MetaLista):
+        return accion(c.fijar_meta_lista, lista_id, {"meta": datos.meta, "horas": datos.horas, "fecha": datos.fecha})
 
-    @app.post("/api/metas")
-    def crear_meta(datos: dict):
-        return accion(c.crear_meta, datos)
-
-    @app.post("/api/metas/{meta_id}")
-    def editar_meta(meta_id: int, datos: dict):
-        return accion(c.editar_meta, meta_id, datos)
-
-    @app.post("/api/metas/{meta_id}/borrar")
-    def borrar_meta(meta_id: int):
-        return accion(c.borrar_meta, meta_id)
-
-    @app.post("/api/metas/{meta_id}/avanzar")
-    def avanzar_meta(meta_id: int, datos: AvanceMeta):
-        return accion(c.avanzar_meta, meta_id, datos.sumar, datos.valor)
+    @app.post("/api/sesion/asignar")
+    def asignar_sesion(datos: Asignar):
+        return accion(c.asignar_sesion, datos.tarea_id)
 
     @app.get("/api/habitos")
     def habitos():
@@ -398,7 +397,8 @@ def crear_app(
 
     @app.post("/api/tareas/{tarea_id}/iniciar")
     def iniciar_tarea(tarea_id: int, datos: InicioTarea | None = None):
-        accion(c.iniciar_tarea, tarea_id, bool(datos and datos.pomodoro))
+        datos = datos or InicioTarea()
+        accion(c.iniciar_tarea, tarea_id, datos.pomodoro, datos.minutos, datos.pomodoros)
         return c.estado_publico()
 
     @app.get("/api/ajustes")
