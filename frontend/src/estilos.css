@@ -1599,8 +1599,11 @@ main:has(> .vista-animada > .menu-principal, > .vista-animada > .resumen, > .vis
 .probando button { padding: 8px 14px; display: inline-flex; align-items: center; gap: 6px; }
 
 .vestidor-armario { display: flex; flex-direction: column; gap: 14px; }
-.pestanas-armario { display: flex; gap: 8px; }
-.pestanas-armario button { flex: 1; min-width: 0; padding-inline: 6px; font-family: var(--pixel); font-weight: 400; font-size: 1.05rem; --b-fondo: var(--panel-2); }
+/* Cada pestaña mide lo que pide su texto (flex-basis auto) y crece para llenar
+   la fila; si no caben todas (otro idioma, ventana angosta), bajan de renglón
+   en vez de encimarse. */
+.pestanas-armario { display: flex; flex-wrap: wrap; gap: 8px; }
+.pestanas-armario button { flex: 1 1 auto; white-space: nowrap; padding-inline: 6px; letter-spacing: .02em; font-family: var(--pixel); font-weight: 400; font-size: 1.05rem; --b-fondo: var(--panel-2); }
 .pestanas-armario button.activo { --b-fondo: var(--verde); --b-borde: var(--verde); --b-sombra: var(--verde-osc); --b-texto: #fff; }
 .rejilla-armario { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
 .prenda { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 12px; text-transform: none; letter-spacing: 0; --b-fondo: var(--panel-2); position: relative; }
