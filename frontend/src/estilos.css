@@ -2240,14 +2240,15 @@ main:has(> .vista-animada > .pendientes-vista .en-tablero) { padding-bottom: 18p
 .pendientes-vista.viendo-lista .lista-tareas { gap: 8px; }
 
 /* Tablero: el cuadro de la lista se ajusta y las columnas llenan el espacio. */
-.pendientes.en-tablero { padding: 18px 18px 12px; gap: 12px; }
-.pendientes.en-tablero .meta-lista { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; padding: 8px 12px; }
-.pendientes.en-tablero .meta-lista-cabeza b { white-space: nowrap; }
-.pendientes.en-tablero .meta-lista-cabeza { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; }
-.pendientes.en-tablero .meta-lista-cabeza .nota { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.pendientes.en-tablero .meta-lista .meta-barra { flex: 1 1 160px; min-width: 120px; order: 2; }
-.pendientes.en-tablero .meta-lista .meta-ritmo { display: none; }
-.pendientes.en-tablero .meta-lista-cabeza .estado-meta { margin-left: 0; }
+.viendo-lista .pendientes { gap: 12px; }
+.pendientes.en-tablero { padding-bottom: 14px; }
+.viendo-lista .pendientes .meta-lista { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; padding: 8px 12px; }
+.viendo-lista .pendientes .meta-lista-cabeza b { white-space: nowrap; }
+.viendo-lista .pendientes .meta-lista-cabeza { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; }
+.viendo-lista .pendientes .meta-lista-cabeza .nota { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.viendo-lista .pendientes .meta-lista .meta-barra { flex: 1 1 160px; min-width: 120px; order: 2; }
+.viendo-lista .pendientes .meta-lista .meta-ritmo { display: none; }
+.viendo-lista .pendientes .meta-lista-cabeza .estado-meta { margin-left: 0; }
 .pendientes.en-tablero .pie-lista { margin-top: 0; }
 .pendientes.en-tablero .pie-lista .nota { font-size: .85rem; }
 
