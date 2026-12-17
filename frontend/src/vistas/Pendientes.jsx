@@ -10,6 +10,7 @@ import Habitos, { HabitosDeHoy, useHabitos } from './Habitos.jsx'
 import { CabezaMeta, textoHoras } from './MetaLista.jsx'
 // En este archivo "t" es un pendiente (tarea), así que el traductor se llama "tr".
 import { t as tr, tServidor } from '../idioma.js'
+import { sinMovimiento } from '../apariencia.js'
 
 const MINUTOS = [15, 25, 50, 90]
 
@@ -260,7 +261,7 @@ function useMarcar(t, cambiar, restantes) {
     const fila = e.currentTarget.closest('li') || e.currentTarget.closest('.tarea')
     let encoge = null
     await new Promise((r) => setTimeout(r, 600))
-    if (fila && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (fila && !sinMovimiento()) {
       fila.classList.add('se-encoge')
       const cs = getComputedStyle(fila)
       encoge = fila.animate(

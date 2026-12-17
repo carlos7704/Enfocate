@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { permite } from './apariencia.js'
 
 // ¿Ya llegaste con el scroll a este elemento? Sirve para que las animaciones de
 // Métricas (gráficas, barras, números) empiecen cuando de verdad las ves.
@@ -6,7 +7,7 @@ import { useEffect, useState } from 'react'
 // en dos revisiones seguidas: mientras cargan los datos la página se acomoda y
 // algo que "se veía" un instante puede quedar más abajo.
 export function useVisto(ref, umbral = 0.6) {
-  const [visto, setVisto] = useState(() => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  const [visto, setVisto] = useState(() => !permite('graficas'))
   useEffect(() => {
     if (visto) return
     let seguidas = 0

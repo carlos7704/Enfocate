@@ -29,6 +29,9 @@ import ArranqueRapido from './vistas/ArranqueRapido.jsx'
 import Fondo from './vistas/Fondo.jsx'
 import Tutorial, { CLAVE_TUTORIAL } from './vistas/Tutorial.jsx'
 import { t, tServidor, useIdioma } from './idioma.js'
+import Notificaciones from './vistas/Notificaciones.jsx'
+import SemanaHistorias from './vistas/SemanaHistorias.jsx'
+import { avisosDeSesion, notificar } from './notificaciones.js'
 
 export default function App() {
   // Al cambiar de idioma se vuelve a dibujar toda la app.
@@ -47,6 +50,9 @@ export default function App() {
   const [preguntarSalir, setPreguntarSalir] = useState(false)
   const [cerrada, setCerrada] = useState(false)
   const [verTutorial, setVerTutorial] = useState(() => !localStorage.getItem(CLAVE_TUTORIAL))
+  // «Tu semana en historias»: null = cerrada; si no, cuántas semanas atrás (0 = esta).
+  const [verSemana, setVerSemana] = useState(null)
+  const cerrarSemana = useCallback(() => setVerSemana(null), [])
 
   const recargarPerfil = useCallback(() => {
     obtener('/api/perfil').then(setPerfil).catch(() => {})
@@ -126,6 +132,8 @@ export default function App() {
           // El resumen se encarga de la celebración por etapas.
           conTransicion(() => setResumen(evento.resumen))
           recargarPerfil()
+          // Los avisos grandes salen después de que el resumen hace su entrada.
+          avisosDeSesion(evento.resumen, t).forEach((a, k) => notificar(a, { demora: 2600 + k * 1100 }))
           break
         // Pomodoro: la alarma suena al terminar un bloque y al terminar un descanso.
         case 'bloque_terminado':
@@ -320,6 +328,29 @@ export default function App() {
     return () => window.removeEventListener('keydown', tecla)
   }, [])
 
+  // Otras pantallas (Métricas, Ajustes) piden abrir las historias con un evento.
+  useEffect(() => {
+    const abrir = (e) => setVerSemana(e.detail?.hace ?? 0)
+    window.addEventListener('abrir-semana', abrir)
+    return () => window.removeEventListener('abrir-semana', abrir)
+  }, [])
+
+  // Al empezar una semana nueva, la primera vez que abres la app sale el resumen
+  // de la semana pasada (si estudiaste). Se apaga en Ajustes → Avisos.
+  const revisoSemana = useRef(false)
+  useEffect(() => {
+    if (revisoSemana.current || !estado || estado.fase !== 'inicio' || verTutorial) return
+    revisoSemana.current = true
+    if (localStorage.getItem('historias_auto') === '0') return
+    obtener('/api/semana?hace=1')
+      .then((s) => {
+        if (!s.minutos || localStorage.getItem('semana_vista') === s.desde) return
+        localStorage.setItem('semana_vista', s.desde)
+        setTimeout(() => setVerSemana(1), 900)
+      })
+      .catch(() => {})
+  }, [estado, verTutorial])
+
   // Cada pantalla nueva empieza desde arriba (antes heredaba el scroll de la anterior).
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
@@ -359,6 +390,8 @@ export default function App() {
           </div>
         ))}
       </div>
+      <Notificaciones />
+      {verSemana !== null && !enSesion && !screamer && <SemanaHistorias hace={verSemana} alCerrar={cerrarSemana} />}
       {verTutorial && estado && !enSesion && !screamer && <Tutorial alCerrar={() => setVerTutorial(false)} />}
       <div className="crt" aria-hidden="true">
         <div className="crt-lineas" />

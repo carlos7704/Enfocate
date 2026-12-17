@@ -3,10 +3,9 @@
 import { sfx } from './sonido.js'
 import { llenarPixel } from './pixel.jsx'
 import { llenarOndula } from './Ondula.jsx'
-import { nivel } from './apariencia.js'
+import { nivel, sinMovimiento } from './apariencia.js'
 import { t } from './idioma.js'
 
-const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 function capa() {
   let c = document.getElementById('capa-efectos')

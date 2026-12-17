@@ -1,4 +1,4 @@
-import { nivel } from './apariencia.js'
+import { nivel, permite } from './apariencia.js'
 
 // Botones con resorte:
 // - Los botones importantes (grandes, verdes, azules, rojos, «Empezar») se
@@ -13,10 +13,9 @@ import { nivel } from './apariencia.js'
 
 const INCLINACION = 7 // grados máximos al 100 %
 const IMPORTANTE = 'button.grande, button.primario, button.azul, button.peligro, .boton-empezar, .opcion-iniciar'
-const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const quieto = () => !permite('resorte')
 
 export function activarResorte() {
-  if (quieto()) return
   const finoMouse = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
 
   // ---------- inclinación ----------
@@ -77,7 +76,7 @@ export function activarResorte() {
         if (!dentro) suelta()
       }
       if (!boton) {
-        const b = nivel('cartas') > 0 ? e.target.closest?.(IMPORTANTE) : null
+        const b = nivel('cartas') > 0 && !quieto() ? e.target.closest?.(IMPORTANTE) : null
         if (!b || b.disabled || b.closest('.carta')) return
         const previo = soltando.get(b)
         soltando.delete(b)
@@ -113,7 +112,7 @@ export function activarResorte() {
   let presionado = null
   document.addEventListener('pointerdown', (e) => {
     const b = e.target.closest?.('button')
-    if (!b || b.disabled || b.closest('.carta') || e.button !== 0) return
+    if (!b || b.disabled || b.closest('.carta') || e.button !== 0 || quieto()) return
     presionado = b
     aplasta(b, [{ scale: '1 1' }, { scale: '1.05 .9' }], { duration: 90, easing: 'cubic-bezier(.22, 1, .36, 1)' })
   })

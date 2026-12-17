@@ -188,6 +188,10 @@ def crear_app(
     def metricas_planear():
         return c.metricas_planear()
 
+    @app.get("/api/semana")
+    def semana(hace: int = 0):
+        return c.semana(hace)
+
     @app.get("/api/metricas/patrones")
     def patrones():
         return c.patrones()
@@ -423,13 +427,19 @@ def crear_app(
     def ajustes():
         return c.ajustes()
 
+    def _aplicar_ventana(resultado):
+        # «Siempre encima» se aplica al momento; el modo de ventana, al abrir (o con «Probar ahora»).
+        if ventana and getattr(ventana, "ventana", None):
+            ventana.fijar_encima(bool(c.reglas.get("ventana", {}).get("siempre_encima", False)))
+        return resultado
+
     @app.post("/api/ajustes")
     def guardar_ajustes(datos: dict):
-        return accion(c.guardar_ajustes, datos)
+        return _aplicar_ventana(accion(c.guardar_ajustes, datos))
 
     @app.post("/api/ajustes/restablecer")
     def restablecer_ajustes():
-        return accion(c.restablecer_ajustes)
+        return _aplicar_ventana(accion(c.restablecer_ajustes))
 
     def _revisar_prueba_camara():
         if vista_previa is None:
@@ -474,6 +484,17 @@ def crear_app(
         if not ventana or not getattr(ventana, "ventana", None):
             raise HTTPException(status_code=409, detail="No hay ventana propia (estás en el navegador).")
         return {"pantalla_completa": ventana.alternar_pantalla_completa()}
+
+    @app.post("/api/ventana/modo")
+    def modo_ventana(datos: dict):
+        """Pone la ventana ya mismo en pantalla completa, maximizada o normal (para probar el ajuste)."""
+        modo = datos.get("modo")
+        if modo not in ("completa", "maximizada", "ventana"):
+            raise HTTPException(status_code=400, detail="Modo de ventana no válido.")
+        if not ventana or not getattr(ventana, "ventana", None):
+            raise HTTPException(status_code=409, detail="No hay ventana propia (estás en el navegador).")
+        ventana.poner_modo(modo)
+        return {"modo": modo}
 
     # Tu screamer (artículo de la tienda). Los archivos se guardan solo en esta computadora.
     @app.get("/api/screamer-propio")

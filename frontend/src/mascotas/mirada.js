@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { permite } from '../apariencia.js'
 
 // Mascota que reacciona: sus ojos siguen al cursor, parpadea de vez en cuando,
 // mira el botón importante que tienes debajo del mouse y, si se lo pides
@@ -27,7 +28,7 @@ function escuchar() {
   document.addEventListener('keydown', () => (ultimoMovimiento = performance.now()))
 }
 
-const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const quieto = () => !permite('mascota_viva')
 
 export function useMirada(ref, { activa = true, dormir = false } = {}) {
   const [cara, setCara] = useState({ dx: 0, dy: 0, cerrado: false, dormido: false })

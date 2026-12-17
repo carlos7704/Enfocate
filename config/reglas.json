@@ -119,8 +119,11 @@
     "puerto": 8765
   },
   "ventana": {
-    "_nota": "Pantalla completa al abrir y aviso del sistema si te sales de la ventana durante una sesión.",
-    "pantalla_completa_al_iniciar": true,
+    "_nota": "Cómo se abre la ventana (completa, maximizada o ventana), si queda encima de las demás, aviso del sistema si te distraes y recordatorio diario para estudiar.",
+    "modo_al_abrir": "completa",
+    "siempre_encima": false,
+    "recordatorio_activo": true,
+    "recordatorio_hora": 19,
     "avisar_al_detectar": true,
     "segundos_entre_avisos": 30
   }

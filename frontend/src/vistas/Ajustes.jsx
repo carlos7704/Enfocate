@@ -8,6 +8,14 @@ import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '
 import { guardarAlarma, leerAlarma, SONIDOS_ALARMA, sonarAlarma } from '../alarma.js'
 import { cambiarIdioma, idioma, IDIOMAS, t, tServidor } from '../idioma.js'
 import { desplegarPasos, fijarDesplegarPasos } from '../arranque.js'
+import {
+  borrarHistorialAvisos,
+  fijarPreferenciasAvisos,
+  historialAvisos,
+  notificar,
+  preferenciasAvisos,
+  TIPOS_AVISO,
+} from '../notificaciones.js'
 
 // Cuánto tiempo seguido tiene que durar cada distracción para dar un strike.
 const UMBRALES = [
@@ -315,12 +323,30 @@ function Imagen({ valores: servidor, poner }) {
       <div className="tarjeta">
         <h2>🔠 {t('Pantalla')}</h2>
         <Intensidad clave="texto" etiqueta={t('Tamaño del texto')} valores={v} cambiar={cambiar} min={80} max={130} />
-        <div className="campo">
-          <span>{t('Abrir en pantalla completa')}</span>
-          <Interruptor encendido={servidor.pantalla_completa} cambiar={poner('pantalla_completa')} no={t('No')} si={t('Sí')} />
-          <small className="nota">{t('Se aplica la próxima vez que abras la app. F11 entra y sale cuando quieras.')}</small>
-        </div>
+        <small className="nota">{t('La pantalla completa y el tamaño de la ventana están en la pestaña Ventana.')}</small>
         <button onClick={() => { restablecerApariencia(); setV(apariencia()) }}>{t('Imagen de fábrica')}</button>
+      </div>
+
+      <div className="tarjeta">
+        <h2>✨ {t('Animaciones')}</h2>
+        <div className="campo">
+          <span>{t('Animaciones')}</span>
+          <Interruptor encendido={v.animaciones !== 0} cambiar={(si) => cambiar({ animaciones: si ? 1 : 0 })} no={t('Reducidas')} si={t('Completas')} />
+          <small className="nota">{t('Reducidas quita casi todo el movimiento (entradas, rebotes, fondo y chispas). Útil si te marea o si tu compu va lenta.')}</small>
+        </div>
+        {v.animaciones !== 0 &&
+          [
+            ['resorte', 'Botones con resorte', 'Se inclinan hacia el mouse y rebotan al hacer clic.'],
+            ['rodillos', 'Números que ruedan', 'Monedas, XP y el reloj giran como tragamonedas.'],
+            ['graficas', 'Gráficas que se dibujan', 'En Métricas, las líneas y barras se trazan al verse.'],
+            ['mascota_viva', 'Mascota que te mira', 'Sigue el mouse con los ojos, parpadea y se duerme.'],
+          ].map(([clave, nombre, nota]) => (
+            <div className="campo" key={clave}>
+              <span>{t(nombre)}</span>
+              <Interruptor encendido={v[clave] !== 0} cambiar={(si) => cambiar({ [clave]: si ? 1 : 0 })} no={t('No')} si={t('Sí')} />
+              <small className="nota">{t(nota)}</small>
+            </div>
+          ))}
       </div>
     </>
   )
@@ -548,16 +574,6 @@ function Experimento({ valores, poner }) {
           <small className="nota">{t('Para probar. Durante el experimento déjalo en Ocultos para no ver cuántos strikes faltan.')}</small>
         </div>
       </div>
-      <div className="tarjeta">
-        <h2>🔔 {t('Avisos')}</h2>
-        <div className="campo">
-          <span>{t('Avisarme cuando me detecte')}</span>
-          <Interruptor encendido={valores.avisar_al_detectar} cambiar={poner('avisar_al_detectar')} no={t('No')} si={t('Sí')} />
-          <small className="nota">
-            {t('Si te detecta con el celular, en una página prohibida o fuera de la cámara, te llega una notificación del sistema. No dice cuántos strikes llevas. En la línea base no avisa.')}
-          </small>
-        </div>
-      </div>
     </>
   )
 }
@@ -632,12 +648,195 @@ function Idioma() {
   )
 }
 
+const MODOS_VENTANA = [
+  ['completa', 'Pantalla completa'],
+  ['maximizada', 'Maximizada'],
+  ['ventana', 'Ventana'],
+]
+
+function Ventana({ valores, poner, avisar }) {
+  return (
+    <>
+      <div className="tarjeta">
+        <h2>🪟 {t('Ventana')}</h2>
+        <div className="campo">
+          <span>{t('Al abrir la app')}</span>
+          <div className="interruptor tres">
+            {MODOS_VENTANA.map(([id, nombre]) => (
+              <button key={id} className={valores.modo_ventana === id ? 'activo' : ''} onClick={() => poner('modo_ventana')(id)}>
+                {t(nombre)}
+              </button>
+            ))}
+          </div>
+          <small className="nota">
+            {t('Pantalla completa tapa la barra de tareas; Maximizada llena la pantalla pero deja ver la barra; Ventana abre una ventana mediana que puedes mover. F11 entra y sale de pantalla completa cuando quieras.')}
+          </small>
+          <div className="acciones-mini">
+            <button
+              onClick={() =>
+                enviar('/api/ventana/modo', { modo: valores.modo_ventana })
+                  .then(() => sfx('ok'))
+                  .catch((e) => avisar(tServidor(e.message), 'malo'))
+              }
+            >
+              ▶ {t('Probar ahora')}
+            </button>
+          </div>
+        </div>
+        <div className="campo">
+          <span>{t('Siempre encima de otras ventanas')}</span>
+          <Interruptor encendido={valores.siempre_encima} cambiar={poner('siempre_encima')} no={t('No')} si={t('Sí')} />
+          <small className="nota">{t('Útil en modo Ventana: el reloj de la sesión queda a la vista mientras usas otro programa. Se aplica al guardar.')}</small>
+        </div>
+      </div>
+      <div className="tarjeta">
+        <h2>⏰ {t('Recordatorio diario')}</h2>
+        <div className="campo">
+          <span>{t('Recordarme estudiar')}</span>
+          <Interruptor encendido={valores.recordatorio_activo} cambiar={poner('recordatorio_activo')} no={t('No')} si={t('Sí')} />
+          <small className="nota">{t('Si a esa hora aún no estudias, te llega una notificación del sistema (una vez al día, con la app abierta). Si tienes racha, te dice cuántos días te esperan.')}</small>
+        </div>
+        {valores.recordatorio_activo && (
+          <Deslizador
+            etiqueta={t('Hora del recordatorio')}
+            valor={valores.recordatorio_hora}
+            min={5}
+            max={23}
+            sufijo=":00"
+            cambiar={poner('recordatorio_hora')}
+          />
+        )}
+      </div>
+    </>
+  )
+}
+
+function hace(ms) {
+  const min = Math.round((Date.now() - ms) / 60000)
+  if (min < 1) return t('ahora')
+  if (min < 60) return t('hace {n} min', { n: min })
+  const h = Math.round(min / 60)
+  if (h < 24) return t('hace {n} h', { n: h })
+  return t('hace {n} días', { n: Math.round(h / 24) })
+}
+
+function Avisos({ valores, poner }) {
+  const [p, setP] = useState(preferenciasAvisos)
+  const [historial, setHistorial] = useState(historialAvisos)
+  const [auto, setAuto] = useState(() => localStorage.getItem('historias_auto') !== '0')
+  const cambiar = (cambios) => {
+    fijarPreferenciasAvisos(cambios)
+    setP(preferenciasAvisos())
+  }
+  return (
+    <>
+      <div className="tarjeta">
+        <h2>🏅 {t('Avisos de momentos importantes')}</h2>
+        <p className="nota">{t('Salen en una esquina cuando desbloqueas algo. Elige cuáles quieres ver.')}</p>
+        {TIPOS_AVISO.map(([id, icono, nombre]) => (
+          <div className="campo" key={id}>
+            <span>
+              {icono} {t(nombre)}
+            </span>
+            <Interruptor encendido={p[id] !== false} cambiar={(si) => cambiar({ [id]: si })} no={t('No')} si={t('Sí')} />
+          </div>
+        ))}
+        <Deslizador etiqueta={t('Cuánto tiempo se ven')} valor={p.segundos} min={3} max={15} cambiar={(n) => cambiar({ segundos: n })} />
+        <div className="campo">
+          <span>{t('Dónde salen')}</span>
+          <Interruptor encendido={p.lugar === 'abajo'} cambiar={(abajo) => cambiar({ lugar: abajo ? 'abajo' : 'arriba' })} no={t('Arriba')} si={t('Abajo')} />
+        </div>
+        <div className="campo">
+          <span>{t('Con sonido')}</span>
+          <Interruptor encendido={p.sonido} cambiar={(si) => cambiar({ sonido: si })} no={t('No')} si={t('Sí')} />
+        </div>
+        <div className="acciones-mini">
+          <button
+            onClick={() =>
+              notificar(
+                { tipo: 'logro', icono: '🏅', medalla: 'oro', titulo: t('¡Logro desbloqueado!'), texto: t('Así se ve un aviso'), monedas: 40 },
+                { prueba: true },
+              )
+            }
+          >
+            ▶ {t('Probar aviso')}
+          </button>
+        </div>
+      </div>
+      <div className="tarjeta">
+        <h2>📖 {t('Tu semana en historias')}</h2>
+        <div className="campo">
+          <span>{t('Mostrarla al empezar la semana')}</span>
+          <Interruptor
+            encendido={auto}
+            cambiar={(si) => {
+              setAuto(si)
+              localStorage.setItem('historias_auto', si ? '1' : '0')
+            }}
+            no={t('No')}
+            si={t('Sí')}
+          />
+          <small className="nota">{t('El primer día que abres la app en una semana nueva, te enseña cómo te fue la anterior. También está en Métricas.')}</small>
+        </div>
+        <div className="acciones-mini">
+          <button onClick={() => window.dispatchEvent(new CustomEvent('abrir-semana', { detail: { hace: 0 } }))}>▶ {t('Esta semana')}</button>
+          <button onClick={() => window.dispatchEvent(new CustomEvent('abrir-semana', { detail: { hace: 1 } }))}>▶ {t('La semana pasada')}</button>
+        </div>
+      </div>
+      <div className="tarjeta">
+        <h2>🔔 {t('Notificaciones del sistema')}</h2>
+        <div className="campo">
+          <span>{t('Avisarme cuando me detecte')}</span>
+          <Interruptor encendido={valores.avisar_al_detectar} cambiar={poner('avisar_al_detectar')} no={t('No')} si={t('Sí')} />
+          <small className="nota">
+            {t('Si te detecta con el celular, en una página prohibida o fuera de la cámara, te llega una notificación del sistema. No dice cuántos strikes llevas. En la línea base no avisa.')}
+          </small>
+        </div>
+        <small className="nota">{t('El recordatorio diario para estudiar está en la pestaña Ventana.')}</small>
+      </div>
+      <div className="tarjeta">
+        <h2>🕘 {t('Últimos avisos')}</h2>
+        {historial.length ? (
+          <>
+            <ul className="historial-avisos">
+              {historial.map((a, k) => (
+                <li key={k}>
+                  <span>{a.icono}</span>
+                  <span>
+                    <b>{a.titulo}</b>
+                    <em>{a.texto}{a.monedas ? ` · +${a.monedas} 🪙` : ''}</em>
+                  </span>
+                  <small>{hace(a.cuando)}</small>
+                </li>
+              ))}
+            </ul>
+            <div className="acciones-mini">
+              <button
+                onClick={() => {
+                  borrarHistorialAvisos()
+                  setHistorial([])
+                }}
+              >
+                {t('Borrar lista')}
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="nota">{t('Aún no hay avisos. Aparecerán cuando desbloquees logros, subas de nivel o cumplas misiones.')}</p>
+        )}
+      </div>
+    </>
+  )
+}
+
 const PESTAÑAS = [
   ['idioma', '🌐', 'Idioma'],
   ['pomodoro', '🍅', 'Pomodoro'],
+  ['ventana', '🪟', 'Ventana'],
   ['imagen', '📺', 'Imagen'],
   ['sonido', '🔊', 'Sonido'],
   ['colores', '🎨', 'Colores'],
+  ['avisos', '🔔', 'Avisos'],
   ['experimento', '🧪', 'Experimento'],
   ['deteccion', '📷', 'Detección'],
 ]
@@ -706,6 +905,8 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
         {pestaña === 'experimento' && <Experimento {...props} />}
         {pestaña === 'deteccion' && <Deteccion {...props} />}
         {pestaña === 'idioma' && <Idioma />}
+        {pestaña === 'ventana' && <Ventana {...props} avisar={avisar} />}
+        {pestaña === 'avisos' && <Avisos {...props} />}
       </div>
 
       {((pestaña !== 'colores' && pestaña !== 'idioma') || hayCambios) && (

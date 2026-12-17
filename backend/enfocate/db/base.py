@@ -522,6 +522,9 @@ class BaseDatos:
     def contar_hitos(self, tipo: str) -> int:
         return self._consultar("SELECT COUNT(*) AS n FROM hitos WHERE tipo = ?", (tipo,))[0]["n"]
 
+    def hitos(self) -> list[dict]:
+        return [dict(f) for f in self._consultar("SELECT * FROM hitos ORDER BY momento")]
+
     def contar_compras(self) -> int:
         return self._consultar("SELECT COUNT(*) AS n FROM inventario WHERE origen = 'tienda'")[0]["n"]
 

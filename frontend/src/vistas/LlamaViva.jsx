@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { nivel } from '../apariencia.js'
+import { nivel, sinMovimiento } from '../apariencia.js'
 
 // Racha viva: una llama de pixel art dibujada en vivo. Entre más días llevas,
 // más grande es y más se agita. Si la racha está en peligro, se pone opaca y
@@ -19,7 +19,7 @@ export default function LlamaViva({ dias = 1, peligro = false, tamano = 30 }) {
     const c = lienzo.current
     const ctx = c?.getContext('2d')
     if (!ctx) return
-    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const quieto = sinMovimiento()
     let tam = null
     let apagado = datos.current.peligro ? 1 : 0
     let marco

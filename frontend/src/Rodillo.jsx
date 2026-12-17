@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sfx } from './sonido.js'
 import { useVisto } from './visto.js'
+import { permite } from './apariencia.js'
 
 // Número como rodillo de tragamonedas: cada cifra es una tira 0-9 que gira
 // hacia adelante hasta su nuevo valor (si "da la vuelta", sigue a la siguiente
 // tira y luego se acomoda sin que se note). Las cifras de la izquierda paran
 // un poco después, y cada una da un tic suave al llegar.
 const TIRA = '01234567890123456789'.split('')
-const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const quieto = () => !permite('rodillos')
 
 // sentido "adelante": siempre gira hacia adelante (como tragamonedas).
 // sentido "corto": gira por el camino más corto (para relojes que cuentan hacia atrás).

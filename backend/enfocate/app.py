@@ -42,6 +42,7 @@ class Ventana:
         self.pantalla_completa = False  # pywebview no lo informa: se lleva la cuenta aquí
         self._en_screamer = False
         self._screamer_puso_completa = False
+        self.encima = False  # ajuste «Siempre encima de otras ventanas»
 
     def cerrar(self) -> None:
         """Botón "Salir": cierra la ventana; sin ventana propia, detiene el programa."""
@@ -57,6 +58,29 @@ class Ventana:
             self.ventana.toggle_fullscreen()
             self.pantalla_completa = not self.pantalla_completa
         return self.pantalla_completa
+
+    def fijar_encima(self, si: bool) -> None:
+        self.encima = si
+        if self.ventana and not self._en_screamer:
+            try:
+                self.ventana.on_top = si
+            except Exception as error:
+                print("No pude cambiar «siempre encima»:", error)
+
+    def poner_modo(self, modo: str) -> None:
+        """completa = pantalla completa; maximizada = ventana que llena la pantalla; ventana = tamaño normal."""
+        if not self.ventana:
+            return
+        quiere_completa = modo == "completa"
+        if quiere_completa != self.pantalla_completa:
+            self.alternar_pantalla_completa()
+        try:
+            if modo == "maximizada":
+                self.ventana.maximize()
+            elif modo == "ventana":
+                self.ventana.restore()
+        except Exception as error:
+            print("No pude cambiar el tamaño de la ventana:", error)
 
     def screamer(self) -> None:
         if not self.ventana or self._en_screamer:
@@ -79,7 +103,7 @@ class Ventana:
         try:
             if self._screamer_puso_completa:
                 self.alternar_pantalla_completa()
-            self.ventana.on_top = False
+            self.ventana.on_top = self.encima
         except Exception:
             pass
 
@@ -99,6 +123,8 @@ def ciclo(controlador: Controlador, fuente, parar: threading.Event, vista_previa
             fuente.detener()
             corriendo = False
         controlador.tick(fuente.activas() if controlador.fase == "activa" else set())
+        if not en_sesion:
+            controlador.revisar_recordatorio()
 
         ahora = time.monotonic()
         # Se lee cada vez porque se puede cambiar desde la pantalla Ajustes.
@@ -202,9 +228,13 @@ def main() -> None:
                     time.sleep(1)
             # Permite que el screamer suene sin que tengas que hacer clic antes (WebView2 en Windows).
             os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
-            completa = controlador.reglas.get("ventana", {}).get("pantalla_completa_al_iniciar", True)
+            cfg_ventana = controlador.reglas.get("ventana", {})
+            modo = cfg_ventana.get("modo_al_abrir", "completa")
+            completa = modo == "completa"
+            ventana.encima = bool(cfg_ventana.get("siempre_encima", False))
             ventana.ventana = webview.create_window(
-                "Enfocate", url, width=1100, height=780, min_size=(800, 600), fullscreen=completa
+                "Enfocate", url, width=1100, height=780, min_size=(800, 600), fullscreen=completa,
+                maximized=modo == "maximizada", on_top=ventana.encima,
             )
             ventana.pantalla_completa = completa
             webview.start()

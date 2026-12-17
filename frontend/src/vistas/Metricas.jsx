@@ -131,7 +131,15 @@ export default function Metricas() {
 
   return (
     <div className="metricas">
-      <h1>{t('Métricas')}</h1>
+      <div className="metricas-cabeza">
+        <h1>{t('Métricas')}</h1>
+        <div className="fila">
+          <button className="boton-historias primario" onClick={() => window.dispatchEvent(new CustomEvent('abrir-semana', { detail: { hace: 0 } }))}>
+            📖 {t('Tu semana en historias')}
+          </button>
+          <button onClick={() => window.dispatchEvent(new CustomEvent('abrir-semana', { detail: { hace: 1 } }))}>{t('La semana pasada')}</button>
+        </div>
+      </div>
       {!dias.length ? (
         <p className="nota">{t('Sin datos todavía. Termina tu primera sesión y aquí aparecerán tus estadísticas.')}</p>
       ) : (

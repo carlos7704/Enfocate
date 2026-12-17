@@ -1,5 +1,5 @@
 import { sfx } from './sonido.js'
-import { nivel } from './apariencia.js'
+import { nivel, sinMovimiento } from './apariencia.js'
 
 // Cartas que se inclinan hacia el mouse y tienen un brillo que lo sigue.
 // Funciona con cualquier elemento que tenga la clase "carta": no hay que tocar
@@ -9,8 +9,7 @@ const INCLINACION = 9 // grados máximos (al 100 % del ajuste "Movimiento de car
 
 export function activarCartas() {
   const finoMouse = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
-  const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  if (!finoMouse || quieto) return
+  if (!finoMouse) return
 
   let actual = null
   let marco = 0
@@ -35,7 +34,7 @@ export function activarCartas() {
   }
 
   document.addEventListener('pointermove', (e) => {
-    const carta = nivel('cartas') > 0 ? e.target.closest?.('.carta') : null
+    const carta = nivel('cartas') > 0 && !sinMovimiento() ? e.target.closest?.('.carta') : null
     if (carta !== actual) {
       if (actual) soltar(actual)
       actual = carta

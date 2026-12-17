@@ -60,11 +60,14 @@ AJUSTES_NUMERICOS = {
     "pomodoro_descanso_corto": (("pomodoro", "minutos_descanso_corto"), 1, 60),
     "pomodoro_descanso_largo": (("pomodoro", "minutos_descanso_largo"), 1, 120),
     "pomodoro_largo_cada": (("pomodoro", "descanso_largo_cada"), 1, 12),
+    "recordatorio_hora": (("ventana", "recordatorio_hora"), 5, 23),
 }
 AJUSTES_OTROS = {
     "modo": (("modo_experimento", "modo"), ("linea_base", "completo")),
     "mostrar_datos_secretos": (("depuracion", "mostrar_datos_secretos"), (True, False)),
-    "pantalla_completa": (("ventana", "pantalla_completa_al_iniciar"), (True, False)),
+    "modo_ventana": (("ventana", "modo_al_abrir"), ("completa", "maximizada", "ventana")),
+    "siempre_encima": (("ventana", "siempre_encima"), (True, False)),
+    "recordatorio_activo": (("ventana", "recordatorio_activo"), (True, False)),
     "avisar_al_detectar": (("ventana", "avisar_al_detectar"), (True, False)),
     "usar_camara": (("camara", "usar_camara"), (True, False)),
     "auto_iniciar_descansos": (("pomodoro", "auto_iniciar_descansos"), (True, False)),
@@ -120,6 +123,7 @@ class Controlador:
         self._reloj = reloj
         self._ahora_dt = ahora_dt
         self._lock = threading.RLock()
+        self._recordado_hoy: str | None = None
         self._articulos = {a["id"]: a for a in economia["tienda"]}
         self._eventos: list[dict] = []
         self._id_evento = 0
@@ -325,6 +329,33 @@ class Controlador:
             self.al_detectar(tr(titulo, self.idioma), tr(mensaje, self.idioma, **datos))
         except Exception as error:
             print("No pude mandar la notificación:", error)
+
+    def revisar_recordatorio(self) -> bool:
+        """Recordatorio diario: si ya pasó la hora elegida y hoy aún no estudias, avisa una vez."""
+        cfg = self.reglas.get("ventana", {})
+        if not cfg.get("recordatorio_activo") or not self.al_detectar or self.fase != "inicio" or self.linea_base:
+            return False
+        ahora = self._ahora_dt()
+        hoy = ahora.date().isoformat()
+        if ahora.hour < int(cfg.get("recordatorio_hora", 19)) or self._recordado_hoy == hoy:
+            return False
+        self._recordado_hoy = hoy
+        if self.db.ajuste("ultimo_recordatorio") == hoy:
+            return False
+        if self.db.segundos_enfocados_por_dia().get(hoy, 0) > 0:
+            return False
+        self.db.guardar_ajuste("ultimo_recordatorio", hoy)
+        racha = calcular_racha(self._dias_validos(), ahora.date() - timedelta(days=1))
+        try:
+            if racha:
+                self.al_detectar(tr("¿Estudiamos un rato?", self.idioma),
+                                 tr("Tu racha de {n} días sigue viva: un tomate hoy la salva.", self.idioma, n=racha))
+            else:
+                self.al_detectar(tr("¿Estudiamos un rato?", self.idioma),
+                                 tr("Aún no estudias hoy. Con 2 minutos ya empezaste.", self.idioma))
+        except Exception as error:
+            print("No pude mandar el recordatorio:", error)
+        return True
 
     def _terminar_bloque(self, t: float) -> None:
         p = self._pomo
@@ -1645,9 +1676,14 @@ class Controlador:
 
     def _ajustes_guardados(self) -> dict:
         try:
-            return json.loads(self.db.ajuste("ajustes", "{}") or "{}")
+            guardados = json.loads(self.db.ajuste("ajustes", "{}") or "{}")
         except ValueError:
             return {}
+        # Antes solo había «pantalla completa: sí/no»; «no» abría una ventana normal.
+        viejo = guardados.pop("pantalla_completa", None)
+        if viejo is not None and "modo_ventana" not in guardados:
+            guardados["modo_ventana"] = "completa" if viejo else "ventana"
+        return guardados
 
     def _aplicar_ajustes(self) -> None:
         nuevas = copy.deepcopy(self._reglas_base)
@@ -2737,6 +2773,102 @@ class Controlador:
                     "sesion_mas_larga": {"dia": sesion_top["inicio"][:10], "minutos": round((sesion_top["segundos_enfocados"] or 0) / 60),
                                          "mision": sesion_top["mision"]} if sesion_top else None,
                 },
+            }
+
+    def semana(self, hace: int = 0) -> dict:
+        """«Tu semana en historias»: lo más destacado de una semana (lunes a domingo).
+
+        hace=0 es esta semana (hasta hoy) y hace=1 la pasada, que ya está completa.
+        """
+        with self._lock:
+            hoy = self._ahora_dt().date()
+            hace = max(0, min(int(hace), 52))
+            lunes = hoy - timedelta(days=hoy.weekday() + 7 * hace)
+            domingo = lunes + timedelta(days=6)
+            dias = [lunes + timedelta(days=i) for i in range(7)]
+            en_semana = lambda texto: lunes <= date.fromisoformat(texto[:10]) <= domingo  # noqa: E731
+
+            por_dia = self.db.segundos_enfocados_por_dia()
+            minutos_dia = [round(por_dia.get(d.isoformat(), 0) / 60) for d in dias]
+            pasada = round(sum(por_dia.get((d - timedelta(days=7)).isoformat(), 0) for d in dias) / 60)
+            sesiones = [s for s in self.db.historial(limite=10_000)
+                        if s["resultado"] != "abandonada" and en_semana(s["inicio"])]
+
+            mejor_dia = None
+            if any(minutos_dia):
+                i = max(range(7), key=lambda k: minutos_dia[k])
+                mejor_dia = {"fecha": dias[i].isoformat(), "dia_semana": i, "minutos": minutos_dia[i]}
+
+            horas: dict[int, list[float]] = {}
+            for s in sesiones:
+                h = horas.setdefault(int(s["inicio"][11:13]), [0.0, 0.0])
+                h[0] += s["segundos_enfocados"] or 0
+                h[1] += s["segundos_activos"] or 0
+            hora_dorada = None
+            if horas:
+                h, (enf, act) = max(horas.items(), key=lambda kv: (kv[1][0], kv[1][0] / kv[1][1] if kv[1][1] else 0))
+                hora_dorada = {"hora": h, "minutos": round(enf / 60), "porcentaje": round(100 * enf / act) if act else 0}
+
+            conteo: dict[str, int] = {}
+            tomates = limpios = 0
+            for e in self.db.eventos():
+                if not en_semana(e["momento"]):
+                    continue
+                if e["tipo"] in ("strike", "escudo_absorbio") and e["motivo"]:
+                    conteo[e["motivo"]] = conteo.get(e["motivo"], 0) + 1
+                elif e["tipo"] == "pomodoro":
+                    tomates += 1
+                    limpios += 1 if e["detalle"] == "limpio" else 0
+            distractor = None
+            if conteo:
+                m, n = max(conteo.items(), key=lambda kv: kv[1])
+                distractor = {"motivo": m, "nombre": NOMBRES_DISTRACCION.get(m, m), "veces": n}
+
+            hitos = [h for h in self.db.hitos() if en_semana(h["momento"])]
+            monedas = sum(m["monedas"] for m in self.db.movimientos() if m["monedas"] > 0 and en_semana(m["momento"]))
+
+            fechas = self._fechas_logros()
+            logros = []
+            for logro in self.logros():
+                for k in range(1, logro["nivel"] + 1):
+                    f = self._fecha_nivel(fechas, logro, k)
+                    if f and en_semana(f):
+                        logros.append({"id": logro["id"], "nombre": logro.get("nombre"), "icono": logro.get("icono"), "nivel": k})
+
+            listas = {l["id"]: l["nombre"] for l in self.db.listas_tareas()}
+            por_lista: dict[int, float] = {}
+            for f in self.db.tiempo_tareas():
+                if en_semana(f["momento"]):
+                    por_lista[f["lista_id"]] = por_lista.get(f["lista_id"], 0) + f["minutos"]
+            proyecto = None
+            if por_lista:
+                lid, mins = max(por_lista.items(), key=lambda kv: kv[1])
+                if lid in listas and mins >= 1:
+                    proyecto = {"nombre": listas[lid], "minutos": round(mins)}
+
+            larga = max(sesiones, key=lambda s: s["segundos_enfocados"] or 0) if sesiones else None
+            return {
+                "desde": lunes.isoformat(),
+                "hasta": domingo.isoformat(),
+                "completa": domingo < hoy,
+                "minutos": sum(minutos_dia),
+                "minutos_pasada": pasada,
+                "por_dia": minutos_dia,
+                "dias_estudiados": sum(1 for m in minutos_dia if m > 0),
+                "sesiones": len(sesiones),
+                "mejor_dia": mejor_dia,
+                "hora_dorada": hora_dorada,
+                "tomates": {"total": tomates, "limpios": limpios},
+                "distractor": distractor,
+                "strikes": sum(s["strikes"] or 0 for s in sesiones),
+                "tachados": {"tareas": sum(1 for h in hitos if h["tipo"] == "tarea"),
+                             "pasos": sum(1 for h in hitos if h["tipo"] == "paso")},
+                "monedas": monedas,
+                "logros": logros,
+                "racha": calcular_racha(self._dias_validos(), hoy),
+                "sesion_mas_larga": {"minutos": round((larga["segundos_enfocados"] or 0) / 60), "mision": larga["mision"]}
+                if larga else None,
+                "proyecto": proyecto,
             }
 
     def metricas_planear(self) -> dict:

@@ -13,6 +13,12 @@ export const DEFECTO = {
   particulas: 100,
   sacudidas: 100,
   texto: 100,
+  // Animaciones: 1 = sí, 0 = no. «animaciones» en 0 las quita casi todas (como «movimiento reducido»).
+  animaciones: 1,
+  resorte: 1,
+  rodillos: 1,
+  graficas: 1,
+  mascota_viva: 1,
 }
 
 function leer() {
@@ -39,6 +45,11 @@ export const apariencia = () => ({ ...actual })
 // Valor de 0 a 1 (o más, si el deslizador pasa de 100 %).
 export const nivel = (clave) => actual[clave] / 100
 
+// Sin movimiento: lo pide Windows/macOS («reducir movimiento») o lo apagaste en Ajustes → Imagen.
+export const sinMovimiento = () => actual.animaciones === 0 || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// ¿Está encendida esta animación? (resorte, rodillos, graficas, mascota_viva)
+export const permite = (clave) => !sinMovimiento() && actual[clave] !== 0
+
 export function aplicarApariencia() {
   const r = document.documentElement.style
   const k = (clave) => actual[clave] / 100
@@ -52,6 +63,7 @@ export function aplicarApariencia() {
   r.setProperty('--escala-texto', k('texto').toFixed(2))
   const sinCrt = ['crt_lineas', 'crt_sombra', 'crt_curva', 'crt_resplandor'].every((c) => actual[c] === 0)
   document.body.classList.toggle('sin-crt', sinCrt)
+  document.body.classList.toggle('sin-movimiento', actual.animaciones === 0)
 }
 
 export function fijarApariencia(cambios) {

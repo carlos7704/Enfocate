@@ -1,5 +1,5 @@
 import { colorGL } from '../temas.js'
-import { nivel } from '../apariencia.js'
+import { nivel, sinMovimiento } from '../apariencia.js'
 import { useEffect, useRef } from 'react'
 
 // Fondo animado: corrientes de pintura líquida dibujadas con WebGL a baja
@@ -115,7 +115,7 @@ export default function Fondo({ escena, warp }) {
     gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0)
     const u = Object.fromEntries(['res', 't', 'giro', 'pulso', 'ca', 'cb', 'cf'].map((n) => [n, gl.getUniformLocation(prog, n)]))
 
-    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const quieto = sinMovimiento()
     let actual = { rapidez: 1, ...destino.current }
     let marco
     let anterior = performance.now()

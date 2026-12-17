@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from './sonido.js'
+import { sinMovimiento } from './apariencia.js'
 
 // Arrastrar con física: la carta que agarras sigue al mouse con un poco de retraso (inercia),
 // se inclina según la velocidad con la que la mueves y, al soltarla, cae en su lugar con un
@@ -19,7 +20,7 @@ const SEGUIR = 0.32 // qué tanto se acerca al mouse por fotograma (menos = más
 const INCLINAR = 0.9 // grados por px/fotograma de velocidad
 const MAX_GIRO = 8 // en cartas chicas; las filas anchas se inclinan menos (como algo largo y pesado)
 
-const reducido = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reducido = sinMovimiento
 
 function lugarEn(x, y) {
   const el = document.elementFromPoint(x, y)?.closest('[data-soltar]')

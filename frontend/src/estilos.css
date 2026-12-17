@@ -2085,3 +2085,107 @@ button.resorte:active:not(:disabled) { transform: perspective(500px) rotateX(var
 /* Las letras dentro de un número que rueda ("h", "min", "%") van en la misma línea que las cifras. */
 .rodillo { align-items: flex-end; }
 .rodillo-signo { display: inline-block; height: 1.15em; line-height: 1.15em; }
+
+/* ---------- Animaciones apagadas desde Ajustes → Imagen ---------- */
+body.sin-movimiento *, body.sin-movimiento *::before, body.sin-movimiento *::after {
+  animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+
+/* ---------- Avisos de momentos importantes (logros, nivel, misiones…) ---------- */
+.notificaciones { position: fixed; right: 22px; z-index: 90; display: flex; flex-direction: column; gap: 10px; width: min(430px, calc(100vw - 44px)); pointer-events: none; }
+.notificaciones-arriba { top: 84px; }
+.notificaciones-abajo { bottom: 84px; flex-direction: column-reverse; }
+.notificacion {
+  pointer-events: auto; position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  text-align: left; text-transform: none; letter-spacing: 0; width: 100%; padding: 12px 16px 14px 12px; min-height: 0;
+  background: var(--panel); color: var(--texto); border: 3px solid var(--contorno); border-radius: 16px;
+  box-shadow: 0 5px 0 var(--contorno), 0 12px 30px #0009; font-family: var(--ui);
+  animation: entra-notificacion .75s cubic-bezier(.22, 1, .36, 1) both;
+}
+.notificacion.saliendo { animation: sale-notificacion .32s cubic-bezier(.5, 0, .75, 0) forwards; }
+.notificacion:hover { filter: brightness(1.06); }
+.notificacion-icono { width: 52px; height: 52px; display: grid; place-items: center; font-size: 1.9rem; border-radius: 12px; background: var(--panel-2); border: 2px solid var(--contorno); box-shadow: 0 3px 0 var(--contorno); animation: brinca-icono .9s cubic-bezier(.22, 1, .36, 1) .25s both; }
+.notificacion-texto { display: flex; flex-direction: column; min-width: 0; }
+.notificacion-texto small { font-family: var(--pixel); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; letter-spacing: .5px; color: var(--oro); text-transform: uppercase; }
+.notificacion-texto b { font-weight: 900; font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.notificacion-monedas { font-family: var(--pixel); font-size: 1.5rem; color: var(--oro); text-shadow: 0 2px 0 var(--contorno); white-space: nowrap; }
+.notificacion-tiempo { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--oro); transform-origin: left; animation: gasta-aviso linear forwards; }
+.notificacion-nivel { border-color: var(--morado-osc); }
+.notificacion-nivel .notificacion-icono { background: var(--morado); }
+.notificacion-nivel .notificacion-texto small, .notificacion-nivel .notificacion-tiempo { color: var(--morado); background-color: var(--morado); }
+.notificacion-nivel .notificacion-texto small { background: none; }
+.notificacion-logro .notificacion-icono { background: var(--oro); }
+.notificacion-bronce .notificacion-icono { background: #c77b3e; }
+.notificacion-plata .notificacion-icono { background: #c9d3d8; }
+.notificacion-diamante .notificacion-icono { background: #7fe0f0; }
+.notificacion-mision .notificacion-icono, .notificacion-meta .notificacion-icono { background: var(--verde); }
+.notificacion-mision .notificacion-texto small, .notificacion-meta .notificacion-texto small { color: var(--verde); }
+.notificacion-mision .notificacion-tiempo, .notificacion-meta .notificacion-tiempo { background: var(--verde); }
+.notificacion-jefe .notificacion-icono { background: var(--rojo); }
+.notificacion-jefe .notificacion-texto small { color: var(--rojo); }
+.notificacion-jefe .notificacion-tiempo { background: var(--rojo); }
+.notificacion-racha .notificacion-icono { background: var(--naranja); }
+.notificacion-racha .notificacion-texto small { color: var(--naranja); }
+.notificacion-racha .notificacion-tiempo { background: var(--naranja); }
+@keyframes entra-notificacion { from { transform: translateX(calc(100% + 40px)) rotate(4deg); } 70% { transform: translateX(-6px) rotate(-.6deg); } to { transform: none; } }
+@keyframes sale-notificacion { to { transform: translateX(calc(100% + 40px)) rotate(3deg); } }
+@keyframes brinca-icono { from { transform: scale(.4) rotate(-14deg); } to { transform: none; } }
+@keyframes gasta-aviso { to { transform: scaleX(0); } }
+
+.historial-avisos { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.historial-avisos li { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; background: var(--panel-2); border: 2px solid var(--contorno); border-radius: 10px; padding: 6px 10px; font-size: .9rem; }
+.historial-avisos li span:first-child { font-size: 1.3rem; text-align: center; }
+.historial-avisos li small { color: var(--suave); white-space: nowrap; }
+.historial-avisos li b { display: block; font-weight: 900; }
+.historial-avisos li em { font-style: normal; color: var(--suave); }
+
+/* ---------- Tu semana en historias ---------- */
+.historias-fondo { z-index: 85; }
+.historias-marco { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.historia {
+  --h-color: var(--azul); --h-osc: var(--azul-osc);
+  position: relative; width: min(400px, 90vw); height: min(680px, 84vh); border: 3px solid var(--contorno); border-radius: 22px; overflow: hidden;
+  background: radial-gradient(120% 70% at 20% 0%, color-mix(in srgb, var(--h-color) 70%, #fff 10%), transparent 70%), linear-gradient(160deg, var(--h-color), var(--h-osc));
+  box-shadow: 0 8px 0 var(--contorno), 0 20px 60px #000a; cursor: pointer; user-select: none; touch-action: none; transition: background .5s;
+  animation: entra-historia .75s cubic-bezier(.22, 1, .36, 1);
+}
+.historia-verde { --h-color: var(--verde); --h-osc: var(--verde-osc); }
+.historia-morado { --h-color: var(--morado); --h-osc: var(--morado-osc); }
+.historia-oro { --h-color: var(--oro); --h-osc: var(--oro-oscuro); }
+.historia-rojo { --h-color: var(--rojo); --h-osc: var(--rojo-osc); }
+.historia-naranja { --h-color: var(--naranja); --h-osc: var(--naranja-osc); }
+.historia::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000001a 0 2px, transparent 2px 5px); }
+.historia-segmentos { position: absolute; top: 12px; left: 12px; right: 52px; display: flex; gap: 5px; z-index: 2; }
+.historia-segmentos i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff4d; overflow: hidden; }
+.historia-segmentos b { display: block; height: 100%; width: 0; background: #fff; }
+.historia-cerrar { position: absolute; top: 4px; right: 6px; z-index: 3; min-height: 0; width: 40px; height: 40px; padding: 0; background: none; border: none; box-shadow: none; color: #fff; font-size: 1.3rem; }
+.historia-contenido { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 60px 28px 40px; text-align: center; color: #fff; }
+.historia-contenido > * { animation: entra-lamina .75s cubic-bezier(.22, 1, .36, 1) both; }
+.historia-contenido > :nth-child(2) { animation-delay: .1s; }
+.historia-contenido > :nth-child(3) { animation-delay: .2s; }
+.historia-contenido > :nth-child(4) { animation-delay: .3s; }
+.historia-contenido > :nth-child(5) { animation-delay: .4s; }
+@keyframes entra-lamina { from { transform: translateY(26px) scale(.96); } to { transform: none; } }
+.historia-k { font-family: var(--pixel); font-size: 1.7rem; line-height: 1; text-transform: uppercase; letter-spacing: 1px; text-shadow: 0 3px 0 #0006; }
+.historia-v { font-family: var(--pixel); font-size: clamp(3.6rem, 13vw, 5.6rem); line-height: .95; text-shadow: 0 5px 0 #0007; }
+.historia-s { font-weight: 900; font-size: 1.1rem; max-width: 30ch; text-shadow: 0 2px 0 #0005; }
+.historia-pie { font-family: var(--pixel); font-size: 1.3rem; opacity: .85; }
+.historia-barras { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; width: 100%; height: 150px; align-items: end; }
+.historia-barras span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 4px; }
+.historia-barras i { width: 100%; background: #fff; border: 2px solid var(--contorno); border-radius: 6px 6px 3px 3px; transform-origin: bottom; animation: crece-barra .8s cubic-bezier(.22, 1, .36, 1) both; }
+.historia-barras i.vacia { background: #ffffff55; }
+.historia-barras small { font-family: var(--pixel); font-size: 1.2rem; }
+@keyframes crece-barra { from { transform: scaleY(0); } }
+.historia-logros { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.historia-logros li { background: #0003; border: 2px solid #0006; border-radius: 12px; padding: 8px 12px; font-weight: 900; text-align: left; animation: entra-lamina .7s cubic-bezier(.22, 1, .36, 1) both; }
+.historia-logros li span { font-size: 1.3rem; margin-right: 6px; }
+.historia-acciones { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.historia-ayuda { margin: 0; color: var(--suave); font-size: .85rem; text-align: center; max-width: 400px; }
+.boton-historias { display: inline-flex; gap: 8px; align-items: center; }
+.metricas-cabeza { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.metricas-cabeza h1 { margin: 0; }
+
+@keyframes entra-historia { from { transform: translateY(40px) scale(.94); } to { transform: none; } }
+.historia-v { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.historia-emoji { font-family: var(--ui); font-size: .62em; text-shadow: none; }
