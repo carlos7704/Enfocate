@@ -40,7 +40,7 @@ export function activarCartas() {
       actual = carta
       if (carta) {
         carta.classList.add('inclinada')
-        sfx('carta')
+        if (!carta.closest('[data-cursor-mudo]')) sfx('carta')
       }
     }
     ultimo = e

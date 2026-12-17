@@ -1469,5 +1469,7 @@
   "Variar melodía": "变化旋律",
   "Seguir la reproducción": "跟随播放",
   "Clic o arrastra en la línea de la canción (o en la regla de compases) para mover la reproducción; esa parte se abre para editarla. Con la música parada, ▶ empieza desde ahí. Con «Seguir la reproducción» el editor cambia solo a la parte que suena.": "在歌曲时间线（或小节标尺）上点击或拖动即可移动播放位置，并打开该段落进行编辑。音乐停止时，▶ 会从那里开始。勾选「跟随播放」后，编辑器会自动切换到正在播放的段落。",
-  "Clic o arrastra para mover la línea de reproducción": "点击或拖动以移动播放线"
+  "Clic o arrastra para mover la línea de reproducción": "点击或拖动以移动播放线",
+  "Sonido al pasar el cursor por los botones": "鼠标悬停在按钮上时发出声音",
+  "En esta pestaña los botones solo suenan al presionarlos, para que pongas atención a la música.": "在此标签页中，按钮只在按下时发声，让你专心听音乐。"
 }

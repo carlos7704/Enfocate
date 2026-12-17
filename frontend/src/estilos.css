@@ -2401,3 +2401,6 @@ button.bloque-parte.en-bucle { box-shadow: inset 0 0 0 3px var(--oro); }
 .pista .aguja.parada, .aguja-cancion.parada { box-shadow: none; opacity: .85; }
 /* El estudio va en un panel de un solo color para que la barra fija de arriba (Volver, nombre, Guardar) no se note distinta */
 .tarjeta.compositor { background: var(--panel); }
+/* Pestaña Música: envoltura sin caja propia (solo marca si pasar el cursor suena) */
+.zona-musica { display: contents; }
+label.sonido-cursor { flex-direction: row; margin-top: 10px; }

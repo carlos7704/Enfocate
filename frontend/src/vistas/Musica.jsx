@@ -71,6 +71,18 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
   const [comoEstudio, setComoEstudio] = useState(false)
   const [editando, setEditando] = useState(null)
   const [base, setBase] = useState(TEMAS[0].id)
+  // Aquí lo importante es oír la música: los botones suenan al presionarlos, pero pasar
+  // el cursor queda en silencio (se puede volver a encender).
+  const [sonidoCursor, setSonidoCursor] = useState(() => localStorage.getItem('musica_sonido_cursor') === '1')
+  function cambiarSonidoCursor(si) {
+    setSonidoCursor(si)
+    localStorage.setItem('musica_sonido_cursor', si ? '1' : '0')
+  }
+  const zona = (contenido) => (
+    <div className="zona-musica" data-cursor-mudo={sonidoCursor ? undefined : ''}>
+      {contenido}
+    </div>
+  )
 
   const tiene = perfil?.musica_propia
   const articulo = perfil?.tienda?.find((a) => a.id === 'musica_propia')
@@ -123,7 +135,7 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
 
   const visibles = tiene ? propias : []
   if (tiene && editando) {
-    return (
+    return zona(
       <Compositor
         inicial={editando}
         sonando={sonando === editando.id}
@@ -137,10 +149,12 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
           setSonando(null)
         }}
         Deslizador={Deslizador}
+        sonidoCursor={sonidoCursor}
+        cambiarSonidoCursor={cambiarSonidoCursor}
       />
     )
   }
-  return (
+  return zona(
     <>
       <div className="tarjeta">
         <h2>🎵 {t('Música')}</h2>
@@ -176,6 +190,11 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
             }}
           />
         )}
+        <label className="seguir sonido-cursor">
+          <input type="checkbox" checked={sonidoCursor} onChange={(e) => cambiarSonidoCursor(e.target.checked)} />
+          {t('Sonido al pasar el cursor por los botones')}
+        </label>
+        <small className="nota">{t('En esta pestaña los botones solo suenan al presionarlos, para que pongas atención a la música.')}</small>
       </div>
 
       <div className="tarjeta temas-musica">
@@ -276,7 +295,7 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
 // regla y los acordes. Nada se inventa al sonar: lo que ves es lo que oyes.
 // Clic cambia una casilla, mantener presionado y arrastrar pinta varias.
 // En la batería cada clic da la vuelta: nada → fuerte → suave → nada.
-function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador, comoEstudio, cambiarComoEstudio }) {
+function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador, comoEstudio, cambiarComoEstudio, sonidoCursor, cambiarSonidoCursor }) {
   const [c, setC] = useState(inicial)
   const [sel, setSel] = useState(1) // parte que estás editando
   const [bucle, setBucle] = useState(false) // repetir solo la parte que editas
@@ -519,6 +538,7 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
                 key={col}
                 aria-label={`${NOMBRES_NOTAS[notas[fila] % 12]} ${col + 1}`}
                 className={`${columna(col)} ${m === fila ? 'puesta' : ''}`}
+                data-sfx="ninguno" /* ya suena la nota */
                 onPointerDown={(e) => notaAbajo(e, col, fila)}
                 onPointerEnter={(e) => notaEncima(e, col, fila)}
               />
@@ -561,6 +581,10 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
       <small className="nota">
         {t('Melodía: clic pone o quita la nota. Batería: cada clic cambia entre nada, fuerte y suave (más clarito). Mantén presionado y arrastra para pintar varias. Los botones 🎲 🥁 ✨ escriben casillas que puedes cambiar después.')}
       </small>
+      <label className="seguir sonido-cursor">
+        <input type="checkbox" checked={sonidoCursor} onChange={(e) => cambiarSonidoCursor(e.target.checked)} />
+        {t('Sonido al pasar el cursor por los botones')}
+      </label>
 
       {/* 4. Cómo suena: lo que vale para toda la canción */}
       <h3 className="estudio-subtitulo">{t('Cómo suena (toda la canción)')}</h3>

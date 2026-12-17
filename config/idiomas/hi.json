@@ -1469,5 +1469,7 @@
   "Variar melodía": "धुन बदलो",
   "Seguir la reproducción": "चलते गाने के साथ चलो",
   "Clic o arrastra en la línea de la canción (o en la regla de compases) para mover la reproducción; esa parte se abre para editarla. Con la música parada, ▶ empieza desde ahí. Con «Seguir la reproducción» el editor cambia solo a la parte que suena.": "गाने की लाइन (या ताल की पट्टी) पर क्लिक करें या खींचें ताकि बजना वहाँ चला जाए; वह भाग संपादन के लिए खुल जाता है। संगीत रुका हो तो ▶ वहीं से शुरू होता है। «बजाने के साथ चलें» से संपादक अपने-आप बज रहे भाग पर जाता है।",
-  "Clic o arrastra para mover la línea de reproducción": "प्लेहेड हिलाने के लिए क्लिक करें या खींचें"
+  "Clic o arrastra para mover la línea de reproducción": "प्लेहेड हिलाने के लिए क्लिक करें या खींचें",
+  "Sonido al pasar el cursor por los botones": "बटनों पर कर्सर ले जाने पर आवाज़",
+  "En esta pestaña los botones solo suenan al presionarlos, para que pongas atención a la música.": "इस टैब में बटन सिर्फ़ दबाने पर आवाज़ करते हैं, ताकि तुम संगीत पर ध्यान दे सको।"
 }

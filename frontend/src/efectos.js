@@ -91,7 +91,8 @@ export function activarRespuestasGlobales() {
   let ultimoHover = null
   document.addEventListener('pointerover', (e) => {
     const boton = e.target.closest?.('button, .seleccionable')
-    if (boton && boton !== ultimoHover && !boton.disabled) sfx('hover')
+    // data-cursor-mudo: zonas donde pasar el mouse no suena (p. ej. Ajustes → Música)
+    if (boton && boton !== ultimoHover && !boton.disabled && !boton.closest('[data-cursor-mudo]')) sfx('hover')
     ultimoHover = boton
   })
   document.addEventListener('pointerdown', (e) => {
