@@ -192,7 +192,7 @@
       "precio": 120,
       "limite": "permanente",
       "nivel": 2,
-      "efecto": "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y ambiente",
+      "efecto": "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones",
       "_nota": "Los temas de fábrica se eligen gratis en Ajustes → Sonido. Las canciones propias viven en el navegador (localStorage musica_propias).",
       "capacidad": 1,
       "mejoras": [

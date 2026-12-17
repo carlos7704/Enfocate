@@ -8,8 +8,12 @@
 //   - En el descanso del Pomodoro se abre otra vez; en su último minuto se vuelve a cerrar.
 //
 // Una canción es un objeto sencillo (ver TEMAS): tempo, acordes, batería de 16 pasos,
-// melodía de 16 corcheas, instrumentos y ambiente (lluvia y vinilo). Los temas de
-// fábrica se eligen gratis en Ajustes → Sonido; con «Tu música» (tienda) puedes
+// melodía de 16 corcheas e instrumentos. Para que no se sienta repetitiva, la canción
+// tiene FORMA (intro, partes A y B, un respiro sin batería) y cada vuelta cambia algo:
+// redobles al final de la vuelta, inversiones de acordes, melodía que improvisa
+// alrededor de la tuya, contracanto, bajo que camina, notas fantasma, platillo
+// abierto, pequeñas imperfecciones humanas y el "bombeo" de los acordes con el bombo.
+// Los temas de fábrica se eligen gratis en Ajustes → Sonido; con «Tu música» (tienda) puedes
 // armar las tuyas con el mismo formato.
 import { alCambiarSilencio, contextoAudio, estaSilenciado } from './sonido.js'
 
@@ -52,7 +56,7 @@ const B = (s) => s.split('').map((c) => c === 'x') // "x...x..." -> [true, false
 export const TEMAS = [
   {
     id: 'lluvia',
-    nombre: 'Lluvia en la ventana',
+    nombre: 'Tarde gris',
     bpm: 76,
     swing: 0.12,
     acordes: [{ raiz: 5, tipo: 'maj9' }, { raiz: 4, tipo: 'm7' }, { raiz: 2, tipo: 'm9' }, { raiz: 0, tipo: 'maj7' }],
@@ -63,8 +67,7 @@ export const TEMAS = [
     escala: 'mayor',
     melodia: [7, _, _, 6, _, _, 5, _, 4, _, _, _, 3, _, 4, _],
     bateria: { bombo: B('x......x..x.....'), caja: B('....x.......x...'), platillo: B('x.x.x.x.x.x.x.x.') },
-    lluvia: 0.6,
-    vinilo: 0.35,
+    variacion: 0.6,
   },
   {
     id: 'cafe',
@@ -79,8 +82,7 @@ export const TEMAS = [
     escala: 'mayor',
     melodia: [4, _, 5, _, 7, _, _, _, 6, _, 5, _, 4, _, 2, _],
     bateria: { bombo: B('x.....x...x.....'), caja: B('....x.......x..x'), platillo: B('x.xxx.x.x.xxx.x.') },
-    lluvia: 0,
-    vinilo: 0.6,
+    variacion: 0.6,
   },
   {
     id: 'medianoche',
@@ -95,8 +97,7 @@ export const TEMAS = [
     escala: 'menor',
     melodia: [5, _, _, _, 4, _, 3, _, _, _, 2, _, _, _, _, _],
     bateria: { bombo: B('x.........x.....'), caja: B('....x.......x...'), platillo: B('..x...x...x...x.') },
-    lluvia: 0.25,
-    vinilo: 0.4,
+    variacion: 0.6,
   },
   {
     id: 'biblioteca',
@@ -111,8 +112,7 @@ export const TEMAS = [
     escala: 'mayor',
     melodia: [_, _, 7, _, _, _, 5, _, _, _, 6, _, _, _, 4, _],
     bateria: { bombo: B('x.......x.......'), caja: B('....x.......x...'), platillo: B('x...x...x...x...') },
-    lluvia: 0,
-    vinilo: 0.25,
+    variacion: 0.6,
   },
   {
     id: 'atardecer',
@@ -127,8 +127,7 @@ export const TEMAS = [
     escala: 'mayor',
     melodia: [2, _, 4, _, _, 5, _, 4, 2, _, _, _, 1, _, 2, _],
     bateria: { bombo: B('x..x....x.x.....'), caja: B('....x.......x...'), platillo: B('x.x.x.x.x.x.x.xx') },
-    lluvia: 0,
-    vinilo: 0.45,
+    variacion: 0.6,
   },
 ]
 
@@ -218,7 +217,8 @@ let busBateria = null
 let desafinar = null // suma del tono y el tambaleo; se conecta al "detune" de cada nota
 let tono = null
 let profTambaleo = null
-let ambiente = null
+let busTeclas = null
+let busBarrido = null
 let fuentes = [] // osciladores y ruidos que viven todo el tema
 
 let ruido = null // 2 s de ruido blanco, se reutiliza
@@ -237,21 +237,6 @@ function respuestaEco(ctx, segundos = 2.8) {
   for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c)
     for (let i = 0; i < largo; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / largo, 2.6)
-  }
-  return b
-}
-
-// Crujido de vinilo: chasquidos sueltos sobre un siseo muy bajito.
-function bufferVinilo(ctx) {
-  const largo = ctx.sampleRate * 4
-  const b = ctx.createBuffer(1, largo, ctx.sampleRate)
-  const d = b.getChannelData(0)
-  for (let i = 0; i < largo; i++) {
-    d[i] = (Math.random() * 2 - 1) * 0.03
-    if (Math.random() < 0.0004) {
-      const fuerza = 0.3 + Math.random() * 0.7
-      for (let k = 0; k < 40 && i + k < largo; k++) d[i + k] += (Math.random() * 2 - 1) * fuerza * Math.exp(-k / 6)
-    }
   }
   return b
 }
@@ -285,7 +270,7 @@ function envolvente(ctx, cuando, vol, ataque, dur, destinoNodo) {
 }
 
 // Una nota de un instrumento. dur en segundos.
-function tocar(instrumento, midi, cuando, dur, vol = 1) {
+function tocar(instrumento, midi, cuando, dur, vol = 1, hacia = busTeclas) {
   const ctx = contextoAudio()
   const f = NOTA(midi)
   const partes = {
@@ -301,7 +286,7 @@ function tocar(instrumento, midi, cuando, dur, vol = 1) {
   const largo = { campanitas: Math.min(dur, 1.6), guitarra: Math.min(dur, 1.2), piano: Math.min(dur, 2.2) }[instrumento] ?? dur
   for (const [tipo, multiplo, v] of partes) {
     const osc = oscilador(ctx, tipo, f * multiplo, cuando)
-    const g = envolvente(ctx, cuando, v * vol, ataque, largo, filtro)
+    const g = envolvente(ctx, cuando, v * vol, ataque, largo, hacia || filtro)
     if (instrumento === 'rhodes') {
       // trémolo: una LFO lenta mueve el volumen
       const lfo = ctx.createOscillator()
@@ -326,6 +311,37 @@ function bombo(cuando, vol) {
   osc.connect(g)
   osc.start(cuando)
   osc.stop(cuando + 0.5)
+  // sidechain: los acordes bajan un poco con cada bombo y vuelven a subir
+  if (busTeclas) {
+    const gg = busTeclas.gain
+    gg.cancelScheduledValues(cuando)
+    gg.setValueAtTime(1, cuando)
+    gg.linearRampToValueAtTime(1 - 0.35 * vol, cuando + 0.02)
+    gg.setTargetAtTime(1, cuando + 0.04, 0.12)
+  }
+}
+
+function platilloAbierto(cuando, vol) {
+  ruidoCorto(cuando, 0.35, 0.03 * vol, 'highpass', 6500)
+}
+
+// Soplido que sube antes de cambiar de parte (como un platillo al revés).
+function barrido(cuando, dur) {
+  const ctx = contextoAudio()
+  const src = ctx.createBufferSource()
+  src.buffer = bufferRuido(ctx)
+  const fl = ctx.createBiquadFilter()
+  fl.type = 'bandpass'
+  fl.Q.value = 2
+  fl.frequency.setValueAtTime(400, cuando)
+  fl.frequency.exponentialRampToValueAtTime(5000, cuando + dur)
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0.0001, cuando)
+  g.gain.exponentialRampToValueAtTime(0.05, cuando + dur)
+  g.gain.linearRampToValueAtTime(0.0001, cuando + dur + 0.05)
+  src.connect(fl).connect(g).connect(busBarrido)
+  src.start(cuando)
+  src.stop(cuando + dur + 0.1)
 }
 
 function ruidoCorto(cuando, dur, vol, tipoFiltro, frecuencia) {
@@ -373,45 +389,165 @@ export function notasMelodia(cancion) {
   return Array.from({ length: 8 }, (_, i) => raiz + pasos[i % 5] + 12 * Math.floor(i / 5))
 }
 
+// ---------------------------------------------------------------- forma de la canción
+// Cada "vuelta" es una pasada completa por los 4 acordes. Las vueltas siguen esta
+// forma y luego se repite; así la canción respira en vez de ser el mismo bucle.
+//   bateria: 0 nada · 0.5 suave (sin caja) · 1 completa
+//   melodia: 0 calla · 1 la tuya tal cual · 2 la tuya con variaciones
+//   contra: contracanto agudo · bajo: 'raiz' o 'camina'
+export const FORMA = [
+  { id: 'intro', nombre: 'Intro', bateria: 0, melodia: 0, contra: false, bajo: 'raiz' },
+  { id: 'a', nombre: 'A', bateria: 1, melodia: 1, contra: false, bajo: 'raiz' },
+  { id: 'a2', nombre: 'A', bateria: 1, melodia: 2, contra: true, bajo: 'raiz' },
+  { id: 'b', nombre: 'B', bateria: 0.5, melodia: 0, contra: true, bajo: 'camina' },
+  { id: 'b2', nombre: 'B', bateria: 1, melodia: 2, contra: false, bajo: 'camina' },
+  { id: 'respiro', nombre: 'Respiro', bateria: 0, melodia: 2, contra: true, bajo: 'raiz' },
+  { id: 'a3', nombre: 'A', bateria: 1, melodia: 1, contra: true, bajo: 'raiz' },
+]
+
+// Azar repetible: la misma vuelta siempre varía igual (suena compuesto, no aleatorio).
+function azar(semilla) {
+  let a = semilla >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// Melodía de una vuelta: la tuya o una variación (vecinos de la escala, notas que
+// se callan y notas de paso que rellenan huecos).
+function melodiaDeVuelta(c, vuelta, modo) {
+  if (modo !== 2) return c.melodia
+  const r = azar(vuelta * 7919 + 13)
+  const v = c.variacion ?? 0.6
+  const m = c.melodia.map((n) => {
+    if (n === null || n === undefined) return null
+    if (r() < v * 0.2) return null
+    if (r() < v * 0.35) return Math.max(0, Math.min(7, n + (r() < 0.5 ? -1 : 1)))
+    return n
+  })
+  for (let i = 1; i < m.length; i++) {
+    if (m[i] === null && m[i - 1] !== null && r() < v * 0.3) m[i] = Math.max(0, Math.min(7, m[i - 1] + (r() < 0.5 ? -1 : 1)))
+  }
+  return m
+}
+
+// El reproductor del compositor puede dejar sonando una sola parte en bucle.
+let parteFija = null
+export function fijarParte(id) {
+  parteFija = FORMA.find((x) => x.id === id) || null
+}
+
+// Lo que sonó y cuándo, para dibujar la línea de tiempo del reproductor.
+let marcas = []
+export function posicionMusica() {
+  const ctx = contextoAudio()
+  if (!sonando || !ctx || !cancionActual) return null
+  const ahora = ctx.currentTime
+  let actual = null
+  for (const x of marcas) if (x.t <= ahora) actual = x
+  if (!actual) return null
+  const pasosVuelta = 16 * cancionActual.acordes.length
+  const vuelta = Math.floor(actual.paso / pasosVuelta)
+  return {
+    paso: actual.paso,
+    enVuelta: actual.paso % pasosVuelta,
+    // avance suave dentro de la vuelta (0 a 1), para la aguja del reproductor
+    fraccion: ((actual.paso % pasosVuelta) + Math.min(1, (ahora - actual.t) / actual.d)) / pasosVuelta,
+    pasosVuelta,
+    vuelta,
+    parte: parteFija ? FORMA.indexOf(parteFija) : vuelta % FORMA.length,
+    cancion: cancionActual.id,
+  }
+}
+
 function programar() {
   const ctx = contextoAudio()
   const c = cancionActual
   if (!ctx || !c) return
   const escala = notasMelodia(c)
+  const v = c.variacion ?? 0.6
+  const n = c.acordes.length
   while (siguienteTiempo < ctx.currentTime + 0.3) {
     ritmo += (destino.ritmo - ritmo) * 0.03 // el tempo cambia despacio, sin saltos
     const dPaso = 60 / (c.bpm * ritmo) / 4 // semicorcheas
     const i = paso % 16
-    const compas = Math.floor(paso / 16) % c.acordes.length
+    const compas = Math.floor(paso / 16) % n
+    const vuelta = Math.floor(paso / (16 * n))
+    const parte = parteFija || FORMA[vuelta % FORMA.length]
+    const siguiente = parteFija || FORMA[(vuelta + 1) % FORMA.length]
+    const ultimoCompas = compas === n - 1
+    const r = azar(paso * 31 + 7)
     const acorde = c.acordes[compas]
-    // swing: las semicorcheas impares llegan un poquito tarde
-    const t = siguienteTiempo + (i % 2 === 1 ? dPaso * (c.swing || 0) : 0)
-    const notas = voces(acorde)
+    // swing + un poquito de imprecisión humana
+    const humano = (r() - 0.5) * 0.014 * v
+    const t = Math.max(siguienteTiempo, siguienteTiempo + (i % 2 === 1 ? dPaso * (c.swing || 0) : 0) + humano)
+    const fuerza = 1 - v * 0.25 + r() * v * 0.3 // velocidad de cada golpe
+
+    // inversiones: cada vuelta los acordes se acomodan distinto
+    let notas = voces(acorde)
+    const inversion = vuelta % 3
+    if (inversion === 1) notas = [...notas.slice(1), notas[0] + 12]
+    if (inversion === 2) notas = [notas[3] - 12, ...notas.slice(0, 3)]
 
     // acordes
     if (c.ritmo === 'arpegio') {
-      if (i % 2 === 0) tocar(c.teclas, notas[[0, 2, 1, 3, 2, 1, 3, 2][i / 2]] + 12, t, dPaso * 5, 0.8)
+      if (i % 2 === 0) tocar(c.teclas, notas[[0, 2, 1, 3, 2, 1, 3, 2][i / 2]] + 12, t, dPaso * 5, 0.8 * fuerza)
     } else if (c.ritmo === 'golpes') {
-      if (i === 0 || i === 6 || i === 10) for (const n of notas) tocar(c.teclas, n, t, dPaso * (i === 0 ? 6 : 4), 0.7)
+      if (i === 0 || i === 6 || i === 10) for (const x of notas) tocar(c.teclas, x, t + r() * 0.012, dPaso * (i === 0 ? 6 : 4), 0.7 * fuerza)
     } else if (i === 0) {
-      for (const n of notas) tocar(c.teclas, n, t, dPaso * 16, 0.75)
+      // rasgueo: las notas entran apenas separadas, como dedos en un piano
+      notas.forEach((x, k) => tocar(c.teclas, x, t + k * 0.012 * v, dPaso * 16, 0.75 * fuerza))
     }
 
-    // bajo: raíz al inicio y un golpe más en el 11
-    if (i === 0 || i === 10) tocar('rhodes', bajoDe(acorde), t, dPaso * (i === 0 ? 7 : 5), 2.2)
+    // bajo
+    const raiz = bajoDe(acorde)
+    if (parte.bajo === 'camina') {
+      const proximo = bajoDe(c.acordes[(compas + 1) % n])
+      const linea = { 0: raiz, 6: raiz + 7, 10: raiz + 12, 14: proximo + (proximo > raiz ? -1 : 1) }
+      if (linea[i] !== undefined) tocar('rhodes', linea[i], t, dPaso * (i === 0 ? 5 : 3), 2.1 * fuerza, filtro)
+    } else if (i === 0 || i === 10) {
+      tocar('rhodes', raiz, t, dPaso * (i === 0 ? 7 : 5), 2.2 * fuerza, filtro)
+    }
 
     // melodía: 16 corcheas repartidas en 2 compases
-    if (i % 2 === 0) {
-      const m = c.melodia[Math.floor((paso % 32) / 2)]
-      if (m !== null && m !== undefined) tocar(c.voz, escala[m] + 12 * (c.voz === 'campanitas' ? 1 : 0), t, dPaso * 6, 0.9)
+    if (parte.melodia && i % 2 === 0) {
+      const mel = melodiaDeVuelta(c, vuelta, parte.melodia)
+      const m = mel[Math.floor((paso % 32) / 2)]
+      if (m !== null && m !== undefined) tocar(c.voz, escala[m] + 12 * (c.voz === 'campanitas' ? 1 : 0), t, dPaso * 6, 0.9 * fuerza)
+    }
+
+    // contracanto: una nota aguda del acorde, suave, a mitad de compás
+    if (parte.contra && i === 8 && r() < 0.5 + v * 0.4) {
+      const tonos = voces(acorde)
+      tocar('campanitas', tonos[1 + Math.floor(r() * 3)] + 24, t, dPaso * 8, 0.45)
     }
 
     // batería
     const b = c.bateria || {}
-    if (b.bombo?.[i]) bombo(t, 1)
-    if (b.caja?.[i]) caja(t, 1)
-    if (b.platillo?.[i]) platillo(t, i % 4 === 0 ? 1 : 0.6)
+    const redoble = parte.bateria && siguiente.bateria && ultimoCompas && i >= 12 && (vuelta % 2 === 1 || r() < v)
+    if (parte.bateria) {
+      if (b.bombo?.[i]) bombo(t, parte.bateria * fuerza)
+      if (parte.bateria === 1 && !redoble) {
+        if (b.caja?.[i]) caja(t, fuerza)
+        else if ((i === 7 || i === 15) && r() < v * 0.35) caja(t, 0.25) // nota fantasma
+      }
+      if (b.platillo?.[i] && r() > v * 0.12) platillo(t, (i % 4 === 0 ? 1 : 0.6) * fuerza)
+      if (i === 14 && compas % 2 === 1 && r() < v * 0.5) platilloAbierto(t, fuerza)
+    }
+    if (redoble) {
+      // redoble al final de la vuelta: caja que crece o platillos en semicorcheas
+      if (vuelta % 4 === 1) caja(t, 0.4 + (i - 12) * 0.2)
+      else if (i % 2 === 0 || r() < 0.6) caja(t, 0.3 + (i - 12) * 0.15)
+      platillo(t, 0.5)
+    }
+    // soplido antes de que entre la batería otra vez
+    if (!parte.bateria && siguiente.bateria && ultimoCompas && i === 8) barrido(t, dPaso * 8)
 
+    marcas.push({ t: siguienteTiempo, paso, d: dPaso })
+    if (marcas.length > 64) marcas = marcas.slice(-32)
     siguienteTiempo += dPaso
     paso++
   }
@@ -436,7 +572,7 @@ function detener() {
     const ctx = contextoAudio()
     const s = salida
     const viejas = fuentes
-    const nodos = [salida, nivel, filtro, envioEco, busBateria, desafinar, ambiente]
+    const nodos = [salida, nivel, filtro, envioEco, busBateria, desafinar, busTeclas, busBarrido]
     s.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3)
     setTimeout(() => {
       for (const f of viejas) {
@@ -496,41 +632,19 @@ function empezar() {
   lfo.start()
   fuentes = [tono, lfo]
 
-  // ambiente: lluvia y vinilo (no pasan por el filtro, así se oyen "en el cuarto")
-  ambiente = ctx.createGain()
-  ambiente.gain.value = 1
-  ambiente.connect(salida)
-  if (c.lluvia > 0) {
-    const src = ctx.createBufferSource()
-    src.buffer = bufferRuido(ctx)
-    src.loop = true
-    const fl = ctx.createBiquadFilter()
-    fl.type = 'bandpass'
-    fl.frequency.value = 1400
-    fl.Q.value = 0.4
-    const g = ctx.createGain()
-    g.gain.value = 0.05 * c.lluvia
-    src.connect(fl).connect(g).connect(ambiente)
-    src.start()
-    fuentes.push(src)
-  }
-  if (c.vinilo > 0) {
-    const src = ctx.createBufferSource()
-    src.buffer = bufferVinilo(ctx)
-    src.loop = true
-    const fl = ctx.createBiquadFilter()
-    fl.type = 'highpass'
-    fl.frequency.value = 900
-    const g = ctx.createGain()
-    g.gain.value = 0.22 * c.vinilo
-    src.connect(fl).connect(g).connect(ambiente)
-    src.start()
-    fuentes.push(src)
-  }
+  // bus de acordes y melodía: el bombo lo "aplasta" un instante (sidechain)
+  busTeclas = ctx.createGain()
+  busTeclas.gain.value = 1
+  busTeclas.connect(filtro)
+  // barrido suave antes de cada cambio de parte
+  busBarrido = ctx.createGain()
+  busBarrido.gain.value = 1
+  busBarrido.connect(filtro)
 
   sonando = true
   ritmo = destino.ritmo
   paso = 0
+  marcas = []
   siguienteTiempo = ctx.currentTime + 0.1
   programar()
   temporizador = setInterval(programar, 100)
@@ -600,6 +714,7 @@ export function dejarDeProbar() {
   if (!prueba) return
   prueba = null
   efectoPrueba = false
+  parteFija = null
   const seguir = debeSonar(escenaActual)
   if (seguir) empezar()
   else detener()

@@ -1,7 +1,7 @@
 // Ajustes → Música: cuándo suena, temas lo-fi de fábrica (gratis) y «Tu música»
 // (artículo de la tienda), un pequeño estudio para componer tus propias canciones.
 // Todo se guarda en esta computadora (localStorage), como la paleta de colores.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../idioma.js'
 import { sfx } from '../sonido.js'
 import {
@@ -10,6 +10,8 @@ import {
   cancionNueva,
   dejarDeProbar,
   efectoEnPrueba,
+  fijarParte,
+  FORMA,
   fijarModoMusica,
   fijarTemaMusica,
   fijarVolumenMusica,
@@ -18,6 +20,7 @@ import {
   modoMusica,
   NOMBRES_NOTAS,
   notasMelodia,
+  posicionMusica,
   probarCancion,
   RITMOS_ACORDE,
   temaMusica,
@@ -45,7 +48,7 @@ function Botones({ opciones, valor, cambiar }) {
 }
 
 function resumen(c) {
-  return `${c.bpm} bpm · ${t(INSTRUMENTOS[c.teclas])}${c.lluvia > 0 ? ' · ' + t('lluvia') : ''}`
+  return `${c.bpm} bpm · ${t(INSTRUMENTOS[c.teclas])}`
 }
 
 export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
@@ -185,7 +188,7 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
         <div className="tarjeta colores bloqueado">
           <h2>🎹 {t('Tu música')}</h2>
           <div className="colores-candado">
-            <p>{t('Compón tus propias canciones lo-fi: acordes, batería, melodía, instrumentos, lluvia y vinilo. Se desbloquea con «Tu música» en la tienda (nivel 2).')}</p>
+            <p>{t('Compón tus propias canciones lo-fi: acordes, batería, melodía, instrumentos y variaciones. Se desbloquea con «Tu música» en la tienda (nivel 2).')}</p>
             <button className="azul" onClick={irATienda}>
               {t('Ir a la tienda')}
             </button>
@@ -197,6 +200,8 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
           sonando={sonando === editando.id}
           escuchar={escuchar}
           guardar={guardar}
+          comoEstudio={comoEstudio}
+          cambiarComoEstudio={cambiarComoEstudio}
           cancelar={() => {
             setEditando(null)
             dejarDeProbar()
@@ -249,8 +254,12 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
 }
 
 // Estudio para componer: todo cambia al momento si la estás escuchando.
-function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador }) {
+function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador, comoEstudio, cambiarComoEstudio }) {
   const [c, setC] = useState(inicial)
+  const pos = usePosicion(sonando)
+  const enVuelta = pos?.cancion === c.id ? pos.enVuelta : null
+  const colMelodia = enVuelta === null ? -1 : Math.floor((enVuelta % 32) / 2)
+  const colBateria = enVuelta === null ? -1 : enVuelta % 16
   const notas = notasMelodia(c)
 
   function cambiar(cambios) {
@@ -276,18 +285,26 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador 
       <h2>🎹 {t('Componer')}</h2>
       <div className="compositor-cabeza">
         <input value={c.nombre} maxLength={30} placeholder={t('Nombre de tu canción')} onChange={(e) => cambiar({ nombre: e.target.value })} />
-        <button className={sonando ? 'activo' : 'azul'} onClick={() => escuchar(c)}>
-          {sonando ? '■ ' + t('Parar') : '▶ ' + t('Escuchar')}
-        </button>
       </div>
+
+      <Reproductor c={c} sonando={sonando} escuchar={escuchar} pos={pos} comoEstudio={comoEstudio} cambiarComoEstudio={cambiarComoEstudio} />
 
       <div className="compositor-rejilla">
         <Deslizador etiqueta="Tempo" valor={c.bpm} min={60} max={100} paso={1} sufijo=" bpm" cambiar={(v) => cambiar({ bpm: v })} />
         <Deslizador etiqueta="Swing" valor={Math.round(c.swing * 100)} min={0} max={30} paso={1} sufijo="%" cambiar={(v) => cambiar({ swing: v / 100 })} />
-        <Deslizador etiqueta="Lluvia" valor={Math.round(c.lluvia * 100)} min={0} max={100} paso={5} sufijo="%" cambiar={(v) => cambiar({ lluvia: v / 100 })} />
-        <Deslizador etiqueta="Vinilo" valor={Math.round(c.vinilo * 100)} min={0} max={100} paso={5} sufijo="%" cambiar={(v) => cambiar({ vinilo: v / 100 })} />
+        <Deslizador
+          etiqueta="Variación"
+          valor={Math.round((c.variacion ?? 0.6) * 100)}
+          min={0}
+          max={100}
+          paso={5}
+          sufijo="%"
+          cambiar={(v) => cambiar({ variacion: v / 100 })}
+        />
       </div>
-      <small className="nota">{t('La lluvia y el vinilo se oyen al volver a darle ▶.')}</small>
+      <small className="nota">
+        {t('Con más variación, cada vuelta improvisa alrededor de tu melodía, mete redobles, notas fantasma y toques humanos. En 0 % suena exacto a lo que escribiste.')}
+      </small>
 
       <span className="campo-titulo">{t('Acordes (uno por compás)')}</span>
       <div className="acordes-editor">
@@ -363,7 +380,7 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador 
               <button
                 key={col}
                 aria-label={`${NOMBRES_NOTAS[notas[fila] % 12]} ${col + 1}`}
-                className={`celda ${m === fila ? 'puesta' : ''} ${col % 4 === 0 ? 'tiempo' : ''}`}
+                className={`celda ${m === fila ? 'puesta' : ''} ${col % 4 === 0 ? 'tiempo' : ''} ${col === colMelodia ? 'ahora' : ''}`}
                 onClick={() => nota(col, fila)}
               />
             ))}
@@ -380,7 +397,7 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador 
               <button
                 key={i}
                 aria-label={`${t(nombre)} ${i + 1}`}
-                className={`celda ${x ? 'puesta' : ''} ${i % 4 === 0 ? 'tiempo' : ''}`}
+                className={`celda ${x ? 'puesta' : ''} ${i % 4 === 0 ? 'tiempo' : ''} ${i === colBateria ? 'ahora' : ''}`}
                 onClick={() => golpe(pieza, i)}
               />
             ))}
@@ -394,6 +411,112 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador 
         </button>
         <button onClick={cancelar}>{t('Cancelar')}</button>
       </div>
+    </div>
+  )
+}
+
+// Lee 30 veces por segundo por dónde va la música (solo mientras suena).
+function usePosicion(activo) {
+  const [pos, setPos] = useState(null)
+  useEffect(() => {
+    if (!activo) {
+      setPos(null)
+      return
+    }
+    let cuadro
+    let ultimo = -1
+    const leer = () => {
+      const p = posicionMusica()
+      if ((p?.paso ?? -1) !== ultimo) {
+        ultimo = p?.paso ?? -1
+        setPos(p)
+      }
+      cuadro = requestAnimationFrame(leer)
+    }
+    cuadro = requestAnimationFrame(leer)
+    return () => cancelAnimationFrame(cuadro)
+  }, [activo])
+  return pos
+}
+
+// Reproductor: partes de la canción (clic = dejar esa parte en bucle) y una línea de
+// tiempo de la vuelta actual, con los acordes y una aguja que avanza.
+function Reproductor({ c, sonando, escuchar, pos, comoEstudio, cambiarComoEstudio }) {
+  const [fija, setFija] = useState(null)
+  const linea = useRef(null)
+  const aguja = useRef(null)
+  useEffect(() => () => fijarParte(null), [])
+  // La aguja se mueve cada cuadro sin redibujar todo el compositor.
+  useEffect(() => {
+    if (!sonando) return
+    let cuadro
+    const mover = () => {
+      const p = posicionMusica()
+      if (aguja.current && linea.current) {
+        const x = p && p.cancion === c.id ? p.fraccion * linea.current.clientWidth : 0
+        aguja.current.style.transform = `translateX(${x}px)`
+      }
+      cuadro = requestAnimationFrame(mover)
+    }
+    cuadro = requestAnimationFrame(mover)
+    return () => cancelAnimationFrame(cuadro)
+  }, [sonando, c.id])
+  const avance = pos && pos.cancion === c.id ? (pos.enVuelta + 1) / pos.pasosVuelta : 0
+  const parte = pos && pos.cancion === c.id ? pos.parte : -1
+  function elegirParte(id) {
+    const nueva = fija === id ? null : id
+    setFija(nueva)
+    fijarParte(nueva)
+  }
+  return (
+    <div className="reproductor">
+      <div className="reproductor-controles">
+        <button className={sonando ? 'activo' : 'azul'} onClick={() => escuchar(c)}>
+          {sonando ? '■ ' + t('Parar') : '▶ ' + t('Escuchar')}
+        </button>
+        <div className="interruptor">
+          <button className={comoEstudio ? '' : 'activo'} onClick={() => cambiarComoEstudio(false)}>
+            {t('Normal')}
+          </button>
+          <button className={comoEstudio ? 'activo' : ''} onClick={() => cambiarComoEstudio(true)}>
+            {t('Estudiando')}
+          </button>
+        </div>
+        <span className="reproductor-vuelta">{pos && pos.cancion === c.id ? t('Vuelta {n}', { n: pos.vuelta + 1 }) : ''}</span>
+      </div>
+      <div className="partes" role="group" aria-label={t('Partes de la canción')}>
+        {FORMA.map((p, k) => (
+          <button
+            key={p.id}
+            className={`parte ${k === parte ? 'sonando' : ''} ${fija === p.id ? 'fija' : ''} ${p.bateria ? '' : 'sin-bateria'}`}
+            title={fija === p.id ? t('Quitar el bucle') : t('Repetir solo esta parte')}
+            onClick={() => elegirParte(p.id)}
+          >
+            {t(p.nombre)}
+            {fija === p.id && ' ⟲'}
+          </button>
+        ))}
+      </div>
+      <div className="linea-tiempo" ref={linea}>
+        {c.acordes.map((a, k) => (
+          <div key={k} className={`compas ${sonando && avance * c.acordes.length > k && avance * c.acordes.length <= k + 1 ? 'sonando' : ''}`}>
+            <b>
+              {NOMBRES_NOTAS[a.raiz]}
+              {TIPOS_ACORDE[a.tipo]?.nombre}
+            </b>
+            <span className="tiempos">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+        ))}
+        {sonando && <span className="aguja" ref={aguja} />}
+      </div>
+      <small className="nota">
+        {fija ? t('En bucle: solo esta parte. Clic otra vez para oír la canción completa.') : t('La canción completa pasa por estas partes. Clic en una para repetirla en bucle.')}
+      </small>
     </div>
   )
 }

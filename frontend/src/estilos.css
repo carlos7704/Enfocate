@@ -2299,3 +2299,24 @@ button.celda.tiempo { --b-fondo: color-mix(in srgb, var(--panel-2), #fff 7%); }
 button.celda.puesta { --b-fondo: var(--morado); --b-borde: var(--contorno); }
 .secuenciador.bateria button.celda.puesta { --b-fondo: var(--oro); }
 button.celda:active:not(:disabled) { transform: none; }
+
+/* Reproductor del compositor */
+.reproductor { background: var(--panel-2); border: 2px solid var(--contorno); border-radius: 14px; padding: 12px; margin-bottom: 16px; }
+.reproductor-controles { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.reproductor-controles .interruptor { flex: 0 1 260px; }
+.reproductor-vuelta { margin-left: auto; font-family: var(--pixel); font-size: 1.2rem; color: var(--suave); }
+.partes { display: flex; gap: 4px; margin-bottom: 8px; }
+.partes button.parte { flex: 1; padding: 4px 2px; font-size: .8rem; border-radius: 8px; box-shadow: 0 2px 0 var(--b-sombra); --b-fondo: color-mix(in srgb, var(--morado) 22%, var(--panel)); }
+.partes button.parte.sin-bateria { --b-fondo: var(--panel); }
+.partes button.parte.sonando { --b-fondo: var(--morado); --b-texto: #fff; --b-borde: var(--contorno); }
+.partes button.parte.fija { --b-borde: var(--oro); box-shadow: 0 0 0 2px var(--oro); }
+.linea-tiempo { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--contorno); border-radius: 10px; overflow: hidden; background: var(--panel); margin-bottom: 6px; }
+.compas { padding: 6px 8px 4px; border-left: 2px solid var(--contorno); transition: background .15s; }
+.compas:first-child { border-left: 0; }
+.compas b { font-family: var(--pixel); font-size: 1.2rem; font-weight: 400; }
+.compas.sonando { background: color-mix(in srgb, var(--azul) 18%, transparent); }
+.tiempos { display: flex; justify-content: space-between; margin-top: 4px; }
+.tiempos i { width: 4px; height: 8px; border-radius: 2px; background: var(--suave); opacity: .5; }
+.aguja { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: var(--oro); box-shadow: 0 0 8px var(--oro); pointer-events: none; }
+button.celda.ahora { --b-borde: var(--azul); }
+button.celda.ahora:not(.puesta) { --b-fondo: color-mix(in srgb, var(--azul) 30%, var(--panel-2)); }
