@@ -2388,3 +2388,16 @@ button.bloque-parte.en-bucle { box-shadow: inset 0 0 0 3px var(--oro); }
 .seguir input { width: 18px; height: 18px; accent-color: var(--azul); }
 .pista .aguja.otra { opacity: .45 !important; background: transparent; border-left: 3px dashed var(--oro); box-shadow: none; }
 .reproductor-controles label.seguir { flex-direction: row; white-space: nowrap; margin: 0; }
+
+/* Mover la línea de reproducción: clic o arrastrar en la línea de la canción y en la regla */
+.linea-cancion, .pista .regla { cursor: col-resize; touch-action: none; }
+.linea-cancion button.bloque-parte { cursor: inherit; }
+.pista .regla:hover .regla-compas b { color: var(--oro); }
+.mini-acordes { fill: color-mix(in srgb, var(--azul) 16%, transparent); }
+/* cabecita de la aguja (como la de los programas de música) */
+.pista .aguja::before, .aguja-cancion::before { content: ''; position: absolute; top: 0; left: 50%; width: 11px; height: 8px; margin-left: -5.5px; background: var(--oro); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pista .aguja.otra::before { margin-left: -7px; }
+/* con la música parada se queda donde la dejaste, sin brillo */
+.pista .aguja.parada, .aguja-cancion.parada { box-shadow: none; opacity: .85; }
+/* El estudio va en un panel de un solo color para que la barra fija de arriba (Volver, nombre, Guardar) no se note distinta */
+.tarjeta.compositor { background: var(--panel); }

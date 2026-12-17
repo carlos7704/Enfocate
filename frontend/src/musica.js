@@ -214,11 +214,14 @@ function crearPartes(melodia, bateria) {
   const sinBateria = Object.fromEntries(PIEZAS.map((p) => [p, vacia(0)]))
   const parte = (nombre, cosas) => ({ ...parteVacia(nombre), ...cosas })
   const suave = { ...base, bombo: base.bombo.map((x) => (x ? 2 : 0)), caja: vacia(0), abierto: vacia(0) }
+  // la intro adelanta la melodía con pocas notas y un platillo suave que entra en los compases 3 y 4
+  const pocas = (mel, cada) => mel.map((x, k) => (k % cada === 0 ? x : null))
+  const entrada = { ...sinBateria, platillo: vacia(0).map((_, k) => (k >= 32 && k % 4 === 0 ? 2 : 0)) }
   return [
-    parte('Intro', { bateria: sinBateria, soplido: true }),
+    parte('Intro', { melodia: pocas(melodia, 8), bateria: entrada, soplido: true }),
     parte('A', { melodia: [...melodia], bateria: base }),
     parte('A', { melodia: variarMelodia(melodia, 11), bateria: conRedoble(conAdornos(base)), acomodo: 1 }),
-    parte('B', { bateria: suave, bajo: 'camina', acomodo: 2 }),
+    parte('B', { melodia: pocas(variarMelodia(melodia, 5), 4), bateria: suave, bajo: 'camina', acomodo: 2 }),
     parte('B', { melodia: variarMelodia(melodia, 23), bateria: conRedoble(base), bajo: 'camina', acomodo: 1 }),
     parte('Respiro', { melodia: variarMelodia(melodia, 37), bateria: sinBateria, soplido: true }),
     parte('A', { melodia: [...melodia], bateria: conAdornos(base), acomodo: 2 }),
@@ -520,18 +523,35 @@ export function fijarParte(indice) {
   parteFija = Number.isInteger(indice) ? indice : null
 }
 
-// Clic en una parte de la línea de la canción: la reproducción salta a su inicio.
-export function saltarAParte(indice) {
+// Mover la aguja (clic o arrastrar en la línea de la canción o en la regla):
+// la reproducción salta a esa casilla de esa parte. Si no está sonando, la próxima
+// vez que le des ▶ empieza desde ahí (como en los programas de música).
+let pendiente = null // { parte, paso } donde empezará la próxima reproducción
+export function saltarA(indice, enParte = 0) {
+  const en = Math.max(0, Math.min(PASOS - 1, Math.round(enParte)))
   const c = cancionActual
   const ctx = contextoAudio()
-  if (!sonando || !c?.partes?.length || !ctx) return
+  // solo se mueve la canción que estás probando (no la música de fondo de la app)
+  if (!sonando || !prueba || !c?.partes?.length || !ctx) {
+    pendiente = { parte: indice, paso: en }
+    return
+  }
   const n = c.partes.length
   const vuelta = Math.floor(paso / PASOS)
   const base = vuelta - (vuelta % n) // inicio de esta pasada por la canción
-  paso = (base + indice + (indice <= vuelta % n ? n : 0)) * PASOS
-  if (indice === vuelta % n) paso = (base + indice) * PASOS // la misma parte: vuelve a su inicio
-  siguienteTiempo = ctx.currentTime + 0.05
+  paso = (base + indice) * PASOS + en
+  siguienteTiempo = ctx.currentTime + 0.03
   marcas = []
+}
+export function saltarAParte(indice) {
+  saltarA(indice, 0)
+}
+// Dónde quedó la aguja con la música parada (null = desde el principio).
+export function agujaPendiente() {
+  return pendiente
+}
+export function olvidarAguja() {
+  pendiente = null
 }
 
 // Lo que sonó y cuándo, para dibujar la aguja del reproductor.
@@ -719,7 +739,7 @@ function empezar() {
 
   sonando = true
   ritmo = destino.ritmo
-  paso = 0
+  paso = prueba && pendiente && pendiente.parte < (cancionActual?.partes?.length || 0) ? pendiente.parte * PASOS + pendiente.paso : 0
   marcas = []
   siguienteTiempo = ctx.currentTime + 0.1
   programar()
