@@ -320,7 +320,7 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
   // Seguir la reproducción (como en los programas de música): al cambiar de parte, el editor la abre.
   const parteSonando = suena && suena.cancion === c.id ? suena.parte : -1
   useEffect(() => {
-    if (seguir && !bucle && parteSonando >= 0) setSel(parteSonando)
+    if (seguir && !bucle && parteSonando >= 0 && !guia.arrastrando) setSel(parteSonando)
   }, [seguir, bucle, parteSonando])
   function cambiarSeguir(si) {
     setSeguir(si)
@@ -328,10 +328,18 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
   }
   // Mover la aguja (clic o arrastrar en la línea de la canción o en la regla de compases):
   // la parte se abre para editar y la música salta ahí; parada, empezará desde ahí.
-  function moverAguja(k, enParte) {
-    setSel(k)
-    saltarA(k, enParte)
-    setCursor({ parte: k, paso: enParte })
+  // Mientras arrastras, la aguja sigue al mouse cuadro a cuadro (sin saltos); al soltar,
+  // la música brinca a ese punto, como en los programas de música.
+  // x = qué tanto de la parte (0 a 1), final = se soltó el mouse.
+  function moverAguja(k, x, final = true) {
+    guia.arrastrando = !final
+    guia.parte = k
+    guia.x = x
+    if (k !== indice) setSel(k)
+    if (final) {
+      saltarA(k, x * PASOS)
+      setCursor({ parte: k, paso: Math.round(x * PASOS) })
+    }
   }
 
   function cambiar(cambios) {
@@ -485,7 +493,7 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
 
       {/* 3. La pista de la parte: regla, acordes, melodía y batería en las mismas columnas */}
       <div className="pista" style={{ '--pasos': PASOS }}>
-        <div className="pista-fila regla" title={t('Clic o arrastra para mover la línea de reproducción')} {...arrastre((x) => moverAguja(indice, Math.floor(x * PASOS)), true)}>
+        <div className="pista-fila regla" title={t('Clic o arrastra para mover la línea de reproducción')} {...arrastre((x, final) => moverAguja(indice, x, final), true)}>
           <span className="etiqueta-fila" />
           {c.acordes.map((_, k) => (
             <span key={k} className="regla-compas">
@@ -641,7 +649,11 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
   )
 }
 
+// La aguja mientras la arrastras (se comparte entre la línea de la canción y la pista).
+const guia = { arrastrando: false, parte: 0, x: 0 }
+
 // Clic y arrastrar sobre una franja para mover la aguja (como en los programas de música).
+// alMover(x, final): x de 0 a 1 en la franja; final = se soltó el mouse.
 // conEtiqueta: la franja empieza después de la columna de nombres de la pista.
 function arrastre(alMover, conEtiqueta = false) {
   const leer = (e) => {
@@ -650,56 +662,66 @@ function arrastre(alMover, conEtiqueta = false) {
     const x = (e.clientX - caja.left - etiqueta) / (caja.width - etiqueta)
     return Math.max(0, Math.min(0.9999, x))
   }
-  let ultimo = -1
-  const mover = (e) => {
-    const x = leer(e)
-    const clave = Math.floor(x * 512)
-    if (clave === ultimo) return
-    ultimo = clave
-    alMover(x)
-  }
   return {
     onPointerDown: (e) => {
       if (e.button !== 0) return
       e.preventDefault()
       e.currentTarget.setPointerCapture(e.pointerId)
-      ultimo = -1
-      mover(e)
+      alMover(leer(e), false)
     },
     onPointerMove: (e) => {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) mover(e)
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) alMover(leer(e), false)
+    },
+    onPointerUp: (e) => {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) alMover(leer(e), true)
+    },
+    onPointerCancel: (e) => {
+      if (guia.arrastrando) alMover(guia.x, true)
     },
   }
 }
 
-// La aguja dorada: se mueve cada cuadro con el reloj del audio, sin redibujar la pista.
-// Siempre se ve mientras suena; tenue si suena otra parte distinta a la que editas.
+// Dónde va la aguja en este cuadro: la que arrastras, la que suena o donde la dejaste.
+function dondeVa(c, sonando, cursor) {
+  if (guia.arrastrando) return { parte: guia.parte, x: guia.x }
+  if (sonando) {
+    const p = posicionMusica()
+    if (!p) return undefined // justo después de un salto: se queda donde está
+    return p.cancion === c.id ? { parte: p.parte, x: p.fraccion } : null
+  }
+  return cursor ? { parte: cursor.parte, x: cursor.paso / PASOS } : null
+}
+
+// Mueve un elemento cada cuadro sin redibujar React.
+function useCadaCuadro(fn, deps) {
+  const ref = useRef(fn)
+  ref.current = fn
+  useEffect(() => {
+    let cuadro
+    const paso = () => {
+      ref.current()
+      cuadro = requestAnimationFrame(paso)
+    }
+    cuadro = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(cuadro)
+  }, deps) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+// La aguja dorada de la pista: se mueve cada cuadro con el reloj del audio o con tu mouse.
+// Siempre se ve mientras suena; tenue y punteada si suena otra parte distinta a la que editas.
 // Con la música parada se queda donde la dejaste (de ahí empieza al darle ▶).
 function Aguja({ c, sonando, indice, cursor }) {
   const aguja = useRef(null)
-  useEffect(() => {
-    if (!sonando) return
-    let cuadro
-    const mover = () => {
-      const p = posicionMusica()
-      // justo después de un salto no hay posición todavía: la aguja se queda donde está
-      if (aguja.current && p) {
-        const activa = p.cancion === c.id
-        aguja.current.style.setProperty('--x', activa ? p.fraccion : 0)
-        aguja.current.style.opacity = activa ? 1 : 0
-        // Si suena otra parte, la aguja se ve tenue y punteada (marca el tiempo, no tus casillas).
-        aguja.current.classList.toggle('otra', !!activa && p.parte !== indice)
-      }
-      cuadro = requestAnimationFrame(mover)
-    }
-    cuadro = requestAnimationFrame(mover)
-    return () => cancelAnimationFrame(cuadro)
-  }, [sonando, c.id, indice])
-  if (!sonando) {
-    if (!cursor || cursor.parte !== indice) return null
-    return <span className="aguja parada" style={{ '--x': cursor.paso / PASOS }} />
-  }
-  return <span className="aguja" ref={aguja} />
+  useCadaCuadro(() => {
+    const el = aguja.current
+    const d = dondeVa(c, sonando, cursor)
+    if (!el || d === undefined) return
+    el.style.setProperty('--x', d ? d.x : 0)
+    el.style.opacity = d ? 1 : 0
+    el.classList.toggle('otra', !!d && d.parte !== indice)
+    el.classList.toggle('parada', !sonando)
+  }, [])
+  return <span className="aguja" ref={aguja} style={{ opacity: 0 }} />
 }
 
 // Vuelta y parte que suenan (solo se redibuja cuando cambian, no a cada nota).
@@ -733,22 +755,14 @@ function useParte(activo) {
 function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel, moverAguja, cursor, bucle, setBucle, seguir, cambiarSeguir, suena, nombreParte }) {
   const aguja = useRef(null)
   const n = c.partes.length
-  useEffect(() => {
-    if (!sonando) return
-    let cuadro
-    const mover = () => {
-      const p = posicionMusica()
-      // justo después de un salto no hay posición todavía: la aguja se queda donde está
-      if (aguja.current && p) {
-        const activa = p.cancion === c.id
-        aguja.current.style.left = activa ? `${((p.parte + p.fraccion) / n) * 100}%` : '0%'
-        aguja.current.style.opacity = activa ? 1 : 0
-      }
-      cuadro = requestAnimationFrame(mover)
-    }
-    cuadro = requestAnimationFrame(mover)
-    return () => cancelAnimationFrame(cuadro)
-  }, [sonando, c.id, n])
+  useCadaCuadro(() => {
+    const el = aguja.current
+    const d = dondeVa(c, sonando, cursor)
+    if (!el || d === undefined) return
+    el.style.left = d ? `${((d.parte + d.x) / n) * 100}%` : '0%'
+    el.style.opacity = d ? 1 : 0
+    el.classList.toggle('parada', !sonando)
+  }, [])
   return (
     <div className="reproductor">
       <div className="reproductor-controles">
@@ -781,11 +795,9 @@ function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel
         role="tablist"
         aria-label={t('Partes de la canción')}
         style={{ '--partes': n }}
-        {...arrastre((x) => {
-          // se pega a los tiempos (cada 4 casillas), como la cuadrícula de un programa de música
-          const total = x * n * PASOS
-          const k = Math.min(n - 1, Math.floor(total / PASOS))
-          moverAguja(k, Math.floor((total - k * PASOS) / 4) * 4)
+        {...arrastre((x, final) => {
+          const k = Math.min(n - 1, Math.floor(x * n))
+          moverAguja(k, x * n - k, final)
         })}
       >
         {c.partes.map((p, k) => (
@@ -803,8 +815,7 @@ function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel
             <MiniParte p={p} />
           </button>
         ))}
-        {sonando && <span className="aguja-cancion" ref={aguja} />}
-        {!sonando && cursor && <span className="aguja-cancion parada" style={{ left: `${((cursor.parte + cursor.paso / PASOS) / n) * 100}%` }} />}
+        <span className="aguja-cancion" ref={aguja} style={{ opacity: 0 }} />
       </div>
       <small className="nota">
         {t('Clic o arrastra en la línea de la canción (o en la regla de compases) para mover la reproducción; esa parte se abre para editarla. Con la música parada, ▶ empieza desde ahí. Con «Seguir la reproducción» el editor cambia solo a la parte que suena.')}
