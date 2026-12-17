@@ -2176,6 +2176,9 @@ body.sin-movimiento *, body.sin-movimiento *::before, body.sin-movimiento *::aft
 .reel { display: inline-block; height: .9em; overflow: hidden; line-height: .9em; vertical-align: bottom; }
 .reel-tira { display: block; }
 .reel-tira span { display: block; height: .9em; }
+.reel.fijo { height: auto; overflow: visible; vertical-align: baseline; }
+.reel.fijo .reel-tira span { display: none; }
+.reel.fijo .reel-tira span.final { display: inline; height: auto; }
 .reel-hueco { display: inline-block; width: .18em; }
 .h-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; width: 100%; height: 170px; align-items: end; }
 .h-dias span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 8px; font-size: .9rem; }

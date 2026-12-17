@@ -240,7 +240,7 @@ export function crearHistorias({ raiz, laminas, alCerrar }) {
     [...String(txt)]
       .map((c) =>
         /\d/.test(c)
-          ? `<span class="reel"><span class="reel-tira">${'0123456789'.repeat(3).split('').map((d) => `<span>${d}</span>`).join('')}</span></span>`
+          ? `<span class="reel"><span class="reel-tira">${'0123456789'.repeat(3).split('').map((d, i) => `<span${i === 20 + Number(c) ? ' class="final"' : ''}>${d}</span>`).join('')}</span></span>`
           : c === ' '
             ? '<span class="reel-hueco"></span>'
             : `<span>${esc(c)}</span>`,
@@ -252,8 +252,14 @@ export function crearHistorias({ raiz, laminas, alCerrar }) {
     if (!el || !plan) return
     el.querySelectorAll('.reel').forEach((r, i) => {
       const p = plan[i]
-      const x = (reducido ? 1 : eo(seg(t, p.ini, p.dur))) * p.total
-      r.firstElementChild.style.transform = `translateY(${-x * 0.9}em)`
+      const avance = reducido ? 1 : eo(seg(t, p.ini, p.dur))
+      // Al parar, la tira se cambia por la cifra quieta: sin recorte, con su sombra
+      // y alineada con las letras (antes quedaba cortada a medio pixel).
+      const fijo = avance >= 0.999
+      r.classList.toggle('fijo', fijo)
+      if (fijo) return (r.firstElementChild.style.transform = '')
+      const alto = r.offsetHeight || 1
+      r.firstElementChild.style.transform = `translateY(${-Math.round(avance * p.total * alto)}px)`
     })
   }
   function reelSonidos(plan, base, d) {
