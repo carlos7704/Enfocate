@@ -2221,3 +2221,9 @@ body.sin-movimiento *, body.sin-movimiento *::before, body.sin-movimiento *::aft
 .boton-historias { display: inline-flex; gap: 8px; align-items: center; }
 .metricas-cabeza { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
 .metricas-cabeza h1 { margin: 0; }
+
+/* Barra superior: pastillas del mismo alto que el botón de sonido y todo centrado.
+   La letra pixel dibuja las cifras del rodillo bajas dentro de su celda; se suben en `em`
+   para que sigan centradas con cualquier tamaño de texto o de ventana. */
+.stat { height: max(44px, 1.7em); box-sizing: border-box; padding: 0 12px; }
+.stat .contador.con-rodillo { position: relative; top: -.33em; }

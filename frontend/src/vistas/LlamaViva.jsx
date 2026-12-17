@@ -10,7 +10,8 @@ const CONTORNO = '#0a1215'
 const COLORES = { centro: '#fff2b0', medio: '#fdb53a', fuera: '#f08a2c', punta: '#f2574b' }
 const APAGADOS = { centro: '#efdcae', medio: '#cf9a55', fuera: '#a8714a', punta: '#8a554c' }
 
-export default function LlamaViva({ dias = 1, peligro = false, tamano = 30 }) {
+// `centrada`: la llama crece desde el centro del lienzo (para la barra de arriba), no desde abajo.
+export default function LlamaViva({ dias = 1, peligro = false, tamano = 30, centrada = false }) {
   const lienzo = useRef(null)
   const datos = useRef({ dias, peligro })
   datos.current = { dias, peligro }
@@ -39,9 +40,10 @@ export default function LlamaViva({ dias = 1, peligro = false, tamano = 30 }) {
       const vel = 3 + Math.min(d, 30) / 6
       const alto = (H - 1) * tam * (1 - apagado * 0.12)
       const ancho = 7.2 * tam
+      const sube = centrada ? Math.floor((H - 1 - alto) / 2) : 0
       px.fill(0)
       for (let y = 0; y < H; y++) {
-        const fy = (H - 1 - y) / alto
+        const fy = (H - 1 - sube - y) / alto
         if (fy < 0 || fy > 1) continue
         const w = ancho * Math.sin(Math.PI * (0.2 + 0.8 * fy)) * (1 + 0.13 * mov * Math.sin(t * vel * 2.3 + y * 0.9))
         const ladeo = Math.sin(t * vel + y * 0.4) * fy * 1.6 * tam * mov
@@ -72,7 +74,7 @@ export default function LlamaViva({ dias = 1, peligro = false, tamano = 30 }) {
     }
     marco = requestAnimationFrame(dibuja)
     return () => cancelAnimationFrame(marco)
-  }, [])
+  }, [centrada])
 
   return (
     <canvas

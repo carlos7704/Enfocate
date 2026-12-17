@@ -89,7 +89,7 @@ export default function Encabezado({ perfil, vista, setVista, enSesion, conectad
         {perfil && (
           <div className="stats">
             <span className={`stat racha ${perfil.racha > 0 ? 'viva' : ''}`} title={t('Racha de días. Bono: +{n}%', { n: Math.round(perfil.bono_racha * 100) })}>
-              {perfil.racha > 0 ? <LlamaViva dias={perfil.racha} peligro={perfil.racha_en_peligro} tamano={32} /> : <Icono nombre="llama_gris" tamano={26} />}
+              {perfil.racha > 0 ? <LlamaViva dias={perfil.racha} peligro={perfil.racha_en_peligro} tamano={32} centrada /> : <Icono nombre="llama_gris" tamano={26} />}
               <Contador valor={perfil.racha} />
             </span>
             <span ref={monedasRef} className={`stat monedas ${sube ? 'sube' : ''}`} title={t('Monedas')}>
