@@ -2320,3 +2320,32 @@ button.celda:active:not(:disabled) { transform: none; }
 .aguja { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: var(--oro); box-shadow: 0 0 8px var(--oro); pointer-events: none; }
 button.celda.ahora { --b-borde: var(--azul); }
 button.celda.ahora:not(.puesta) { --b-fondo: color-mix(in srgb, var(--azul) 30%, var(--panel-2)); }
+
+/* Estudio de música: una sola línea de tiempo de 4 compases */
+.compositor { grid-column: 1 / -1; }
+.estudio-cabeza { position: sticky; top: 0; z-index: 3; display: flex; gap: 10px; align-items: center; padding: 4px 0 12px; background: var(--panel); }
+.estudio-cabeza input { flex: 1; min-width: 0; padding: 10px 12px; color: var(--texto); font-size: 1.05rem; }
+.boton-play { min-width: 150px; }
+.estudio-subtitulo { margin-top: 22px; }
+.empezar-desde { display: flex; align-items: center; gap: 8px; }
+.empezar-desde select { padding: 8px; color: var(--texto); }
+.pista { --etiqueta: 92px; position: relative; padding: 8px 0 4px; margin-bottom: 6px; user-select: none; }
+.pista-fila { display: grid; grid-template-columns: var(--etiqueta) repeat(var(--pasos), minmax(0, 1fr)); align-items: center; }
+.pista-fila .etiqueta-fila { font-family: var(--pixel); font-size: 1.05rem; color: var(--suave); text-align: right; padding-right: 8px; white-space: nowrap; overflow: hidden; }
+.regla { margin-bottom: 4px; }
+.regla-compas { grid-column: span 16; border-left: 3px solid var(--contorno); padding-left: 6px; }
+.regla-compas b { font-family: var(--pixel); font-weight: 400; font-size: 1.1rem; color: var(--texto); }
+.regla-tiempos { display: grid; grid-template-columns: repeat(4, 1fr); margin-left: -6px; }
+.regla-tiempos i { font-style: normal; font-size: .72rem; color: var(--suave); padding-left: 4px; border-left: 1px solid color-mix(in srgb, var(--suave) 50%, transparent); }
+.fila-acordes { margin-bottom: 10px; }
+.bloque-acorde { grid-column: span 16; display: flex; gap: 4px; padding: 0 3px; border-left: 3px solid var(--contorno); }
+.bloque-acorde select { flex: 1; min-width: 0; padding: 6px 4px; color: var(--texto); background: color-mix(in srgb, var(--azul) 16%, var(--panel-2)); }
+.pista-grupo { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px var(--etiqueta); }
+.pista-grupo > span { font-weight: 900; margin-right: auto; }
+.pista-fila button.celda { height: 20px; margin: 1px 0.5px; padding: 0; min-width: 0; border-radius: 3px; border-width: 1px; box-shadow: none; touch-action: none; --b-fondo: var(--panel-2); --b-borde: color-mix(in srgb, var(--contorno) 70%, transparent); transition: none; }
+.pista-fila button.celda.tiempo { --b-fondo: color-mix(in srgb, var(--panel-2), #fff 8%); }
+.pista-fila button.celda.inicio-compas { box-shadow: -2px 0 0 var(--contorno); margin-left: 2px; }
+.pista-fila button.celda.puesta { --b-fondo: var(--morado); --b-borde: var(--contorno); }
+.pista-fila.bateria button.celda.puesta { --b-fondo: var(--oro); }
+.pista-fila button.celda:hover:not(:disabled) { filter: brightness(1.35); }
+.pista .aguja { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; left: calc(var(--etiqueta) + (100% - var(--etiqueta)) * var(--x, 0)); background: var(--oro); box-shadow: 0 0 10px var(--oro); pointer-events: none; z-index: 2; }

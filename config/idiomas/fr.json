@@ -1427,5 +1427,17 @@
   "La canción completa pasa por estas partes. Clic en una para repetirla en bucle.": "La chanson complète passe par ces parties. Clique sur l'une pour la répéter en boucle.",
   "Con más variación, cada vuelta improvisa alrededor de tu melodía, mete redobles, notas fantasma y toques humanos. En 0 % suena exacto a lo que escribiste.": "Avec plus de variation, chaque tour improvise autour de ta mélodie et ajoute des roulements, des notes fantômes et des touches humaines. À 0 %, elle joue exactement ce que tu as écrit.",
   "Compón tus propias canciones lo-fi: acordes, batería, melodía, instrumentos y variaciones. Se desbloquea con «Tu música» en la tienda (nivel 2).": "Compose tes propres chansons lo-fi : accords, batterie, mélodie, instruments et variations. Se débloque avec «Ta musique» dans la boutique (niveau 2).",
-  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "Compose ta propre musique lo-fi : accords, batterie, mélodie, instruments et variations"
+  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "Compose ta propre musique lo-fi : accords, batterie, mélodie, instruments et variations",
+  "Acordes": "Accords",
+  "Batería": "Batterie",
+  "Borrar batería": "Effacer la batterie",
+  "Borrar melodía": "Effacer la mélodie",
+  "Clic para poner o quitar. Mantén presionado y arrastra para pintar varias casillas. Las líneas gruesas separan los compases.": "Clique pour ajouter ou retirer. Maintiens et glisse pour peindre plusieurs cases. Les traits épais séparent les mesures.",
+  "Compás {n}": "Mesure {n}",
+  "Copiar compás 1 a los demás": "Copier la mesure 1 aux autres",
+  "Cómo suena": "Le son",
+  "Melodía": "Mélodie",
+  "Nota del acorde {n}": "Note de l'accord {n}",
+  "Tipo del acorde {n}": "Type de l'accord {n}",
+  "Volver": "Retour"
 }

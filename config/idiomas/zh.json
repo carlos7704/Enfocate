@@ -1427,5 +1427,17 @@
   "La canción completa pasa por estas partes. Clic en una para repetirla en bucle.": "完整的歌曲会经过这些段落。点一段即可循环播放。",
   "Con más variación, cada vuelta improvisa alrededor de tu melodía, mete redobles, notas fantasma y toques humanos. En 0 % suena exacto a lo que escribiste.": "变化越多，每一轮都会围绕你的旋律即兴，加入加花、幽灵音和人性化的小瑕疵。0% 时完全按你写的播放。",
   "Compón tus propias canciones lo-fi: acordes, batería, melodía, instrumentos y variaciones. Se desbloquea con «Tu música» en la tienda (nivel 2).": "创作你自己的 lo-fi 歌曲：和弦、鼓、旋律、乐器和变化。在商店用「你的音乐」解锁（2级）。",
-  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "创作你自己的 lo-fi 音乐：和弦、鼓、旋律、乐器和变化"
+  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "创作你自己的 lo-fi 音乐：和弦、鼓、旋律、乐器和变化",
+  "Acordes": "和弦",
+  "Batería": "鼓",
+  "Borrar batería": "清空鼓",
+  "Borrar melodía": "清空旋律",
+  "Clic para poner o quitar. Mantén presionado y arrastra para pintar varias casillas. Las líneas gruesas separan los compases.": "点击添加或移除。按住拖动可连续涂多个格子。粗线分隔各小节。",
+  "Compás {n}": "第 {n} 小节",
+  "Copiar compás 1 a los demás": "把第 1 小节复制到其他小节",
+  "Cómo suena": "音色设置",
+  "Melodía": "旋律",
+  "Nota del acorde {n}": "第 {n} 个和弦的根音",
+  "Tipo del acorde {n}": "第 {n} 个和弦的类型",
+  "Volver": "返回"
 }

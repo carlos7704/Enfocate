@@ -53,7 +53,7 @@ const _ = null
 const B = (s) => s.split('').map((c) => c === 'x') // "x...x..." -> [true, false, ...]
 
 // Temas de fábrica: originales, todos gratis.
-export const TEMAS = [
+const TEMAS_BASE = [
   {
     id: 'lluvia',
     nombre: 'Tarde gris',
@@ -131,6 +131,26 @@ export const TEMAS = [
   },
 ]
 
+// Las canciones se guardan sobre los 4 compases completos (64 semicorcheas), así
+// la melodía y la batería se ven alineadas con la línea de tiempo. Las de antes
+// (melodía de 16 corcheas en 2 compases y batería de 1 compás) se estiran solas.
+export const PASOS = 64
+export function normalizar(c) {
+  let mel = c.melodia || []
+  if (mel.length !== PASOS) {
+    const corcheas = Array.from({ length: 32 }, (_, k) => mel[k % mel.length] ?? null)
+    mel = Array.from({ length: PASOS }, (_, k) => (k % 2 === 0 ? corcheas[k / 2] : null))
+  }
+  const bateria = {}
+  for (const pieza of ['bombo', 'caja', 'platillo']) {
+    const fila = c.bateria?.[pieza] || []
+    bateria[pieza] = fila.length === PASOS ? fila : Array.from({ length: PASOS }, (_, k) => !!fila[k % (fila.length || 1)])
+  }
+  return { ...c, melodia: mel.map((x) => (x === undefined ? null : x)), bateria }
+}
+
+export const TEMAS = TEMAS_BASE.map(normalizar)
+
 // Una canción en blanco para empezar a componer (copia del primer tema).
 export function cancionNueva() {
   const base = JSON.parse(JSON.stringify(TEMAS[0]))
@@ -160,7 +180,7 @@ let propiasPermitidas = false // las pone App.jsx según la tienda
 
 export function cancionesPropias() {
   try {
-    return JSON.parse(localStorage.getItem('musica_propias') || '[]')
+    return JSON.parse(localStorage.getItem('musica_propias') || '[]').map(normalizar)
   } catch {
     return []
   }
@@ -428,8 +448,8 @@ function melodiaDeVuelta(c, vuelta, modo) {
     if (r() < v * 0.35) return Math.max(0, Math.min(7, n + (r() < 0.5 ? -1 : 1)))
     return n
   })
-  for (let i = 1; i < m.length; i++) {
-    if (m[i] === null && m[i - 1] !== null && r() < v * 0.3) m[i] = Math.max(0, Math.min(7, m[i - 1] + (r() < 0.5 ? -1 : 1)))
+  for (let i = 2; i < m.length; i += 2) {
+    if (m[i] === null && m[i - 2] !== null && r() < v * 0.3) m[i] = Math.max(0, Math.min(7, m[i - 2] + (r() < 0.5 ? -1 : 1)))
   }
   return m
 }
@@ -445,7 +465,8 @@ let marcas = []
 export function posicionMusica() {
   const ctx = contextoAudio()
   if (!sonando || !ctx || !cancionActual) return null
-  const ahora = ctx.currentTime
+  // lo que se oye va un poquito detrás del reloj (lo que tarda en llegar a las bocinas)
+  const ahora = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0)
   let actual = null
   for (const x of marcas) if (x.t <= ahora) actual = x
   if (!actual) return null
@@ -512,29 +533,31 @@ function programar() {
       tocar('rhodes', raiz, t, dPaso * (i === 0 ? 7 : 5), 2.2 * fuerza, filtro)
     }
 
-    // melodía: 16 corcheas repartidas en 2 compases
-    if (parte.melodia && i % 2 === 0) {
+    // melodía: una casilla por semicorchea a lo largo de los 4 compases
+    const enVuelta = paso % PASOS
+    if (parte.melodia) {
       const mel = melodiaDeVuelta(c, vuelta, parte.melodia)
-      const m = mel[Math.floor((paso % 32) / 2)]
+      const m = mel[enVuelta]
       if (m !== null && m !== undefined) tocar(c.voz, escala[m] + 12 * (c.voz === 'campanitas' ? 1 : 0), t, dPaso * 6, 0.9 * fuerza)
     }
 
-    // contracanto: una nota aguda del acorde, suave, a mitad de compás
+    // contracanto: una nota del acorde, suave, a mitad de compás, con el mismo
+    // instrumento de la melodía (nada de campanas que aparecen de la nada)
     if (parte.contra && i === 8 && r() < 0.5 + v * 0.4) {
       const tonos = voces(acorde)
-      tocar('campanitas', tonos[1 + Math.floor(r() * 3)] + 24, t, dPaso * 8, 0.45)
+      tocar(c.voz, tonos[1 + Math.floor(r() * 3)] + 12, t, dPaso * 8, 0.4)
     }
 
     // batería
     const b = c.bateria || {}
     const redoble = parte.bateria && siguiente.bateria && ultimoCompas && i >= 12 && (vuelta % 2 === 1 || r() < v)
     if (parte.bateria) {
-      if (b.bombo?.[i]) bombo(t, parte.bateria * fuerza)
+      if (b.bombo?.[enVuelta]) bombo(t, parte.bateria * fuerza)
       if (parte.bateria === 1 && !redoble) {
-        if (b.caja?.[i]) caja(t, fuerza)
+        if (b.caja?.[enVuelta]) caja(t, fuerza)
         else if ((i === 7 || i === 15) && r() < v * 0.35) caja(t, 0.25) // nota fantasma
       }
-      if (b.platillo?.[i] && r() > v * 0.12) platillo(t, (i % 4 === 0 ? 1 : 0.6) * fuerza)
+      if (b.platillo?.[enVuelta] && r() > v * 0.12) platillo(t, (i % 4 === 0 ? 1 : 0.6) * fuerza)
       if (i === 14 && compas % 2 === 1 && r() < v * 0.5) platilloAbierto(t, fuerza)
     }
     if (redoble) {
@@ -691,6 +714,21 @@ export function apartarMusica(si) {
 export function musicaEscena(escena) {
   escenaActual = escena
   actualizar()
+}
+
+// Una nota suelta para oír lo que pones en el compositor (aunque no esté sonando nada).
+export function sonarNota(instrumento, midi) {
+  const ctx = contextoAudio()
+  if (!ctx || estaSilenciado()) return
+  if (sonando) {
+    tocar(instrumento, midi, ctx.currentTime + 0.01, 0.5, 0.9)
+    return
+  }
+  const g = ctx.createGain()
+  g.gain.value = Math.max(0.15, volumen) * REFUERZO
+  g.connect(ctx.destination)
+  tocar(instrumento, midi, ctx.currentTime + 0.01, 0.5, 0.9, g)
+  setTimeout(() => g.disconnect(), 2000)
 }
 
 // ---------------------------------------------------------------- escuchar desde Ajustes

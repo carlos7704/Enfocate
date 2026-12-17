@@ -1427,5 +1427,17 @@
   "La canción completa pasa por estas partes. Clic en una para repetirla en bucle.": "पूरा गाना इन हिस्सों से गुज़रता है। किसी एक पर क्लिक करके उसे लूप करो।",
   "Con más variación, cada vuelta improvisa alrededor de tu melodía, mete redobles, notas fantasma y toques humanos. En 0 % suena exacto a lo que escribiste.": "ज़्यादा बदलाव पर हर चक्र तुम्हारी धुन के आसपास सुधार करता है और फ़िल, घोस्ट नोट्स और इंसानी स्पर्श जोड़ता है। 0% पर यह बिल्कुल वही बजाता है जो तुमने लिखा।",
   "Compón tus propias canciones lo-fi: acordes, batería, melodía, instrumentos y variaciones. Se desbloquea con «Tu música» en la tienda (nivel 2).": "अपने खुद के लो-फ़ाई गाने बनाओ: कॉर्ड, ड्रम, धुन, वाद्य और बदलाव। दुकान में «तुम्हारा संगीत» से खुलता है (स्तर 2)।",
-  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "अपना खुद का लो-फ़ाई संगीत बनाओ: कॉर्ड, ड्रम, धुन, वाद्य और बदलाव"
+  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "अपना खुद का लो-फ़ाई संगीत बनाओ: कॉर्ड, ड्रम, धुन, वाद्य और बदलाव",
+  "Acordes": "कॉर्ड",
+  "Batería": "ड्रम",
+  "Borrar batería": "ड्रम साफ़ करो",
+  "Borrar melodía": "धुन साफ़ करो",
+  "Clic para poner o quitar. Mantén presionado y arrastra para pintar varias casillas. Las líneas gruesas separan los compases.": "जोड़ने या हटाने के लिए क्लिक करो। कई खाने भरने के लिए दबाकर खींचो। मोटी रेखाएँ बार अलग करती हैं।",
+  "Compás {n}": "बार {n}",
+  "Copiar compás 1 a los demás": "बार 1 बाकी में कॉपी करो",
+  "Cómo suena": "कैसा सुनाई देता है",
+  "Melodía": "धुन",
+  "Nota del acorde {n}": "कॉर्ड {n} का सुर",
+  "Tipo del acorde {n}": "कॉर्ड {n} का प्रकार",
+  "Volver": "वापस"
 }

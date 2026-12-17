@@ -1427,5 +1427,17 @@
   "La canción completa pasa por estas partes. Clic en una para repetirla en bucle.": "The full song goes through these sections. Click one to loop it.",
   "Con más variación, cada vuelta improvisa alrededor de tu melodía, mete redobles, notas fantasma y toques humanos. En 0 % suena exacto a lo que escribiste.": "With more variation, each loop improvises around your melody and adds fills, ghost notes and human touches. At 0% it plays exactly what you wrote.",
   "Compón tus propias canciones lo-fi: acordes, batería, melodía, instrumentos y variaciones. Se desbloquea con «Tu música» en la tienda (nivel 2).": "Compose your own lo-fi songs: chords, drums, melody, instruments and variations. Unlock it with «Your music» in the shop (level 2).",
-  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "Compose your own lo-fi music: chords, drums, melody, instruments and variations"
+  "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y variaciones": "Compose your own lo-fi music: chords, drums, melody, instruments and variations",
+  "Acordes": "Chords",
+  "Batería": "Drums",
+  "Borrar batería": "Clear drums",
+  "Borrar melodía": "Clear melody",
+  "Clic para poner o quitar. Mantén presionado y arrastra para pintar varias casillas. Las líneas gruesas separan los compases.": "Click to add or remove. Hold and drag to paint several cells. The thick lines separate the bars.",
+  "Compás {n}": "Bar {n}",
+  "Copiar compás 1 a los demás": "Copy bar 1 to the rest",
+  "Cómo suena": "How it sounds",
+  "Melodía": "Melody",
+  "Nota del acorde {n}": "Chord {n} note",
+  "Tipo del acorde {n}": "Chord {n} type",
+  "Volver": "Back"
 }
