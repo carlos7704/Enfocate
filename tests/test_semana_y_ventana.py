@@ -77,6 +77,12 @@ def test_semana_junta_lo_de_lunes_a_domingo(tmp_path):
     assert s["distractor"]["motivo"] == "celular_en_mano" and s["distractor"]["veces"] == 2
     assert s["tomates"] == {"total": 1, "limpios": 1}
     assert s["monedas"] == 90 and s["sesiones"] == 3
+    lista = db.crear_lista("Escuela", datetime(2026, 12, 14, 8, 0))
+    for i, texto in enumerate(["Leer cap 3", "Tarea de mate"]):
+        tid = db.agregar_tarea(lista, texto, 25, datetime(2026, 12, 14, 8, 0))
+        db.anotar_hito(f"tarea:{tid}:2026-12-1{5 + i}", "tarea", datetime(2026, 12, 15 + i, 9, 0))
+    t = c.semana(0)["tachados"]
+    assert t["tareas"] == 2 and t["nombres"] == ["Tarea de mate", "Leer cap 3"]
     pasada = c.semana(1)
     assert pasada["desde"] == "2026-12-07" and pasada["completa"] and pasada["minutos"] == 40
 

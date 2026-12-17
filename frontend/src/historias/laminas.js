@@ -274,33 +274,115 @@ export function armarLaminas(s) {
     })
   }
 
-  // 7. Pendientes tachados: una palomita por cada uno.
+  // 7. Pendientes tachados: una hoja de cuaderno con tus pendientes. Un lápiz baja,
+  // tacha cada renglón (rayón + palomita + el contador sube) y al final cae un sello
+  // de «¡Hecho!» que sacude la hoja.
   if (s.tachados.tareas || s.tachados.pasos || s.proyecto) {
-    const n = Math.min(10, s.tachados.tareas)
+    const nombres = (s.tachados.nombres || []).slice(0, 5)
+    const filas = nombres.length ? nombres : Array.from({ length: Math.min(5, s.tachados.tareas) }, () => null)
+    const n = filas.length
+    const total = s.tachados.tareas
+    const mas = Math.max(0, total - n)
+    const A = (i) => 1.5 + i * 0.75 // cuándo empieza a tachar el renglón i (pulsos)
+    const sello = n ? A(n - 1) + 1 : 1.5
     const detalle = [s.tachados.pasos ? tr('y {n} pasos', { n: s.tachados.pasos }) : '', s.proyecto ? tr('Le diste más tiempo a «{x}»', { x: s.proyecto.nombre }) : '']
       .filter(Boolean)
       .join(' · ')
+    const anchos = [180, 230, 150, 210, 170]
     L.push({
       color: 'azul',
       forma: 'tachados',
-      html: (k) =>
-        `<div class="h-k">${esc(tr('Pendientes tachados'))}</div><div class="h-v">${k.reelHTML(String(s.tachados.tareas))}</div>` +
-        `<div class="h-palomitas">${Array.from({ length: n }, () => `<div>${sprite('palomita', 3)}</div>`).join('')}</div>${detalle ? `<div class="h-s">${esc(detalle)}</div>` : ''}`,
+      html: () =>
+        `<div class="h-k">${esc(tr('Pendientes tachados'))}</div><div class="h-v h-cuenta-tachados">0</div>` +
+        `<div class="h-hoja">${filas
+          .map(
+            (f, i) =>
+              `<div class="h-fila"><i class="h-casilla"></i><span class="h-check">${sprite('palomita', 2)}</span>` +
+              (f ? `<span class="h-texto">${esc(f)}</span>` : `<span class="h-texto h-garabato" style="width:${anchos[i]}px"></span>`) +
+              `<b class="h-tacho"></b></div>`,
+          )
+          .join('')}${mas ? `<div class="h-fila h-mas">${esc(tr('y {n} más', { n: mas }))}</div>` : ''}` +
+        `<div class="h-lapiz">${sprite('lapiz', 3)}</div><div class="h-sello">${esc(tr('¡Hecho!'))}</div></div>` +
+        (detalle ? `<div class="h-s">${esc(detalle)}</div>` : ''),
       sonidos(k, b, d) {
-        this.plan = k.reelPlan(String(s.tachados.tareas), 0.5, 1.5)
-        k.reelSonidos(this.plan, b, d)
-        for (let i = 0; i < n; i++) k.FX.pop(b + (3 + i * 0.25) * k.B, d, i)
+        k.FX.brilla(b + 1 * k.B, d, 0)
+        filas.forEach((_, i) => {
+          k.FX.tacha(b + A(i) * k.B, d)
+          k.FX.pop(b + (A(i) + 0.5) * k.B, d, i)
+          k.FX.clack(b + (A(i) + 0.5) * k.B, d)
+        })
+        if (mas) for (let i = 0; i < Math.min(mas, 8); i++) k.FX.tic(b + (sello - 0.5 + i * 0.0625) * k.B, d, i / 8)
+        k.FX.golpe(b + sello * k.B, d)
+        k.FX.acorde(b + sello * k.B, d)
+        k.FX.ding(b + (sello + 0.25) * k.B, d)
       },
       dibuja(k, t) {
         k.entra(k.q('.h-k'), t, 0)
-        k.entra(k.q('.h-v'), t, 0.5, 60)
-        k.reelDibuja(k.q('.h-v'), this.plan, t)
-        k.qa('.h-palomitas > div').forEach((el, i) => {
-          const a = 3 + i * 0.25
-          el.style.visibility = t < a ? 'hidden' : 'visible'
-          el.style.transform = k.reducido ? '' : `scale(${bo(seg(t, a, 0.75))})`
+        const hoja = k.q('.h-hoja')
+        k.entra(hoja, t, 0.25, 60)
+        // Sacudida de 4 px en 4 px cuando cae el sello.
+        if (!k.reducido && t >= sello && t < sello + 0.4) hoja.style.transform += ` translate(${[4, -4, 4, -4, 0][Math.floor(seg(t, sello, 0.4) * 5)]}px, ${[4, 0, -4, 0, 0][Math.floor(seg(t, sello, 0.4) * 5)]}px)`
+
+        // El contador sube con cada palomita y salta al total con el sello.
+        const hechas = filas.filter((_, i) => t >= A(i) + 0.5).length
+        const v = k.q('.h-cuenta-tachados')
+        const valor = t >= sello ? total : hechas
+        const ultimo = t >= sello ? sello : hechas ? A(hechas - 1) + 0.5 : -9
+        v.textContent = String(valor)
+        k.entra(v, t, 0.5, 40)
+        if (!k.reducido && t - ultimo < 0.5) v.style.transform = `scale(${1 + 0.3 * (1 - eo(seg(t, ultimo, 0.5)))})`
+
+        const filasEl = k.qa('.h-fila:not(.h-mas)')
+        const punto = (i, p) => {
+          // dónde va la punta del lápiz en el renglón i (p = 0 inicio, 1 final del texto)
+          const fila = filasEl[i]
+          const txt = fila.querySelector('.h-texto')
+          const x = fila.offsetLeft + txt.offsetLeft + Math.min(txt.offsetWidth, fila.offsetWidth - txt.offsetLeft) * p
+          return [x, fila.offsetTop + fila.offsetHeight / 2]
+        }
+        filasEl.forEach((fila, i) => {
+          const txt = fila.querySelector('.h-texto')
+          const raya = fila.querySelector('.h-tacho')
+          raya.style.left = `${txt.offsetLeft - 4}px`
+          raya.style.width = `${Math.min(txt.offsetWidth, fila.offsetWidth - txt.offsetLeft) + 8}px`
+          const p = k.reducido ? (t >= A(i) ? 1 : 0) : Math.round(cl(seg(t, A(i), 0.5)) * 16) / 16
+          raya.style.transform = `scaleX(${p})`
+          txt.classList.toggle('tachado', t >= A(i) + 0.5)
+          const ch = fila.querySelector('.h-check')
+          ch.style.transform = `scale(${t < A(i) + 0.5 ? 0 : k.reducido ? 1 : bo(seg(t, A(i) + 0.5, 0.6))})`
         })
-        k.entra(k.q('.h-s'), t, 6)
+        k.entra(k.q('.h-mas'), t, sello - 0.5, 20)
+
+        // El lápiz: baja al primer renglón, tacha, salta al siguiente y se va.
+        const lapiz = k.q('.h-lapiz')
+        let pos = null
+        if (n && t >= 1 && t < sello + 0.5) {
+          const i = Math.min(n - 1, Math.max(0, Math.floor((t - 1.5) / 0.75)))
+          if (t < A(0)) {
+            const [x, y] = punto(0, 0)
+            const p = eo(seg(t, 1, 0.5))
+            pos = [x + 80 * (1 - p), y - 120 * (1 - p)]
+          } else if (t < A(i) + 0.5) pos = punto(i, cl(seg(t, A(i), 0.5)))
+          else if (i < n - 1) {
+            const p = sm(seg(t, A(i) + 0.5, 0.25))
+            const [x0, y0] = punto(i, 1)
+            const [x1, y1] = punto(i + 1, 0)
+            pos = [x0 + (x1 - x0) * p, y0 + (y1 - y0) * p - Math.sin(p * Math.PI) * 24]
+          } else {
+            const [x, y] = punto(n - 1, 1)
+            const p = eo(seg(t, A(n - 1) + 0.5, 0.75))
+            pos = [x + 120 * p, y - 160 * p]
+          }
+        }
+        lapiz.style.visibility = pos ? 'visible' : 'hidden'
+        if (pos) lapiz.style.transform = `translate(${Math.round(pos[0] / 4) * 4}px, ${Math.round((pos[1] - 46) / 4) * 4}px)`
+
+        // El sello cae grande y se asienta.
+        const se = k.q('.h-sello')
+        se.style.visibility = t < sello ? 'hidden' : 'visible'
+        se.style.transform = k.reducido ? '' : `scale(${1 + 1.4 * (1 - eo(seg(t, sello, 0.35)))})`
+        if (t >= sello) k.confeti(sello)
+        k.entra(k.q('.h-s'), t, sello + 0.75)
       },
     })
   }

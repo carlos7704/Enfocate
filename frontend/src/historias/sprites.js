@@ -19,6 +19,7 @@ export const ICONOS = {
   sol: ['......k..k......', '.k...kYkkYk...k.', 'kYk...k..k...kYk', '.kk..kkkkkk..kk.', '....kYYyyyyk....', '...kYyyyyyydk...', '.kkYyyyyyyyydkk.', 'kYkYyyyyyyyydkYk', 'kYkYyyyyyyyydkYk', '.kkyyyyyyyyydkk.', '...kyyyyyyddk...', '....kddddddk....', '.kk..kkkkkk..kk.', 'kYk...k..k...kYk', '.k...kYkkYk...k.', '......k..k......'],
   trofeo: ['..kkkkkkkkkkkk..', 'kkkYYyyyyyyydkkk', 'kYkYyyyyyyyydkdk', 'kYkYyyyyyyyydkdk', '.kkYyyyyyyyydkk.', '...kyyyyyyyydk..', '....kyyyyyydk...', '.....kyyyydk....', '......kyydk.....', '.......kdk......', '.......kdk......', '.....kkyydkk....', '....kYyyyyydk...', '...kkkkkkkkkkk..', '...kWWWWWWWWWk..', '...kkkkkkkkkkk..'],
   palomita: ['................', '............kkk.', '...........kwwk.', '..........kwwk..', '.........kwwk...', '.kkk....kwwk....', 'kwwwk..kwwk.....', '.kwwwkkwwk......', '..kwwwwwk.......', '...kwwwk........', '....kkk.........', '................', '................', '................', '................', '................'],
+  lapiz: ['............kkk.', '...........kpprk', '..........kpprk.', '.........kwWWk..', '........kwWWk...', '.......kYydk....', '......kYydk.....', '.....kYydk......', '....kYydk.......', '...kYydk........', '..kYydk.........', '.kYYdk..........', 'kYYdk...........', 'kkkk............', 'kk..............', 'k...............'],
   flecha: ['....k....', '...kwk...', '..kwwwk..', '.kwwwwwk.', 'kwwwwwwwk', 'kkkwwwkkk', '..kwwwk..', '..kwwwk..', '..kkkkk..'],
   chispa: ['..k..', '.kwk.', 'kwYwk', '.kwk.', '..k..'],
 }

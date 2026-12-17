@@ -2825,6 +2825,15 @@ class Controlador:
                 distractor = {"motivo": m, "nombre": NOMBRES_DISTRACCION.get(m, m), "veces": n}
 
             hitos = [h for h in self.db.hitos() if en_semana(h["momento"])]
+            # Nombres de los últimos pendientes tachados (para la lámina de las historias).
+            nombres_tachados: list[str] = []
+            for h in sorted(hitos, key=lambda h: h["momento"], reverse=True):
+                if h["tipo"] != "tarea" or len(nombres_tachados) >= 5:
+                    continue
+                partes = h["clave"].split(":")
+                tarea = self.db.tarea(int(partes[1])) if len(partes) > 1 and partes[1].isdigit() else None
+                if tarea and tarea["texto"] not in nombres_tachados:
+                    nombres_tachados.append(tarea["texto"])
             monedas = sum(m["monedas"] for m in self.db.movimientos() if m["monedas"] > 0 and en_semana(m["momento"]))
 
             fechas = self._fechas_logros()
@@ -2862,7 +2871,8 @@ class Controlador:
                 "distractor": distractor,
                 "strikes": sum(s["strikes"] or 0 for s in sesiones),
                 "tachados": {"tareas": sum(1 for h in hitos if h["tipo"] == "tarea"),
-                             "pasos": sum(1 for h in hitos if h["tipo"] == "paso")},
+                             "pasos": sum(1 for h in hitos if h["tipo"] == "paso"),
+                             "nombres": nombres_tachados},
                 "monedas": monedas,
                 "logros": logros,
                 "racha": calcular_racha(self._dias_validos(), hoy),
