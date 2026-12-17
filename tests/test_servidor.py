@@ -51,7 +51,7 @@ def test_perfil_y_meta_semanal(cliente):
     perfil = cliente.post("/api/jefe-semanal", json={"dificultad": "normal"}).json()
     assert perfil["jefe"]["dificultad"] == "normal" and perfil["jefe"]["horas"] == 6
     assert cliente.post("/api/jefe-semanal", json={"dificultad": "facil"}).status_code == 400
-    assert len(perfil["tienda"]) == 9
+    assert len(perfil["tienda"]) == 10
 
 
 def test_simulador_y_media(cliente):

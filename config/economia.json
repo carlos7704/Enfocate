@@ -188,6 +188,29 @@
       ]
     },
     {
+      "id": "musica_propia",
+      "precio": 120,
+      "limite": "permanente",
+      "nivel": 2,
+      "efecto": "Compón tu propia música lo-fi: acordes, batería, melodía, instrumentos y ambiente",
+      "_nota": "Los temas de fábrica se eligen gratis en Ajustes → Sonido. Las canciones propias viven en el navegador (localStorage musica_propias).",
+      "capacidad": 1,
+      "mejoras": [
+        {
+          "precio": 100,
+          "nivel": 3,
+          "capacidad": 3,
+          "efecto": "Espacio para 3 canciones"
+        },
+        {
+          "precio": 180,
+          "nivel": 5,
+          "capacidad": 5,
+          "efecto": "Espacio para 5 canciones"
+        }
+      ]
+    },
+    {
       "id": "skin",
       "precio": 300,
       "limite": "permanente",

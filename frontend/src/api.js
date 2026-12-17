@@ -38,6 +38,7 @@ export const ARTICULOS = {
   skin: { nombre: 'Paleta de colores', icono: '🎨', svg: 'paleta' },
   screamer_personalizado: { nombre: 'Tu screamer', icono: '👻', svg: 'fantasma' },
   temas_mascota: { nombre: 'Temas de mascota', icono: '🐾', svg: 'paleta' },
+  musica_propia: { nombre: 'Tu música', icono: '🎵', svg: 'nota' },
 }
 
 export const DESGLOSE = {

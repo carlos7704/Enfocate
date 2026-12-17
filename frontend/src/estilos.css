@@ -2272,3 +2272,30 @@ main:has(> .vista-animada > .pendientes-vista .en-tablero) { padding-bottom: 18p
 .agregar-carta { flex: 0 0 auto; }
 .columna-nueva, .con-panel .columna-nueva { display: block; flex: 0 0 132px; }
 .columna-nueva button { white-space: nowrap; }
+
+/* ---------- Ajustes → Música: temas y compositor ---------- */
+.lista-temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tema-musica { display: flex; gap: 6px; align-items: stretch; }
+.tema-musica .tema-elegir { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-transform: none; letter-spacing: 0; text-align: left; padding: 10px 12px; --b-fondo: var(--panel-2); }
+.tema-musica .tema-elegir small { font-weight: 600; color: var(--suave); font-family: var(--ui); }
+.tema-musica.activo .tema-elegir { --b-borde: var(--azul); box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul) 45%, transparent), 0 4px 0 var(--contorno); }
+.tema-musica .boton-icono { min-width: 42px; font-size: 1rem; }
+.lista-propias { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.propia { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel-2); border: 2px solid var(--contorno); border-radius: 12px; }
+.propia > span { flex: 1; min-width: 0; }
+.compositor { grid-column: 1 / -1; }
+.compositor-cabeza { display: flex; gap: 10px; margin-bottom: 14px; }
+.compositor-cabeza input { flex: 1; min-width: 0; padding: 10px 12px; color: var(--texto); }
+.compositor-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px 18px; margin: 6px 0 12px; }
+.compositor select { padding: 8px; color: var(--texto); }
+.acordes-editor { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.acorde-editor { display: flex; gap: 6px; }
+.acorde-editor select { flex: 1; min-width: 0; }
+.secuenciador { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; overflow-x: auto; }
+.fila-secuencia { display: grid; grid-template-columns: 72px repeat(16, minmax(18px, 1fr)); gap: 3px; align-items: center; }
+.etiqueta-fila { font-family: var(--pixel); font-size: 1.05rem; color: var(--suave); text-align: right; padding-right: 6px; }
+button.celda { height: 22px; padding: 0; border-radius: 5px; border-width: 2px; box-shadow: none; --b-fondo: var(--panel-2); --b-borde: var(--contorno); transition: background .08s; }
+button.celda.tiempo { --b-fondo: color-mix(in srgb, var(--panel-2), #fff 7%); }
+button.celda.puesta { --b-fondo: var(--morado); --b-borde: var(--contorno); }
+.secuenciador.bateria button.celda.puesta { --b-fondo: var(--oro); }
+button.celda:active:not(:disabled) { transform: none; }

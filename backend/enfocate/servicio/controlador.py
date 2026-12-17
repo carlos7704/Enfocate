@@ -1967,7 +1967,7 @@ class Controlador:
                 self.db.registrar_evento(self.sesion_id, ahora, "radar")
                 return respuesta
 
-            usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada", "screamer_personalizado", "temas_mascota")
+            usado_al_comprar = articulo_id not in ("congelador_racha", "skin", "tienda_personalizada", "screamer_personalizado", "temas_mascota", "musica_propia")
             self.db.agregar_movimiento(ahora, -self._precio(articulo), 0, f"compra:{articulo_id}", self.sesion_id)
             self.db.agregar_articulo(articulo_id, ahora, self.sesion_id, usado=usado_al_comprar)
             self.db.registrar_evento(self.sesion_id, ahora, "compra", articulo_id)
@@ -1997,6 +1997,8 @@ class Controlador:
                 respuesta["mensaje"] = "¡Colores desbloqueados! Personalízalos en Ajustes → Colores."
             elif articulo_id == "temas_mascota":
                 respuesta["mensaje"] = "¡Temas desbloqueados! Cámbiale los colores a tu mascota en «Mascota»."
+            elif articulo_id == "musica_propia":
+                respuesta["mensaje"] = "¡Ya puedes componer! Arma tu canción en Ajustes → Música → «Tu música»."
             elif articulo_id == "screamer_personalizado":
                 respuesta["mensaje"] = "¡Tu screamer es tuyo! Elige cómo se ve y cómo suena abajo, en «Tu screamer»."
             else:
@@ -2678,6 +2680,7 @@ class Controlador:
                 "colores_libres": self._nivel_mejora("skin") >= 1,
                 "tienda_personalizada": bool(self.db.articulos("tienda_personalizada")),
                 "screamer_personalizado": bool(self.db.articulos("screamer_personalizado")),
+                "musica_propia": bool(self.db.articulos("musica_propia")),
                 "jefe": self.jefe_semanal(hoy),
                 "modo": self.modo,
                 "tienda": tienda,

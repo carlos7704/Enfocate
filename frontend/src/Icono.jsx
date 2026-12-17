@@ -200,6 +200,16 @@ const ICONOS = {
       <circle cx="8.5" cy="15.5" r="1.7" fill="#b77cf2" />
     </>
   ),
+  nota: (
+    <>
+      <path d="M9 17.5V6.2l11-2.7v11.3" stroke="#2b2b2b" strokeWidth="2.2" fill="none" strokeLinejoin="round" />
+      <path d="M9 6.2l11-2.7v3.2L9 9.4z" fill="#2b2b2b" />
+      <ellipse cx="6.3" cy="17.8" rx="3.3" ry="2.6" fill="#b77cf2" />
+      <ellipse cx="17.3" cy="15" rx="3.3" ry="2.6" fill="#2c9df0" />
+      <ellipse cx="5.4" cy="17" rx="1.2" ry=".8" fill="#fff" opacity=".6" />
+      <ellipse cx="16.4" cy="14.2" rx="1.2" ry=".8" fill="#fff" opacity=".6" />
+    </>
+  ),
   fantasma: (
     <>
       <path d="M5 11a7 7 0 0 1 14 0v9.5l-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6-2.4-1.6L5 20.5z" fill="#f4f4f4" />

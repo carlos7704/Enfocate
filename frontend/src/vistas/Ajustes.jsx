@@ -5,7 +5,7 @@ import { aplicarPaleta, CAMPOS, guardarPaleta, leerPaleta, PALETAS } from '../te
 import { apariencia, DEFECTO, fijarApariencia, restablecerApariencia } from '../apariencia.js'
 import Icono from '../Icono.jsx'
 import { fijarMusicaHistorias, musicaHistoriasEncendida } from '../historias/motor.js'
-import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
+import AjustesMusica from './Musica.jsx'
 import { guardarAlarma, leerAlarma, SONIDOS_ALARMA, sonarAlarma } from '../alarma.js'
 import { cambiarIdioma, idioma, IDIOMAS, t, tServidor } from '../idioma.js'
 import { desplegarPasos, fijarDesplegarPasos } from '../arranque.js'
@@ -355,8 +355,6 @@ function Imagen({ valores: servidor, poner }) {
 
 function Sonido({ valores, datos, poner }) {
   const [efectos, setEfectos] = useState(volumenEfectos())
-  const [musica, setMusica] = useState(modoMusica())
-  const [volMusica, setVolMusica] = useState(volumenMusica())
   return (
     <>
       <div className="tarjeta">
@@ -374,45 +372,6 @@ function Sonido({ valores, datos, poner }) {
           }}
         />
         <small className="nota">{t('Clics, monedas, cartas y avisos. En 0 % la app queda en silencio (menos el screamer).')}</small>
-      </div>
-      <div className="tarjeta">
-        <h2>🎵 {t('Música')}</h2>
-        <div className="campo">
-          <span>{t('Cuándo suena')}</span>
-          <div className="interruptor tres">
-            {[
-              ['apagada', 'Apagada'],
-              ['sesion', 'Al estudiar'],
-              ['siempre', 'Siempre'],
-            ].map(([id, nombre]) => (
-              <button
-                key={id}
-                className={musica === id ? 'activo' : ''}
-                onClick={() => {
-                  setMusica(id)
-                  fijarModoMusica(id)
-                }}
-              >
-                {t(nombre)}
-              </button>
-            ))}
-          </div>
-          <small className="nota">{t('Al estudiar se vuelve más lenta y apagada. Se calla sola cuando te distraes o pausas, para que notes el silencio.')}</small>
-        </div>
-        {musica !== 'apagada' && (
-          <Deslizador
-            etiqueta={t('Volumen de música')}
-            valor={Math.round(volMusica * 100)}
-            min={0}
-            max={100}
-            paso={5}
-            sufijo="%"
-            cambiar={(v) => {
-              setVolMusica(v / 100)
-              fijarVolumenMusica(v / 100)
-            }}
-          />
-        )}
       </div>
       <div className="tarjeta">
         <h2>😱 {t('Screamer')}</h2>
@@ -849,6 +808,7 @@ const PESTAÑAS = [
   ['ventana', '🪟', 'Ventana'],
   ['imagen', '📺', 'Imagen'],
   ['sonido', '🔊', 'Sonido'],
+  ['musica', '🎵', 'Música'],
   ['colores', '🎨', 'Colores'],
   ['avisos', '🔔', 'Avisos'],
   ['experimento', '🧪', 'Experimento'],
@@ -915,6 +875,7 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
         {pestaña === 'pomodoro' && <Pomodoro {...props} />}
         {pestaña === 'imagen' && <Imagen {...props} />}
         {pestaña === 'sonido' && <Sonido {...props} />}
+        {pestaña === 'musica' && <AjustesMusica perfil={perfil} irATienda={irATienda} Deslizador={Deslizador} />}
         {pestaña === 'colores' && <Colores perfil={perfil} irATienda={irATienda} />}
         {pestaña === 'experimento' && <Experimento {...props} />}
         {pestaña === 'deteccion' && <Deteccion {...props} />}
@@ -923,7 +884,7 @@ export default function Ajustes({ avisar, perfil, irATienda }) {
         {pestaña === 'avisos' && <Avisos {...props} />}
       </div>
 
-      {((pestaña !== 'colores' && pestaña !== 'idioma') || hayCambios) && (
+      {((pestaña !== 'colores' && pestaña !== 'idioma' && pestaña !== 'musica') || hayCambios) && (
         <div className={`acciones barra-guardar ${hayCambios ? 'fija' : ''}`}>
           {hayCambios && <span className="nota">{t('Tienes cambios sin guardar')}</span>}
           <button className="primario" disabled={!hayCambios} onClick={() => guardar('/api/ajustes', valores)}>

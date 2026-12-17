@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { enviar, MOTIVOS, obtener } from './api.js'
 import { useServidor } from './useServidor.js'
 import { desbloquearAudio, sfx } from './sonido.js'
-import { musicaEscena } from './musica.js'
+import { musicaEscena, permitirMusicaPropia } from './musica.js'
 import { sonarAlarma } from './alarma.js'
 import { destello, letrero, sacudir } from './efectos.js'
 import { conTransicion } from './transiciones.js'
@@ -310,6 +310,8 @@ export default function App() {
       : 'juego'
 
   useEffect(() => musicaEscena(screamer ? 'susto' : escena), [escena, screamer])
+  // Tus canciones solo suenan si tienes «Tu música» (si no, suena el tema de fábrica).
+  useEffect(() => permitirMusicaPropia(perfil?.musica_propia), [perfil?.musica_propia])
   // Si cambian tus monedas o tu nivel (compras, mejoras, subir de nivel), la mascota se vuelve a leer.
   useEffect(() => { recargarMascota() }, [perfil?.saldo, perfil?.xp])
 
