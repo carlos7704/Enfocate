@@ -137,7 +137,7 @@ function empezar() {
 
 // ¿Debe sonar música en esta pantalla?
 function debeSonar(escena) {
-  if (modo === 'apagada' || estaSilenciado()) return false
+  if (apartada || modo === 'apagada' || estaSilenciado()) return false
   if (escena === 'distraido' || escena === 'pausa' || escena === 'susto') return false
   return escena === 'sesion' || escena.startsWith('descanso') || modo === 'siempre'
 }
@@ -160,6 +160,13 @@ function actualizar() {
   if (quiero === sonando) return
   if (quiero) empezar()
   else detener()
+}
+
+// Otra música (las historias de la semana) pide que esta se calle un rato.
+let apartada = false
+export function apartarMusica(si) {
+  apartada = si
+  actualizar()
 }
 
 export function musicaEscena(escena) {

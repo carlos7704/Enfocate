@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { obtener, MOTIVOS } from '../api.js'
-import { sfx } from '../sonido.js'
+import {
+  barrasHistorias,
+  detenerHistorias,
+  empezarHistorias,
+  fijarMusicaHistorias,
+  laminaHistorias,
+  logrosHistorias,
+  musicaHistoriasEncendida,
+  pausarHistorias,
+  rodarHistorias,
+} from '../historiasMusica.js'
 import { t } from '../idioma.js'
 import { RodilloEntrada } from '../Rodillo.jsx'
 
@@ -110,10 +120,49 @@ export default function SemanaHistorias({ hace = 0, alCerrar }) {
       if (k >= lam.length) return alCerrar()
       transcurrido.current = 0
       setI(k)
-      sfx('pagina')
     },
     [lam.length, alCerrar],
   )
+
+  // Música propia mientras están abiertas (la de la app se calla).
+  useEffect(() => {
+    if (!semana) return
+    empezarHistorias()
+    return detenerHistorias
+  }, [semana])
+
+  // Cada lámina suena al entrar: soplido, más energía en la música y, si trae
+  // barras o logros, una nota por cada una cuando aparece.
+  useEffect(() => {
+    const l = lam[i]
+    if (!l) return
+    laminaHistorias(i, lam.length)
+    if (l.barras) barrasHistorias(l.barras, 0.15 + 0.25, 0.07)
+    if (l.logros) logrosHistorias(l.logros.length, 0.2 + 0.15, 0.1)
+  }, [i, lam])
+
+  useEffect(() => pausarHistorias(pausa), [pausa])
+
+  const [conMusica, setConMusica] = useState(musicaHistoriasEncendida)
+
+  // El número o la palabra grande se achica si no cabe ("Miércoles", "Mercredi"…).
+  const grande = useRef(null)
+  const dentro = useRef(null)
+  useLayoutEffect(() => {
+    const caja = grande.current
+    const texto = dentro.current
+    if (!caja || !texto) return
+    const ajustar = () => {
+      caja.style.fontSize = ''
+      const hay = caja.clientWidth
+      const ocupa = texto.getBoundingClientRect().width
+      if (ocupa > hay) caja.style.fontSize = `${parseFloat(getComputedStyle(caja).fontSize) * (hay / ocupa) * 0.9}px`
+    }
+    ajustar()
+    document.fonts?.ready.then(ajustar)
+    window.addEventListener('resize', ajustar)
+    return () => window.removeEventListener('resize', ajustar)
+  }, [i, lam])
 
   // La barrita de arriba avanza sola; al llenarse pasa a la siguiente lámina.
   useEffect(() => {
@@ -169,15 +218,28 @@ export default function SemanaHistorias({ hace = 0, alCerrar }) {
               </i>
             ))}
           </div>
+          <button
+            className="historia-sonido"
+            onClick={() => {
+              fijarMusicaHistorias(!conMusica)
+              setConMusica(!conMusica)
+            }}
+            aria-label={conMusica ? t('Silenciar música') : t('Activar música')}
+            title={conMusica ? t('Silenciar música') : t('Activar música')}
+          >
+            {conMusica ? '🔊' : '🔇'}
+          </button>
           <button className="historia-cerrar" onClick={alCerrar} aria-label={t('Cerrar')}>
             ✕
           </button>
           <div className="historia-contenido" key={i}>
             <div className="historia-k">{l.k}</div>
-            <div className="historia-v">
-              {l.antes && <span className="historia-emoji">{l.antes}</span>}
-              <RodilloEntrada texto={l.v} duracion={900} />
-              {l.despues && <span className="historia-emoji">{l.despues}</span>}
+            <div className="historia-v" ref={grande}>
+              <span className="historia-v-dentro" ref={dentro}>
+                {l.antes && <span className="historia-emoji">{l.antes}</span>}
+                <RodilloEntrada texto={l.v} duracion={900} alEmpezar={rodarHistorias} />
+                {l.despues && <span className="historia-emoji">{l.despues}</span>}
+              </span>
             </div>
             {l.s && <div className="historia-s">{l.s}</div>}
             {l.barras && (

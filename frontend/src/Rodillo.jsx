@@ -81,9 +81,17 @@ export default function Rodillo({ valor, duracion = 520, sonido = true }) {
 // scroll), ruedan hasta su valor, una cifra tras otra. Sirve con cualquier texto:
 // "3 h 00 min", "77%", "1.7"… (solo giran las cifras). Sin tic para no saturar.
 const ceros = (texto) => String(texto).replace(/[0-9]/g, '0')
-export function RodilloEntrada({ texto, retraso = 0, duracion = 1100 }) {
+export function RodilloEntrada({ texto, retraso = 0, duracion = 1100, alEmpezar }) {
   const ref = useRef(null)
   const visto = useRetrasado(useVisto(ref), retraso)
+  const avisado = useRef(false)
+  useEffect(() => {
+    if (!visto || avisado.current || !alEmpezar) return
+    avisado.current = true
+    // Cuánto tarda en pararse la última cifra (cada cifra para 110 ms después).
+    const cifras = (String(texto).match(/[0-9]/g) || []).length
+    alEmpezar(cifras ? duracion + (cifras - 1) * 110 : 0)
+  }, [visto, alEmpezar, texto, duracion])
   return (
     <span ref={ref} className="rodillo-entrada">
       <RodilloTexto texto={visto ? texto : ceros(texto)} duracion={duracion} sonido={false} />

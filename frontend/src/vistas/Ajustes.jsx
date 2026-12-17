@@ -4,6 +4,7 @@ import { fijarVolumenEfectos, sfx, volumenEfectos } from '../sonido.js'
 import { aplicarPaleta, CAMPOS, guardarPaleta, leerPaleta, PALETAS } from '../temas.js'
 import { apariencia, DEFECTO, fijarApariencia, restablecerApariencia } from '../apariencia.js'
 import Icono from '../Icono.jsx'
+import { fijarMusicaHistorias, musicaHistoriasEncendida } from '../historiasMusica.js'
 import { fijarModoMusica, fijarVolumenMusica, modoMusica, volumenMusica } from '../musica.js'
 import { guardarAlarma, leerAlarma, SONIDOS_ALARMA, sonarAlarma } from '../alarma.js'
 import { cambiarIdioma, idioma, IDIOMAS, t, tServidor } from '../idioma.js'
@@ -724,6 +725,7 @@ function Avisos({ valores, poner }) {
   const [p, setP] = useState(preferenciasAvisos)
   const [historial, setHistorial] = useState(historialAvisos)
   const [auto, setAuto] = useState(() => localStorage.getItem('historias_auto') !== '0')
+  const [musicaHist, setMusicaHist] = useState(musicaHistoriasEncendida)
   const cambiar = (cambios) => {
     fijarPreferenciasAvisos(cambios)
     setP(preferenciasAvisos())
@@ -777,6 +779,18 @@ function Avisos({ valores, poner }) {
             si={t('Sí')}
           />
           <small className="nota">{t('El primer día que abres la app en una semana nueva, te enseña cómo te fue la anterior. También está en Métricas.')}</small>
+        </div>
+        <div className="campo">
+          <span>{t('Música y sonidos en las historias')}</span>
+          <Interruptor
+            encendido={musicaHist}
+            cambiar={(si) => {
+              setMusicaHist(si)
+              fijarMusicaHistorias(si)
+            }}
+            no={t('No')}
+            si={t('Sí')}
+          />
         </div>
         <div className="acciones-mini">
           <button onClick={() => window.dispatchEvent(new CustomEvent('abrir-semana', { detail: { hace: 0 } }))}>▶ {t('Esta semana')}</button>

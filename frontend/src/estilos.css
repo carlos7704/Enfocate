@@ -2156,7 +2156,7 @@ body.sin-movimiento *, body.sin-movimiento *::before, body.sin-movimiento *::aft
 .historia-rojo { --h-color: var(--rojo); --h-osc: var(--rojo-osc); }
 .historia-naranja { --h-color: var(--naranja); --h-osc: var(--naranja-osc); }
 .historia::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000001a 0 2px, transparent 2px 5px); }
-.historia-segmentos { position: absolute; top: 12px; left: 12px; right: 52px; display: flex; gap: 5px; z-index: 2; }
+.historia-segmentos { position: absolute; top: 12px; left: 12px; right: 92px; display: flex; gap: 5px; z-index: 2; }
 .historia-segmentos i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff4d; overflow: hidden; }
 .historia-segmentos b { display: block; height: 100%; width: 0; background: #fff; }
 .historia-cerrar { position: absolute; top: 4px; right: 6px; z-index: 3; min-height: 0; width: 40px; height: 40px; padding: 0; background: none; border: none; box-shadow: none; color: #fff; font-size: 1.3rem; }
@@ -2189,3 +2189,6 @@ body.sin-movimiento *, body.sin-movimiento *::before, body.sin-movimiento *::aft
 @keyframes entra-historia { from { transform: translateY(40px) scale(.94); } to { transform: none; } }
 .historia-v { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .historia-emoji { font-family: var(--ui); font-size: .62em; text-shadow: none; }
+.historia-v { width: 100%; }
+.historia-v-dentro { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+.historia-sonido { position: absolute; top: 4px; right: 46px; z-index: 3; min-height: 0; width: 40px; height: 40px; padding: 0; background: none; border: none; box-shadow: none; color: #fff; font-size: 1.15rem; }
