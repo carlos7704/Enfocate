@@ -2368,3 +2368,23 @@ button.celda.ahora:not(.puesta) { --b-fondo: color-mix(in srgb, var(--azul) 30%,
 .reproductor-controles .interruptor { flex: 0 0 auto; flex-wrap: nowrap; }
 .reproductor-controles .interruptor button { white-space: nowrap; }
 .pista-grupo > button { position: relative; z-index: 3; }
+
+/* Línea de la canción (partes como bloques, aguja que recorre todo) */
+.linea-cancion { position: relative; display: grid; grid-template-columns: repeat(var(--partes), minmax(0, 1fr)); gap: 0; border: 2px solid var(--contorno); border-radius: 10px; overflow: hidden; background: var(--panel); margin-bottom: 6px; }
+button.bloque-parte { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 6px 5px; border: 0; border-left: 2px solid var(--contorno); border-radius: 0; box-shadow: none; text-transform: none; letter-spacing: 0; text-align: left; --b-fondo: color-mix(in srgb, var(--morado) 14%, var(--panel)); }
+button.bloque-parte:first-child { border-left: 0; }
+button.bloque-parte:active:not(:disabled) { transform: none; }
+button.bloque-parte.elegida { --b-fondo: color-mix(in srgb, var(--azul) 30%, var(--panel)); box-shadow: inset 0 0 0 3px var(--azul); }
+button.bloque-parte.sonando .bloque-nombre { color: var(--oro); }
+button.bloque-parte.en-bucle { box-shadow: inset 0 0 0 3px var(--oro); }
+.bloque-nombre { font-size: .85rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bloque-nombre b { font-family: var(--pixel); font-weight: 400; opacity: .7; margin-right: 2px; }
+.mini-parte { width: 100%; height: 26px; display: block; }
+.mini-parte line { stroke: color-mix(in srgb, var(--suave) 35%, transparent); stroke-width: .3; }
+.mini-notas rect { fill: var(--morado); }
+.mini-golpes rect { fill: var(--oro); opacity: .8; }
+.aguja-cancion { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--oro); box-shadow: 0 0 10px var(--oro); pointer-events: none; z-index: 2; }
+.seguir { display: flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
+.seguir input { width: 18px; height: 18px; accent-color: var(--azul); }
+.pista .aguja.otra { opacity: .45 !important; background: transparent; border-left: 3px dashed var(--oro); box-shadow: none; }
+.reproductor-controles label.seguir { flex-direction: row; white-space: nowrap; margin: 0; }

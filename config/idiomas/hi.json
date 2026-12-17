@@ -1466,5 +1466,7 @@
   "Toda la canción": "पूरा गाना",
   "Toque humano": "इंसानी स्पर्श",
   "Toque humano: pequeñas imprecisiones de tiempo y fuerza, como alguien tocando de verdad (en 0 % suena exacto, como máquina). Bombeo: los acordes bajan un instante con cada bombo.": "इंसानी स्पर्श: समय और ज़ोर में छोटी-छोटी कमियाँ, जैसे कोई सच में बजा रहा हो (0% पर मशीन जैसा बिल्कुल सटीक)। पंपिंग: हर किक के साथ कॉर्ड पल भर धीमे होते हैं।",
-  "Variar melodía": "धुन बदलो"
+  "Variar melodía": "धुन बदलो",
+  "Seguir la reproducción": "चलते गाने के साथ चलो",
+  "Clic en una parte para editarla (si está sonando, la música salta ahí). Con «Seguir la reproducción» el editor cambia solo a la parte que suena.": "किसी हिस्से को बदलने के लिए उस पर क्लिक करो (अगर बज रहा है तो संगीत वहीं पहुँच जाएगा)। «चलते गाने के साथ चलो» से एडिटर खुद उस हिस्से पर जाता है जो बज रहा है।"
 }

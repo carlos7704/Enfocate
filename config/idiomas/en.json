@@ -1466,5 +1466,7 @@
   "Toda la canción": "Whole song",
   "Toque humano": "Human touch",
   "Toque humano: pequeñas imprecisiones de tiempo y fuerza, como alguien tocando de verdad (en 0 % suena exacto, como máquina). Bombeo: los acordes bajan un instante con cada bombo.": "Human touch: small timing and strength imperfections, like someone really playing (at 0% it's exact, like a machine). Pumping: the chords dip for an instant with each kick.",
-  "Variar melodía": "Vary melody"
+  "Variar melodía": "Vary melody",
+  "Seguir la reproducción": "Follow playback",
+  "Clic en una parte para editarla (si está sonando, la música salta ahí). Con «Seguir la reproducción» el editor cambia solo a la parte que suena.": "Click a section to edit it (if it's playing, the music jumps there). With «Follow playback» the editor switches by itself to the section that's playing."
 }

@@ -1466,5 +1466,7 @@
   "Toda la canción": "整首歌",
   "Toque humano": "人性化",
   "Toque humano: pequeñas imprecisiones de tiempo y fuerza, como alguien tocando de verdad (en 0 % suena exacto, como máquina). Bombeo: los acordes bajan un instante con cada bombo.": "人性化：时间和力度上的细微不精确，就像真人在弹奏（0% 时完全精确，像机器）。起伏：每次底鼓时和弦会短暂变小。",
-  "Variar melodía": "变化旋律"
+  "Variar melodía": "变化旋律",
+  "Seguir la reproducción": "跟随播放",
+  "Clic en una parte para editarla (si está sonando, la música salta ahí). Con «Seguir la reproducción» el editor cambia solo a la parte que suena.": "点一段即可编辑（如果正在播放，音乐会跳到那里）。开启「跟随播放」后，编辑器会自动切换到正在播放的段落。"
 }

@@ -1466,5 +1466,7 @@
   "Toda la canción": "Toute la chanson",
   "Toque humano": "Touche humaine",
   "Toque humano: pequeñas imprecisiones de tiempo y fuerza, como alguien tocando de verdad (en 0 % suena exacto, como máquina). Bombeo: los acordes bajan un instante con cada bombo.": "Touche humaine : de petites imprécisions de temps et de force, comme quelqu'un qui joue vraiment (à 0 %, c'est exact, comme une machine). Pompage : les accords baissent un instant à chaque grosse caisse.",
-  "Variar melodía": "Varier la mélodie"
+  "Variar melodía": "Varier la mélodie",
+  "Seguir la reproducción": "Suivre la lecture",
+  "Clic en una parte para editarla (si está sonando, la música salta ahí). Con «Seguir la reproducción» el editor cambia solo a la parte que suena.": "Clique sur une partie pour la modifier (si la musique joue, elle saute là). Avec «Suivre la lecture», l'éditeur passe tout seul à la partie qui joue."
 }

@@ -27,6 +27,7 @@ import {
   parteVacia,
   PIEZAS,
   posicionMusica,
+  saltarAParte,
   sonarNota,
   probarCancion,
   RITMOS_ACORDE,
@@ -278,6 +279,8 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
   const [c, setC] = useState(inicial)
   const [sel, setSel] = useState(1) // parte que estás editando
   const [bucle, setBucle] = useState(false) // repetir solo la parte que editas
+  const [seguir, setSeguir] = useState(() => localStorage.getItem('musica_seguir') !== '0') // el editor va a la parte que suena
+  const suena = useParte(sonando)
   const pintura = useRef(null)
   const notas = notasMelodia(c)
   const parte = c.partes[Math.min(sel, c.partes.length - 1)]
@@ -292,6 +295,20 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
     }
   }, [])
   useEffect(() => fijarParte(bucle ? indice : null), [bucle, indice])
+  // Seguir la reproducción (como en los programas de música): al cambiar de parte, el editor la abre.
+  const parteSonando = suena && suena.cancion === c.id ? suena.parte : -1
+  useEffect(() => {
+    if (seguir && !bucle && parteSonando >= 0) setSel(parteSonando)
+  }, [seguir, bucle, parteSonando])
+  function cambiarSeguir(si) {
+    setSeguir(si)
+    localStorage.setItem('musica_seguir', si ? '1' : '0')
+  }
+  // Clic en una parte: se abre para editar y, si está sonando, la música salta ahí.
+  function elegirParte(k) {
+    setSel(k)
+    if (sonando && !bucle) saltarAParte(k)
+  }
 
   function cambiar(cambios) {
     setC((antes) => {
@@ -392,10 +409,14 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
         comoEstudio={comoEstudio}
         cambiarComoEstudio={cambiarComoEstudio}
         sel={indice}
-        setSel={setSel}
+        elegirParte={elegirParte}
         bucle={bucle}
         setBucle={setBucle}
+        seguir={seguir}
+        cambiarSeguir={cambiarSeguir}
+        suena={parteSonando}
         nombreParte={nombreParte}
+        notas={notas}
       />
       <div className="parte-herramientas">
         <span className="parte-titulo">
@@ -591,7 +612,7 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
 }
 
 // La aguja dorada: se mueve cada cuadro con el reloj del audio, sin redibujar la pista.
-// Solo se ve cuando suena la parte que estás editando.
+// Siempre se ve mientras suena; tenue si suena otra parte distinta a la que editas.
 function Aguja({ c, sonando, indice }) {
   const aguja = useRef(null)
   useEffect(() => {
@@ -600,9 +621,11 @@ function Aguja({ c, sonando, indice }) {
     const mover = () => {
       const p = posicionMusica()
       if (aguja.current) {
-        const activa = p && p.cancion === c.id && p.parte === indice
+        const activa = p && p.cancion === c.id
         aguja.current.style.setProperty('--x', activa ? p.fraccion : 0)
         aguja.current.style.opacity = activa ? 1 : 0
+        // Si suena otra parte, la aguja se ve tenue y punteada (marca el tiempo, no tus casillas).
+        aguja.current.classList.toggle('otra', !!activa && p.parte !== indice)
       }
       cuadro = requestAnimationFrame(mover)
     }
@@ -638,11 +661,27 @@ function useParte(activo) {
   return estado
 }
 
-// Reproductor: ▶/■, cómo suena al estudiar y la fila de partes. Clic en una parte
-// la abre para editarla; «Repetir esta parte» deja sonando solo esa.
-function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel, setSel, bucle, setBucle, nombreParte }) {
-  const pos = useParte(sonando)
-  const suena = pos && pos.cancion === c.id ? pos.parte : -1
+// Reproductor como en los programas de música: arriba los controles y abajo la
+// LÍNEA DE LA CANCIÓN, con cada parte como un bloque (con un dibujito de sus notas)
+// y una aguja que recorre la canción completa sin perderse nunca.
+function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel, elegirParte, bucle, setBucle, seguir, cambiarSeguir, suena, nombreParte }) {
+  const aguja = useRef(null)
+  const n = c.partes.length
+  useEffect(() => {
+    if (!sonando) return
+    let cuadro
+    const mover = () => {
+      const p = posicionMusica()
+      if (aguja.current) {
+        const activa = p && p.cancion === c.id
+        aguja.current.style.left = activa ? `${((p.parte + p.fraccion) / n) * 100}%` : '0%'
+        aguja.current.style.opacity = activa ? 1 : 0
+      }
+      cuadro = requestAnimationFrame(mover)
+    }
+    cuadro = requestAnimationFrame(mover)
+    return () => cancelAnimationFrame(cuadro)
+  }, [sonando, c.id, n])
   return (
     <div className="reproductor">
       <div className="reproductor-controles">
@@ -657,6 +696,10 @@ function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel
             ⟲ {t('Solo esta parte')}
           </button>
         </div>
+        <label className="seguir">
+          <input type="checkbox" checked={seguir} onChange={(e) => cambiarSeguir(e.target.checked)} />
+          {t('Seguir la reproducción')}
+        </label>
         <div className="interruptor">
           <button className={comoEstudio ? '' : 'activo'} onClick={() => cambiarComoEstudio(false)}>
             {t('Normal')}
@@ -666,21 +709,46 @@ function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel
           </button>
         </div>
       </div>
-      <div className="partes" role="tablist" aria-label={t('Partes de la canción')}>
+      <div className="linea-cancion" role="tablist" aria-label={t('Partes de la canción')} style={{ '--partes': n }}>
         {c.partes.map((p, k) => (
           <button
             key={p.id}
             role="tab"
             aria-selected={k === sel}
-            className={`parte ${k === sel ? 'elegida' : ''} ${k === suena ? 'sonando' : ''}`}
-            onClick={() => setSel(k)}
+            className={`bloque-parte ${k === sel ? 'elegida' : ''} ${k === suena ? 'sonando' : ''} ${bucle && k === sel ? 'en-bucle' : ''}`}
+            onClick={() => elegirParte(k)}
           >
-            <span className="parte-num">{k + 1}</span> {nombreParte(p)}
-            {k === suena && <i className="parte-suena">♪</i>}
+            <span className="bloque-nombre">
+              <b>{k + 1}</b> {nombreParte(p)}
+              {bucle && k === sel && ' ⟲'}
+            </span>
+            <MiniParte p={p} />
           </button>
         ))}
+        {sonando && <span className="aguja-cancion" ref={aguja} />}
       </div>
-      <small className="nota">{t('La canción toca las partes de izquierda a derecha y vuelve a empezar. Clic en una para editarla; la que suena lleva ♪.')}</small>
+      <small className="nota">
+        {t('Clic en una parte para editarla (si está sonando, la música salta ahí). Con «Seguir la reproducción» el editor cambia solo a la parte que suena.')}
+      </small>
     </div>
+  )
+}
+
+// Dibujito de una parte (como los clips de un programa de música): notas arriba, batería abajo.
+function MiniParte({ p }) {
+  const notas = []
+  p.melodia.forEach((m, k) => m !== null && notas.push(<rect key={'m' + k} x={k} y={7 - m} width="1.6" height="1" />))
+  const golpes = []
+  p.bateria.bombo.forEach((x, k) => x && golpes.push(<rect key={'b' + k} x={k} y="11" width="1" height="1.5" />))
+  p.bateria.caja.forEach((x, k) => x && golpes.push(<rect key={'c' + k} x={k} y="9.5" width="1" height="1.2" />))
+  return (
+    <svg className="mini-parte" viewBox="0 0 64 13" preserveAspectRatio="none" aria-hidden="true">
+      {[16, 32, 48].map((x) => (
+        <line key={x} x1={x} x2={x} y1="0" y2="13" />
+      ))}
+      <g className="mini-notas">{notas}</g>
+      <g className="mini-golpes">{golpes}</g>
+      {!p.acordes && <text x="1" y="6">·</text>}
+    </svg>
   )
 }

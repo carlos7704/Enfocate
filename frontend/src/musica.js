@@ -520,6 +520,20 @@ export function fijarParte(indice) {
   parteFija = Number.isInteger(indice) ? indice : null
 }
 
+// Clic en una parte de la línea de la canción: la reproducción salta a su inicio.
+export function saltarAParte(indice) {
+  const c = cancionActual
+  const ctx = contextoAudio()
+  if (!sonando || !c?.partes?.length || !ctx) return
+  const n = c.partes.length
+  const vuelta = Math.floor(paso / PASOS)
+  const base = vuelta - (vuelta % n) // inicio de esta pasada por la canción
+  paso = (base + indice + (indice <= vuelta % n ? n : 0)) * PASOS
+  if (indice === vuelta % n) paso = (base + indice) * PASOS // la misma parte: vuelve a su inicio
+  siguienteTiempo = ctx.currentTime + 0.05
+  marcas = []
+}
+
 // Lo que sonó y cuándo, para dibujar la aguja del reproductor.
 let marcas = []
 export function posicionMusica() {
@@ -537,6 +551,7 @@ export function posicionMusica() {
     fraccion: (enVuelta + Math.min(1, (ahora - actual.t) / actual.d)) / PASOS,
     vuelta: Math.floor(actual.paso / PASOS),
     parte: actual.parte,
+    partes: cancionActual.partes?.length || 1,
     cancion: cancionActual.id,
   }
 }
