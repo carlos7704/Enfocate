@@ -987,7 +987,7 @@ export default function Pendientes({ avisar, accion }) {
   )
 
   return (
-    <div className={`pendientes-vista ${elegida ? 'con-panel' : ''}`} onClick={() => setElegidaId(null)}>
+    <div className={`pendientes-vista ${elegida ? 'con-panel' : ''} ${vista !== 'hoy' && vista !== 'habitos' ? 'viendo-lista' : ''}`} onClick={() => setElegidaId(null)}>
       <aside className="tarjeta listas-lado" onClick={(e) => e.stopPropagation()}>
         <nav>
           {botonLista('hoy', <><span>☀ {tr('Hoy')}</span><b>{hoy.pendientes.length}</b></>, vista === 'hoy', 'boton-hoy')}
@@ -1037,7 +1037,7 @@ export default function Pendientes({ avisar, accion }) {
         ) : vista === 'habitos' ? (
           <Habitos datos={habitos} cambiar={cambiarHabitos} />
         ) : (
-          <section className="tarjeta pendientes" onClick={(e) => e.stopPropagation()}>
+          <section className={`tarjeta pendientes ${enTablero ? 'en-tablero' : ''}`} onClick={(e) => e.stopPropagation()}>
             <div className="pendientes-cabeza">
               {renombrando ? (
                 <CampoQueGuarda

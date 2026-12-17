@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sfx } from '../sonido.js'
 import { celebrarTarea } from '../efectos.js'
 import { modoSesion } from '../arranque.js'
@@ -10,6 +10,54 @@ import { t as tr } from '../idioma.js'
 
 const LIMITES = [null, 1, 2, 3, 5]
 const HECHAS_A_LA_VISTA = 8
+const MIN_ALTO = 420
+
+// Como en Trello: el tablero ocupa hasta el fondo de la ventana, cada columna se desplaza
+// por dentro y la rueda del mouse sobre el fondo del tablero lo mueve de lado.
+function useTableroAlto(deps) {
+  const caja = useRef(null)
+  const [alto, setAlto] = useState(null)
+  useLayoutEffect(() => {
+    const medir = () => {
+      const el = caja.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const seccion = el.closest('.pendientes')
+      const debajo = seccion ? Math.max(0, seccion.getBoundingClientRect().bottom - r.bottom) : 0
+      const arriba = r.top + window.scrollY
+      setAlto(Math.max(MIN_ALTO, Math.floor(window.innerHeight - arriba - debajo - 22)))
+    }
+    medir()
+    // La vista entra con una animación que la mueve un poco: se mide otra vez al terminar.
+    const otra = setTimeout(medir, 600)
+    window.addEventListener('resize', medir)
+    // Si lo de arriba o abajo cambia de alto (se abre el panel, se edita la meta), se mide otra vez.
+    const vigia = new ResizeObserver(() => medir())
+    for (const hermano of caja.current?.parentElement?.children || []) if (hermano !== caja.current) vigia.observe(hermano)
+    return () => {
+      clearTimeout(otra)
+      window.removeEventListener('resize', medir)
+      vigia.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  useEffect(() => {
+    const el = caja.current
+    if (!el) return
+    const rueda = (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+      if (el.scrollWidth <= el.clientWidth) return
+      // Dentro de una columna que se puede desplazar, la rueda la mueve a ella.
+      const ul = e.target.closest('.columna-tablero ul')
+      if (ul && ul.scrollHeight > ul.clientHeight + 1) return
+      e.preventDefault()
+      el.scrollLeft += e.deltaY
+    }
+    el.addEventListener('wheel', rueda, { passive: false })
+    return () => el.removeEventListener('wheel', rueda)
+  }, [])
+  return [caja, alto]
+}
 
 // Tablero de una lista: los mismos pendientes, como cartas que avanzan por columnas.
 // Soltar en Hecho la tacha; ▶ empieza la sesión y la pasa a Haciendo.
@@ -44,9 +92,10 @@ export default function Tablero({ lista, cambiar, empezar, elegidaId, alElegir }
     },
   })
   const marca = destinoDe(arrastre.sobre)
+  const [caja, alto] = useTableroAlto([lista.id, Boolean(lista.meta_info)])
 
   return (
-    <div className="tablero">
+    <div className="tablero" ref={caja} style={alto ? { height: alto } : undefined}>
       {lista.columnas.map((col) => {
         const todas = lista.tareas.filter((t) => t.columna === col.id)
         const esHecho = col.tipo === 'hecho'

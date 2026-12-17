@@ -191,7 +191,7 @@ export function CabezaMeta({ lista, cambiar }) {
   }
   const estado = estadoMeta(m)
   return (
-    <div className={`meta-lista ${estado.clase}`}>
+    <div className={`meta-lista ${estado.clase}`} title={textoRitmo(m)}>
       <div className="meta-lista-cabeza">
         <b>🎯 {nombreMeta(m)}</b>
         <span className="nota">
