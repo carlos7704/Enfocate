@@ -8,12 +8,9 @@
 //   - En el descanso del Pomodoro se abre otra vez; en su último minuto se vuelve a cerrar.
 //
 // Una canción es un objeto sencillo (ver TEMAS): tempo, acordes, batería de 16 pasos,
-// melodía de 16 corcheas e instrumentos. Para que no se sienta repetitiva, la canción
-// tiene FORMA (intro, partes A y B, un respiro sin batería) y cada vuelta cambia algo:
-// redobles al final de la vuelta, inversiones de acordes, melodía que improvisa
-// alrededor de la tuya, contracanto, bajo que camina, notas fantasma, platillo
-// abierto, pequeñas imperfecciones humanas y el "bombeo" de los acordes con el bombo.
-// Los temas de fábrica se eligen gratis en Ajustes → Sonido; con «Tu música» (tienda) puedes
+// instrumentos y PARTES (intro, A, B, respiro…) que cambian para que no se sienta
+// repetitiva. Todo lo que suena está escrito en las partes: lo que ves en el
+// compositor es exactamente lo que oyes. Los temas de fábrica se eligen gratis en Ajustes → Sonido; con «Tu música» (tienda) puedes
 // armar las tuyas con el mismo formato.
 import { alCambiarSilencio, contextoAudio, estaSilenciado } from './sonido.js'
 
@@ -131,27 +128,135 @@ const TEMAS_BASE = [
   },
 ]
 
-// Las canciones se guardan sobre los 4 compases completos (64 semicorcheas), así
-// la melodía y la batería se ven alineadas con la línea de tiempo. Las de antes
-// (melodía de 16 corcheas en 2 compases y batería de 1 compás) se estiran solas.
+// ---------------------------------------------------------------- canciones por partes
+// Una canción tiene PARTES (intro, A, B, respiro…) que suenan una tras otra y luego
+// vuelven a empezar. Cada parte guarda TODO lo que suena en sus 4 compases
+// (64 semicorcheas): su melodía, su batería (0 nada, 1 golpe fuerte, 2 golpe suave),
+// si lleva acordes, cómo va el bajo, cómo se acomodan los acordes y si termina con
+// un soplido. Nada se inventa al sonar: lo que ves en el compositor es lo que oyes.
+// Lo único que no es una casilla es el «toque humano» (pequeñas imprecisiones de
+// tiempo y fuerza) y el «bombeo» de los acordes con el bombo, y los dos son deslizadores.
 export const PASOS = 64
-export function normalizar(c) {
+export const PIEZAS = ['bombo', 'caja', 'platillo', 'abierto']
+export const BAJOS = { raiz: 'Raíz', camina: 'Camina', no: 'Calla' }
+
+const vacia = (valor) => Array(PASOS).fill(valor)
+
+export function parteVacia(nombre = 'A') {
+  return {
+    id: `p_${Math.random().toString(36).slice(2, 8)}`,
+    nombre,
+    melodia: vacia(null),
+    bateria: Object.fromEntries(PIEZAS.map((p) => [p, vacia(0)])),
+    acordes: true,
+    bajo: 'raiz',
+    acomodo: 0,
+    soplido: false,
+  }
+}
+
+export function copiarParte(p, nombre) {
+  return { ...JSON.parse(JSON.stringify(p)), id: `p_${Math.random().toString(36).slice(2, 8)}`, nombre: nombre ?? p.nombre }
+}
+
+// Azar repetible: la misma semilla siempre da lo mismo.
+function azar(semilla) {
+  let a = semilla >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// Herramientas del compositor: escriben casillas (se ven y se pueden deshacer a mano).
+export function variarMelodia(melodia, semilla = Date.now()) {
+  const r = azar(semilla)
+  const m = melodia.map((n) => {
+    if (n === null) return null
+    if (r() < 0.15) return null
+    if (r() < 0.3) return Math.max(0, Math.min(7, n + (r() < 0.5 ? -1 : 1)))
+    return n
+  })
+  for (let i = 2; i < m.length; i += 2) {
+    if (m[i] === null && m[i - 2] !== null && r() < 0.2) m[i] = Math.max(0, Math.min(7, m[i - 2] + (r() < 0.5 ? -1 : 1)))
+  }
+  return m
+}
+
+// Redoble en el último tiempo del compás 4 (casillas 61 a 64).
+export function conRedoble(bateria) {
+  const b = JSON.parse(JSON.stringify(bateria))
+  for (let k = 60; k < 64; k++) {
+    b.caja[k] = k % 2 === 0 ? 1 : 2
+    b.bombo[k] = 0
+  }
+  return b
+}
+
+// Notas fantasma (caja muy suave) y platillo abierto en los compases 2 y 4.
+export function conAdornos(bateria) {
+  const b = JSON.parse(JSON.stringify(bateria))
+  for (const compas of [1, 3]) {
+    const fantasma = compas * 16 + 7
+    if (!b.caja[fantasma]) b.caja[fantasma] = 2
+    const abierto = compas * 16 + 14
+    b.abierto[abierto] = 1
+    b.platillo[abierto] = 0
+  }
+  return b
+}
+
+// Convierte una canción de un solo patrón (como están escritos los temas) en partes.
+function crearPartes(melodia, bateria) {
+  const base = Object.fromEntries(PIEZAS.map((p) => [p, (bateria[p] || vacia(0)).map((x) => (x ? (x === 2 ? 2 : 1) : 0))]))
+  const sinBateria = Object.fromEntries(PIEZAS.map((p) => [p, vacia(0)]))
+  const parte = (nombre, cosas) => ({ ...parteVacia(nombre), ...cosas })
+  const suave = { ...base, bombo: base.bombo.map((x) => (x ? 2 : 0)), caja: vacia(0), abierto: vacia(0) }
+  return [
+    parte('Intro', { bateria: sinBateria, soplido: true }),
+    parte('A', { melodia: [...melodia], bateria: base }),
+    parte('A', { melodia: variarMelodia(melodia, 11), bateria: conRedoble(conAdornos(base)), acomodo: 1 }),
+    parte('B', { bateria: suave, bajo: 'camina', acomodo: 2 }),
+    parte('B', { melodia: variarMelodia(melodia, 23), bateria: conRedoble(base), bajo: 'camina', acomodo: 1 }),
+    parte('Respiro', { melodia: variarMelodia(melodia, 37), bateria: sinBateria, soplido: true }),
+    parte('A', { melodia: [...melodia], bateria: conAdornos(base), acomodo: 2 }),
+  ]
+}
+
+// Estira lo viejo (melodía de 16 corcheas, batería de 1 compás) a 64 casillas.
+function estirar(c) {
   let mel = c.melodia || []
   if (mel.length !== PASOS) {
-    const corcheas = Array.from({ length: 32 }, (_, k) => mel[k % mel.length] ?? null)
+    const corcheas = Array.from({ length: 32 }, (_, k) => mel[k % (mel.length || 1)] ?? null)
     mel = Array.from({ length: PASOS }, (_, k) => (k % 2 === 0 ? corcheas[k / 2] : null))
   }
   const bateria = {}
-  for (const pieza of ['bombo', 'caja', 'platillo']) {
+  for (const pieza of PIEZAS) {
     const fila = c.bateria?.[pieza] || []
-    bateria[pieza] = fila.length === PASOS ? fila : Array.from({ length: PASOS }, (_, k) => !!fila[k % (fila.length || 1)])
+    bateria[pieza] = fila.length === PASOS ? fila : Array.from({ length: PASOS }, (_, k) => (fila.length ? fila[k % fila.length] : 0))
   }
-  return { ...c, melodia: mel.map((x) => (x === undefined ? null : x)), bateria }
+  return { melodia: mel.map((x) => (x === undefined ? null : x)), bateria }
+}
+
+export function normalizar(c) {
+  const lista = c.partes?.length ? c.partes : (() => {
+    const { melodia, bateria } = estirar(c)
+    return crearPartes(melodia, bateria)
+  })()
+  const partes = lista.map((p) => ({
+    ...parteVacia(p.nombre),
+    ...p,
+    bateria: Object.fromEntries(PIEZAS.map((k) => [k, p.bateria?.[k]?.length === PASOS ? p.bateria[k] : vacia(0)])),
+  }))
+  const { melodia, bateria, variacion, ...resto } = c
+  return { ...resto, humano: c.humano ?? variacion ?? 0.5, bombeo: c.bombeo ?? 0.6, partes }
 }
 
 export const TEMAS = TEMAS_BASE.map(normalizar)
 
-// Una canción en blanco para empezar a componer (copia del primer tema).
+// Una canción nueva para empezar a componer (copia del primer tema).
 export function cancionNueva() {
   const base = JSON.parse(JSON.stringify(TEMAS[0]))
   return { ...base, id: `propia_${Date.now().toString(36)}`, nombre: '' }
@@ -336,7 +441,7 @@ function bombo(cuando, vol) {
     const gg = busTeclas.gain
     gg.cancelScheduledValues(cuando)
     gg.setValueAtTime(1, cuando)
-    gg.linearRampToValueAtTime(1 - 0.35 * vol, cuando + 0.02)
+    gg.linearRampToValueAtTime(1 - 0.55 * (cancionActual?.bombeo ?? 0.6) * Math.min(1, vol), cuando + 0.02)
     gg.setTargetAtTime(1, cuando + 0.04, 0.12)
   }
 }
@@ -409,58 +514,13 @@ export function notasMelodia(cancion) {
   return Array.from({ length: 8 }, (_, i) => raiz + pasos[i % 5] + 12 * Math.floor(i / 5))
 }
 
-// ---------------------------------------------------------------- forma de la canción
-// Cada "vuelta" es una pasada completa por los 4 acordes. Las vueltas siguen esta
-// forma y luego se repite; así la canción respira en vez de ser el mismo bucle.
-//   bateria: 0 nada · 0.5 suave (sin caja) · 1 completa
-//   melodia: 0 calla · 1 la tuya tal cual · 2 la tuya con variaciones
-//   contra: contracanto agudo · bajo: 'raiz' o 'camina'
-export const FORMA = [
-  { id: 'intro', nombre: 'Intro', bateria: 0, melodia: 0, contra: false, bajo: 'raiz' },
-  { id: 'a', nombre: 'A', bateria: 1, melodia: 1, contra: false, bajo: 'raiz' },
-  { id: 'a2', nombre: 'A', bateria: 1, melodia: 2, contra: true, bajo: 'raiz' },
-  { id: 'b', nombre: 'B', bateria: 0.5, melodia: 0, contra: true, bajo: 'camina' },
-  { id: 'b2', nombre: 'B', bateria: 1, melodia: 2, contra: false, bajo: 'camina' },
-  { id: 'respiro', nombre: 'Respiro', bateria: 0, melodia: 2, contra: true, bajo: 'raiz' },
-  { id: 'a3', nombre: 'A', bateria: 1, melodia: 1, contra: true, bajo: 'raiz' },
-]
-
-// Azar repetible: la misma vuelta siempre varía igual (suena compuesto, no aleatorio).
-function azar(semilla) {
-  let a = semilla >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-// Melodía de una vuelta: la tuya o una variación (vecinos de la escala, notas que
-// se callan y notas de paso que rellenan huecos).
-function melodiaDeVuelta(c, vuelta, modo) {
-  if (modo !== 2) return c.melodia
-  const r = azar(vuelta * 7919 + 13)
-  const v = c.variacion ?? 0.6
-  const m = c.melodia.map((n) => {
-    if (n === null || n === undefined) return null
-    if (r() < v * 0.2) return null
-    if (r() < v * 0.35) return Math.max(0, Math.min(7, n + (r() < 0.5 ? -1 : 1)))
-    return n
-  })
-  for (let i = 2; i < m.length; i += 2) {
-    if (m[i] === null && m[i - 2] !== null && r() < v * 0.3) m[i] = Math.max(0, Math.min(7, m[i - 2] + (r() < 0.5 ? -1 : 1)))
-  }
-  return m
-}
-
 // El reproductor del compositor puede dejar sonando una sola parte en bucle.
-let parteFija = null
-export function fijarParte(id) {
-  parteFija = FORMA.find((x) => x.id === id) || null
+let parteFija = null // índice de la parte o null
+export function fijarParte(indice) {
+  parteFija = Number.isInteger(indice) ? indice : null
 }
 
-// Lo que sonó y cuándo, para dibujar la línea de tiempo del reproductor.
+// Lo que sonó y cuándo, para dibujar la aguja del reproductor.
 let marcas = []
 export function posicionMusica() {
   const ctx = contextoAudio()
@@ -470,57 +530,56 @@ export function posicionMusica() {
   let actual = null
   for (const x of marcas) if (x.t <= ahora) actual = x
   if (!actual) return null
-  const pasosVuelta = 16 * cancionActual.acordes.length
-  const vuelta = Math.floor(actual.paso / pasosVuelta)
+  const enVuelta = actual.paso % PASOS
   return {
     paso: actual.paso,
-    enVuelta: actual.paso % pasosVuelta,
-    // avance suave dentro de la vuelta (0 a 1), para la aguja del reproductor
-    fraccion: ((actual.paso % pasosVuelta) + Math.min(1, (ahora - actual.t) / actual.d)) / pasosVuelta,
-    pasosVuelta,
-    vuelta,
-    parte: parteFija ? FORMA.indexOf(parteFija) : vuelta % FORMA.length,
+    enVuelta,
+    fraccion: (enVuelta + Math.min(1, (ahora - actual.t) / actual.d)) / PASOS,
+    vuelta: Math.floor(actual.paso / PASOS),
+    parte: actual.parte,
     cancion: cancionActual.id,
   }
+}
+
+function parteDe(c, vuelta) {
+  const n = c.partes.length
+  return parteFija !== null && parteFija < n ? parteFija : vuelta % n
 }
 
 function programar() {
   const ctx = contextoAudio()
   const c = cancionActual
-  if (!ctx || !c) return
+  if (!ctx || !c || !c.partes?.length) return
   const escala = notasMelodia(c)
-  const v = c.variacion ?? 0.6
+  const humano = c.humano ?? 0.5
   const n = c.acordes.length
   while (siguienteTiempo < ctx.currentTime + 0.3) {
     ritmo += (destino.ritmo - ritmo) * 0.03 // el tempo cambia despacio, sin saltos
     const dPaso = 60 / (c.bpm * ritmo) / 4 // semicorcheas
-    const i = paso % 16
-    const compas = Math.floor(paso / 16) % n
-    const vuelta = Math.floor(paso / (16 * n))
-    const parte = parteFija || FORMA[vuelta % FORMA.length]
-    const siguiente = parteFija || FORMA[(vuelta + 1) % FORMA.length]
-    const ultimoCompas = compas === n - 1
+    const enVuelta = paso % PASOS
+    const i = enVuelta % 16
+    const compas = Math.floor(enVuelta / 16) % n
+    const vuelta = Math.floor(paso / PASOS)
+    const indice = parteDe(c, vuelta)
+    const parte = c.partes[indice]
     const r = azar(paso * 31 + 7)
     const acorde = c.acordes[compas]
-    // swing + un poquito de imprecisión humana
-    const humano = (r() - 0.5) * 0.014 * v
-    const t = Math.max(siguienteTiempo, siguienteTiempo + (i % 2 === 1 ? dPaso * (c.swing || 0) : 0) + humano)
-    const fuerza = 1 - v * 0.25 + r() * v * 0.3 // velocidad de cada golpe
+    // swing + toque humano (pequeñas imprecisiones que se controlan con su deslizador)
+    const t = Math.max(siguienteTiempo, siguienteTiempo + (i % 2 === 1 ? dPaso * (c.swing || 0) : 0) + (r() - 0.5) * 0.016 * humano)
+    const fuerza = 1 - humano * 0.2 + r() * humano * 0.25
 
-    // inversiones: cada vuelta los acordes se acomodan distinto
+    // acordes, acomodados como dice la parte
     let notas = voces(acorde)
-    const inversion = vuelta % 3
-    if (inversion === 1) notas = [...notas.slice(1), notas[0] + 12]
-    if (inversion === 2) notas = [notas[3] - 12, ...notas.slice(0, 3)]
-
-    // acordes
-    if (c.ritmo === 'arpegio') {
-      if (i % 2 === 0) tocar(c.teclas, notas[[0, 2, 1, 3, 2, 1, 3, 2][i / 2]] + 12, t, dPaso * 5, 0.8 * fuerza)
-    } else if (c.ritmo === 'golpes') {
-      if (i === 0 || i === 6 || i === 10) for (const x of notas) tocar(c.teclas, x, t + r() * 0.012, dPaso * (i === 0 ? 6 : 4), 0.7 * fuerza)
-    } else if (i === 0) {
-      // rasgueo: las notas entran apenas separadas, como dedos en un piano
-      notas.forEach((x, k) => tocar(c.teclas, x, t + k * 0.012 * v, dPaso * 16, 0.75 * fuerza))
+    if (parte.acomodo === 1) notas = [...notas.slice(1), notas[0] + 12]
+    if (parte.acomodo === 2) notas = [notas[3] - 12, ...notas.slice(0, 3)]
+    if (parte.acordes) {
+      if (c.ritmo === 'arpegio') {
+        if (i % 2 === 0) tocar(c.teclas, notas[[0, 2, 1, 3, 2, 1, 3, 2][i / 2]] + 12, t, dPaso * 5, 0.8 * fuerza)
+      } else if (c.ritmo === 'golpes') {
+        if (i === 0 || i === 6 || i === 10) for (const x of notas) tocar(c.teclas, x, t + r() * 0.012 * humano, dPaso * (i === 0 ? 6 : 4), 0.7 * fuerza)
+      } else if (i === 0) {
+        notas.forEach((x, k) => tocar(c.teclas, x, t + k * 0.012 * humano, dPaso * 16, 0.75 * fuerza))
+      }
     }
 
     // bajo
@@ -529,47 +588,26 @@ function programar() {
       const proximo = bajoDe(c.acordes[(compas + 1) % n])
       const linea = { 0: raiz, 6: raiz + 7, 10: raiz + 12, 14: proximo + (proximo > raiz ? -1 : 1) }
       if (linea[i] !== undefined) tocar('rhodes', linea[i], t, dPaso * (i === 0 ? 5 : 3), 2.1 * fuerza, filtro)
-    } else if (i === 0 || i === 10) {
+    } else if (parte.bajo !== 'no' && (i === 0 || i === 10)) {
       tocar('rhodes', raiz, t, dPaso * (i === 0 ? 7 : 5), 2.2 * fuerza, filtro)
     }
 
-    // melodía: una casilla por semicorchea a lo largo de los 4 compases
-    const enVuelta = paso % PASOS
-    if (parte.melodia) {
-      const mel = melodiaDeVuelta(c, vuelta, parte.melodia)
-      const m = mel[enVuelta]
-      if (m !== null && m !== undefined) tocar(c.voz, escala[m] + 12 * (c.voz === 'campanitas' ? 1 : 0), t, dPaso * 6, 0.9 * fuerza)
-    }
+    // melodía: exactamente las casillas de la parte
+    const m = parte.melodia[enVuelta]
+    if (m !== null && m !== undefined) tocar(c.voz, escala[m] + 12 * (c.voz === 'campanitas' ? 1 : 0), t, dPaso * 6, 0.9 * fuerza)
 
-    // contracanto: una nota del acorde, suave, a mitad de compás, con el mismo
-    // instrumento de la melodía (nada de campanas que aparecen de la nada)
-    if (parte.contra && i === 8 && r() < 0.5 + v * 0.4) {
-      const tonos = voces(acorde)
-      tocar(c.voz, tonos[1 + Math.floor(r() * 3)] + 12, t, dPaso * 8, 0.4)
-    }
+    // batería: 1 = fuerte, 2 = suave
+    const b = parte.bateria
+    const vol = (x) => (x === 2 ? 0.35 : x ? 1 : 0)
+    if (b.bombo[enVuelta]) bombo(t, vol(b.bombo[enVuelta]) * fuerza)
+    if (b.caja[enVuelta]) caja(t, vol(b.caja[enVuelta]) * fuerza)
+    if (b.platillo[enVuelta]) platillo(t, vol(b.platillo[enVuelta]) * (i % 4 === 0 ? 1 : 0.7) * fuerza)
+    if (b.abierto[enVuelta]) platilloAbierto(t, vol(b.abierto[enVuelta]) * fuerza)
 
-    // batería
-    const b = c.bateria || {}
-    const redoble = parte.bateria && siguiente.bateria && ultimoCompas && i >= 12 && (vuelta % 2 === 1 || r() < v)
-    if (parte.bateria) {
-      if (b.bombo?.[enVuelta]) bombo(t, parte.bateria * fuerza)
-      if (parte.bateria === 1 && !redoble) {
-        if (b.caja?.[enVuelta]) caja(t, fuerza)
-        else if ((i === 7 || i === 15) && r() < v * 0.35) caja(t, 0.25) // nota fantasma
-      }
-      if (b.platillo?.[enVuelta] && r() > v * 0.12) platillo(t, (i % 4 === 0 ? 1 : 0.6) * fuerza)
-      if (i === 14 && compas % 2 === 1 && r() < v * 0.5) platilloAbierto(t, fuerza)
-    }
-    if (redoble) {
-      // redoble al final de la vuelta: caja que crece o platillos en semicorcheas
-      if (vuelta % 4 === 1) caja(t, 0.4 + (i - 12) * 0.2)
-      else if (i % 2 === 0 || r() < 0.6) caja(t, 0.3 + (i - 12) * 0.15)
-      platillo(t, 0.5)
-    }
-    // soplido antes de que entre la batería otra vez
-    if (!parte.bateria && siguiente.bateria && ultimoCompas && i === 8) barrido(t, dPaso * 8)
+    // soplido que sube durante la segunda mitad del compás 4
+    if (parte.soplido && enVuelta === 56) barrido(t, dPaso * 8)
 
-    marcas.push({ t: siguienteTiempo, paso, d: dPaso })
+    marcas.push({ t: siguienteTiempo, paso, d: dPaso, parte: indice })
     if (marcas.length > 64) marcas = marcas.slice(-32)
     siguienteTiempo += dPaso
     paso++

@@ -2349,3 +2349,22 @@ button.celda.ahora:not(.puesta) { --b-fondo: color-mix(in srgb, var(--azul) 30%,
 .pista-fila.bateria button.celda.puesta { --b-fondo: var(--oro); }
 .pista-fila button.celda:hover:not(:disabled) { filter: brightness(1.35); }
 .pista .aguja { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; left: calc(var(--etiqueta) + (100% - var(--etiqueta)) * var(--x, 0)); background: var(--oro); box-shadow: 0 0 10px var(--oro); pointer-events: none; z-index: 2; }
+
+/* Partes editables */
+.partes { flex-wrap: wrap; }
+.partes button.parte { flex: 1 1 90px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: .85rem; padding: 6px 4px; --b-fondo: var(--panel); }
+.partes button.parte.elegida { --b-fondo: color-mix(in srgb, var(--azul) 25%, var(--panel)); --b-borde: var(--azul); box-shadow: 0 0 0 2px var(--azul); }
+.partes button.parte.sonando { --b-fondo: var(--morado); --b-texto: #fff; }
+.parte-num { font-family: var(--pixel); opacity: .7; }
+.parte-suena { font-style: normal; }
+.parte-herramientas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.parte-titulo { margin-right: auto; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+.parte-nombre { width: 130px; padding: 6px 8px; color: var(--texto); font-weight: 800; }
+.parte-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; margin-bottom: 6px; }
+.parte-opciones .interruptor button { padding: 6px 8px; }
+.fila-acordes.callados .bloque-acorde select { opacity: .4; }
+.pista-fila button.celda.puesta.suave { --b-fondo: color-mix(in srgb, var(--oro) 40%, var(--panel-2)); }
+.pista-grupo { flex-wrap: wrap; }
+.reproductor-controles .interruptor { flex: 0 0 auto; flex-wrap: nowrap; }
+.reproductor-controles .interruptor button { white-space: nowrap; }
+.pista-grupo > button { position: relative; z-index: 3; }

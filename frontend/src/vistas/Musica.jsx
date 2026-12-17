@@ -10,8 +10,11 @@ import {
   cancionNueva,
   dejarDeProbar,
   efectoEnPrueba,
+  BAJOS,
+  conAdornos,
+  conRedoble,
+  copiarParte,
   fijarParte,
-  FORMA,
   fijarModoMusica,
   fijarTemaMusica,
   fijarVolumenMusica,
@@ -21,6 +24,8 @@ import {
   NOMBRES_NOTAS,
   notasMelodia,
   PASOS,
+  parteVacia,
+  PIEZAS,
   posicionMusica,
   sonarNota,
   probarCancion,
@@ -28,6 +33,7 @@ import {
   temaMusica,
   TEMAS,
   TIPOS_ACORDE,
+  variarMelodia,
   volumenMusica,
 } from '../musica.js'
 
@@ -35,6 +41,7 @@ const FILAS_BATERIA = [
   ['bombo', 'Bombo'],
   ['caja', 'Caja'],
   ['platillo', 'Platillo'],
+  ['abierto', 'Plat. abierto'],
 ]
 
 function Botones({ opciones, valor, cambiar }) {
@@ -262,20 +269,29 @@ export default function AjustesMusica({ perfil, irATienda, Deslizador }) {
 }
 
 // ---------------------------------------------------------------------------------
-// Estudio para componer. Todo vive sobre UNA línea de tiempo de 4 compases: la regla,
-// los acordes, la melodía y la batería usan las mismas 64 columnas (semicorcheas),
-// así la aguja del reproductor pasa exactamente por encima de lo que está sonando.
-// Clic pone o quita; mantener presionado y arrastrar pinta varias casillas.
+// Estudio para componer. Control total: la canción es una fila de PARTES y cada parte
+// tiene sus propias casillas de melodía y batería en los mismos 4 compases que la
+// regla y los acordes. Nada se inventa al sonar: lo que ves es lo que oyes.
+// Clic cambia una casilla, mantener presionado y arrastrar pinta varias.
+// En la batería cada clic da la vuelta: nada → fuerte → suave → nada.
 function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador, comoEstudio, cambiarComoEstudio }) {
   const [c, setC] = useState(inicial)
+  const [sel, setSel] = useState(1) // parte que estás editando
+  const [bucle, setBucle] = useState(false) // repetir solo la parte que editas
   const pintura = useRef(null)
   const notas = notasMelodia(c)
+  const parte = c.partes[Math.min(sel, c.partes.length - 1)]
+  const indice = c.partes.indexOf(parte)
 
   useEffect(() => {
     const soltar = () => (pintura.current = null)
     window.addEventListener('pointerup', soltar)
-    return () => window.removeEventListener('pointerup', soltar)
+    return () => {
+      window.removeEventListener('pointerup', soltar)
+      fijarParte(null)
+    }
   }, [])
+  useEffect(() => fijarParte(bucle ? indice : null), [bucle, indice])
 
   function cambiar(cambios) {
     setC((antes) => {
@@ -285,62 +301,79 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
     })
   }
 
+  // Cambia solo la parte que editas.
+  function cambiarParte(cambios) {
+    cambiar((x) => ({
+      partes: x.partes.map((p, k) => (k === indice ? { ...p, ...(typeof cambios === 'function' ? cambios(p) : cambios) } : p)),
+    }))
+  }
+
   function acorde(i, cambios) {
     cambiar((x) => ({ acordes: x.acordes.map((a, j) => (j === i ? { ...a, ...cambios } : a)) }))
   }
 
-  function ponerNota(col, valor) {
-    cambiar((x) => ({ melodia: x.melodia.map((m, j) => (j === col ? valor : m)) }))
+  // ----- partes: agregar, duplicar, mover y borrar
+  function partes(nuevas, elegir) {
+    cambiar({ partes: nuevas })
+    setSel(elegir)
+  }
+  const duplicar = () => partes([...c.partes.slice(0, indice + 1), copiarParte(parte), ...c.partes.slice(indice + 1)], indice + 1)
+  const agregar = () => partes([...c.partes, parteVacia(String.fromCharCode(65 + (c.partes.length % 26)))], c.partes.length)
+  const borrarParte = () => c.partes.length > 1 && partes(c.partes.filter((_, k) => k !== indice), Math.max(0, indice - 1))
+  function mover(d) {
+    const j = indice + d
+    if (j < 0 || j >= c.partes.length) return
+    const lista = [...c.partes]
+    ;[lista[indice], lista[j]] = [lista[j], lista[indice]]
+    partes(lista, j)
   }
 
-  function ponerGolpe(pieza, col, valor) {
-    cambiar((x) => ({ bateria: { ...x.bateria, [pieza]: x.bateria[pieza].map((g, j) => (j === col ? valor : g)) } }))
-  }
+  // ----- casillas
+  const ponerNota = (col, valor) => cambiarParte((p) => ({ melodia: p.melodia.map((m, j) => (j === col ? valor : m)) }))
+  const ponerGolpe = (pieza, col, valor) =>
+    cambiarParte((p) => ({ bateria: { ...p.bateria, [pieza]: p.bateria[pieza].map((g, j) => (j === col ? valor : g)) } }))
+  const sonar = (fila) => sonarNota(c.voz, notas[fila] + (c.voz === 'campanitas' ? 12 : 0))
 
-  // Melodía: una nota por columna. Al presionar decides si pintas o borras.
   function notaAbajo(e, col, fila) {
     e.preventDefault()
-    const valor = c.melodia[col] === fila ? null : fila
-    pintura.current = { tipo: 'nota', valor: valor === null ? null : fila }
+    const valor = parte.melodia[col] === fila ? null : fila
+    pintura.current = { tipo: 'nota', valor }
     ponerNota(col, valor)
-    if (valor !== null) sonarNota(c.voz, notas[fila] + (c.voz === 'campanitas' ? 12 : 0))
+    if (valor !== null) sonar(fila)
   }
   function notaEncima(e, col, fila) {
     const p = pintura.current
     if (!p || p.tipo !== 'nota' || e.buttons !== 1) return
     if (p.valor === null) {
-      if (c.melodia[col] === fila) ponerNota(col, null)
-    } else if (c.melodia[col] !== fila) {
+      if (parte.melodia[col] === fila) ponerNota(col, null)
+    } else if (parte.melodia[col] !== fila) {
       ponerNota(col, fila)
-      sonarNota(c.voz, notas[fila] + (c.voz === 'campanitas' ? 12 : 0))
+      sonar(fila)
     }
   }
   function golpeAbajo(e, pieza, col) {
     e.preventDefault()
-    const valor = !c.bateria[pieza][col]
+    const valor = (parte.bateria[pieza][col] + 1) % 3 // nada → fuerte → suave → nada
     pintura.current = { tipo: pieza, valor }
     ponerGolpe(pieza, col, valor)
   }
   function golpeEncima(e, pieza, col) {
     const p = pintura.current
     if (!p || p.tipo !== pieza || e.buttons !== 1) return
-    if (c.bateria[pieza][col] !== p.valor) ponerGolpe(pieza, col, p.valor)
+    if (parte.bateria[pieza][col] !== p.valor) ponerGolpe(pieza, col, p.valor)
   }
 
-  function copiarBateria() {
-    cambiar((x) => {
-      const b = {}
-      for (const [pieza] of FILAS_BATERIA) b[pieza] = Array.from({ length: PASOS }, (_, k) => x.bateria[pieza][k % 16])
-      return { bateria: b }
-    })
+  function copiarCompas1() {
+    cambiarParte((p) => ({ bateria: Object.fromEntries(PIEZAS.map((k) => [k, Array.from({ length: PASOS }, (_, j) => p.bateria[k][j % 16])])) }))
     sfx('ok')
   }
 
   const columna = (k) => `celda ${k % 4 === 0 ? 'tiempo' : ''} ${k % 16 === 0 ? 'inicio-compas' : ''}`
+  const nombreParte = (p) => (['Intro', 'A', 'B', 'Respiro'].includes(p.nombre) ? t(p.nombre) : p.nombre)
 
   return (
     <div className="tarjeta compositor">
-      {/* 1. Arriba: nombre, guardar y el reproductor (siempre a la vista) */}
+      {/* 1. Nombre y guardar */}
       <div className="estudio-cabeza">
         <button className="chico" onClick={cancelar}>
           ← {t('Volver')}
@@ -351,9 +384,60 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
         </button>
       </div>
 
-      <Transporte c={c} sonando={sonando} escuchar={escuchar} comoEstudio={comoEstudio} cambiarComoEstudio={cambiarComoEstudio} />
+      {/* 2. Reproductor y partes de la canción */}
+      <Transporte
+        c={c}
+        sonando={sonando}
+        escuchar={escuchar}
+        comoEstudio={comoEstudio}
+        cambiarComoEstudio={cambiarComoEstudio}
+        sel={indice}
+        setSel={setSel}
+        bucle={bucle}
+        setBucle={setBucle}
+        nombreParte={nombreParte}
+      />
+      <div className="parte-herramientas">
+        <span className="parte-titulo">
+          {t('Editando:')}{' '}
+          <input className="parte-nombre" value={parte.nombre} maxLength={12} onChange={(e) => cambiarParte({ nombre: e.target.value })} />
+        </span>
+        <button className="chico" onClick={() => mover(-1)} disabled={indice === 0} title={t('Mover a la izquierda')}>
+          ←
+        </button>
+        <button className="chico" onClick={() => mover(1)} disabled={indice === c.partes.length - 1} title={t('Mover a la derecha')}>
+          →
+        </button>
+        <button className="chico" onClick={duplicar}>
+          {t('Duplicar')}
+        </button>
+        <button className="chico" onClick={agregar}>
+          + {t('Parte vacía')}
+        </button>
+        <button className="chico peligro" onClick={borrarParte} disabled={c.partes.length < 2}>
+          {t('Borrar parte')}
+        </button>
+      </div>
+      <div className="parte-opciones">
+        <div className="campo">
+          <span>{t('Acordes')}</span>
+          <Botones opciones={[['si', 'Suenan'], ['no', 'Callan']]} valor={parte.acordes ? 'si' : 'no'} cambiar={(v) => cambiarParte({ acordes: v === 'si' })} />
+        </div>
+        <div className="campo">
+          <span>{t('Acomodo de los acordes')}</span>
+          <Botones opciones={[[0, '1'], [1, '2'], [2, '3']]} valor={parte.acomodo} cambiar={(v) => cambiarParte({ acomodo: v })} />
+        </div>
+        <div className="campo">
+          <span>{t('Bajo')}</span>
+          <Botones opciones={Object.entries(BAJOS)} valor={parte.bajo} cambiar={(v) => cambiarParte({ bajo: v })} />
+        </div>
+        <div className="campo">
+          <span>{t('Soplido al final')}</span>
+          <Botones opciones={[['no', 'No'], ['si', 'Sí']]} valor={parte.soplido ? 'si' : 'no'} cambiar={(v) => cambiarParte({ soplido: v === 'si' })} />
+        </div>
+      </div>
 
-      {/* 2. La línea de tiempo: regla, acordes, melodía y batería en las mismas columnas */}
+      {/* 3. La pista de la parte: regla, acordes, melodía y batería en las mismas columnas */}
       <div className="pista" style={{ '--pasos': PASOS }}>
         <div className="pista-fila regla">
           <span className="etiqueta-fila" />
@@ -369,7 +453,7 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
           ))}
         </div>
 
-        <div className="pista-fila fila-acordes">
+        <div className={`pista-fila fila-acordes ${parte.acordes ? '' : 'callados'}`}>
           <span className="etiqueta-fila">{t('Acordes')}</span>
           {c.acordes.map((a, i) => (
             <div key={i} className="bloque-acorde">
@@ -393,14 +477,17 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
 
         <div className="pista-grupo">
           <span>{t('Melodía')}</span>
-          <button className="chico" onClick={() => cambiar({ melodia: Array(PASOS).fill(null) })}>
+          <button className="chico" onClick={() => cambiarParte((p) => ({ melodia: variarMelodia(p.melodia) }))} title={t('Mueve, quita y agrega algunas notas. Puedes corregir cualquier casilla después.')}>
+            🎲 {t('Variar melodía')}
+          </button>
+          <button className="chico" onClick={() => cambiarParte({ melodia: Array(PASOS).fill(null) })}>
             {t('Borrar melodía')}
           </button>
         </div>
         {[7, 6, 5, 4, 3, 2, 1, 0].map((fila) => (
           <div key={fila} className="pista-fila">
             <span className="etiqueta-fila">{NOMBRES_NOTAS[notas[fila] % 12]}</span>
-            {c.melodia.map((m, col) => (
+            {parte.melodia.map((m, col) => (
               <button
                 key={col}
                 aria-label={`${NOMBRES_NOTAS[notas[fila] % 12]} ${col + 1}`}
@@ -414,21 +501,27 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
 
         <div className="pista-grupo">
           <span>{t('Batería')}</span>
-          <button className="chico" onClick={copiarBateria}>
+          <button className="chico" onClick={() => cambiarParte((p) => ({ bateria: conRedoble(p.bateria) }))}>
+            🥁 {t('Redoble al final')}
+          </button>
+          <button className="chico" onClick={() => cambiarParte((p) => ({ bateria: conAdornos(p.bateria) }))}>
+            ✨ {t('Adornos')}
+          </button>
+          <button className="chico" onClick={copiarCompas1}>
             {t('Copiar compás 1 a los demás')}
           </button>
-          <button className="chico" onClick={() => cambiar({ bateria: Object.fromEntries(FILAS_BATERIA.map(([p]) => [p, Array(PASOS).fill(false)])) })}>
+          <button className="chico" onClick={() => cambiarParte({ bateria: Object.fromEntries(PIEZAS.map((k) => [k, Array(PASOS).fill(0)])) })}>
             {t('Borrar batería')}
           </button>
         </div>
         {FILAS_BATERIA.map(([pieza, nombre]) => (
           <div key={pieza} className="pista-fila bateria">
             <span className="etiqueta-fila">{t(nombre)}</span>
-            {c.bateria[pieza].map((x, col) => (
+            {parte.bateria[pieza].map((x, col) => (
               <button
                 key={col}
                 aria-label={`${t(nombre)} ${col + 1}`}
-                className={`${columna(col)} ${x ? 'puesta' : ''}`}
+                className={`${columna(col)} ${x === 1 ? 'puesta' : x === 2 ? 'puesta suave' : ''}`}
                 onPointerDown={(e) => golpeAbajo(e, pieza, col)}
                 onPointerEnter={(e) => golpeEncima(e, pieza, col)}
               />
@@ -436,24 +529,19 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
           </div>
         ))}
 
-        <Aguja c={c} sonando={sonando} />
+        <Aguja c={c} sonando={sonando} indice={indice} />
       </div>
-      <small className="nota">{t('Clic para poner o quitar. Mantén presionado y arrastra para pintar varias casillas. Las líneas gruesas separan los compases.')}</small>
+      <small className="nota">
+        {t('Melodía: clic pone o quita la nota. Batería: cada clic cambia entre nada, fuerte y suave (más clarito). Mantén presionado y arrastra para pintar varias. Los botones 🎲 🥁 ✨ escriben casillas que puedes cambiar después.')}
+      </small>
 
-      {/* 3. Cómo suena: todo lo que no es dibujar notas */}
-      <h3 className="estudio-subtitulo">{t('Cómo suena')}</h3>
+      {/* 4. Cómo suena: lo que vale para toda la canción */}
+      <h3 className="estudio-subtitulo">{t('Cómo suena (toda la canción)')}</h3>
       <div className="compositor-rejilla">
         <Deslizador etiqueta="Tempo" valor={c.bpm} min={60} max={100} paso={1} sufijo=" bpm" cambiar={(v) => cambiar({ bpm: v })} />
         <Deslizador etiqueta="Swing" valor={Math.round(c.swing * 100)} min={0} max={30} paso={1} sufijo="%" cambiar={(v) => cambiar({ swing: v / 100 })} />
-        <Deslizador
-          etiqueta="Variación"
-          valor={Math.round((c.variacion ?? 0.6) * 100)}
-          min={0}
-          max={100}
-          paso={5}
-          sufijo="%"
-          cambiar={(v) => cambiar({ variacion: v / 100 })}
-        />
+        <Deslizador etiqueta="Toque humano" valor={Math.round((c.humano ?? 0.5) * 100)} min={0} max={100} paso={5} sufijo="%" cambiar={(v) => cambiar({ humano: v / 100 })} />
+        <Deslizador etiqueta="Bombeo con el bombo" valor={Math.round((c.bombeo ?? 0.6) * 100)} min={0} max={100} paso={5} sufijo="%" cambiar={(v) => cambiar({ bombeo: v / 100 })} />
         <label className="campo">
           <span>{t('Instrumento de los acordes')}</span>
           <select value={c.teclas} onChange={(e) => cambiar({ teclas: e.target.value })}>
@@ -496,14 +584,15 @@ function Compositor({ inicial, sonando, escuchar, guardar, cancelar, Deslizador,
         </div>
       </div>
       <small className="nota">
-        {t('Con más variación, cada vuelta improvisa alrededor de tu melodía, mete redobles, notas fantasma y toques humanos. En 0 % suena exacto a lo que escribiste.')}
+        {t('Toque humano: pequeñas imprecisiones de tiempo y fuerza, como alguien tocando de verdad (en 0 % suena exacto, como máquina). Bombeo: los acordes bajan un instante con cada bombo.')}
       </small>
     </div>
   )
 }
 
 // La aguja dorada: se mueve cada cuadro con el reloj del audio, sin redibujar la pista.
-function Aguja({ c, sonando }) {
+// Solo se ve cuando suena la parte que estás editando.
+function Aguja({ c, sonando, indice }) {
   const aguja = useRef(null)
   useEffect(() => {
     if (!sonando) return
@@ -511,7 +600,7 @@ function Aguja({ c, sonando }) {
     const mover = () => {
       const p = posicionMusica()
       if (aguja.current) {
-        const activa = p && p.cancion === c.id
+        const activa = p && p.cancion === c.id && p.parte === indice
         aguja.current.style.setProperty('--x', activa ? p.fraccion : 0)
         aguja.current.style.opacity = activa ? 1 : 0
       }
@@ -519,7 +608,7 @@ function Aguja({ c, sonando }) {
     }
     cuadro = requestAnimationFrame(mover)
     return () => cancelAnimationFrame(cuadro)
-  }, [sonando, c.id])
+  }, [sonando, c.id, indice])
   if (!sonando) return null
   return <span className="aguja" ref={aguja} />
 }
@@ -549,24 +638,25 @@ function useParte(activo) {
   return estado
 }
 
-// Reproductor: ▶/■, cómo suena al estudiar y las partes de la canción
-// (clic en una = repetirla en bucle).
-function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio }) {
-  const [fija, setFija] = useState(null)
+// Reproductor: ▶/■, cómo suena al estudiar y la fila de partes. Clic en una parte
+// la abre para editarla; «Repetir esta parte» deja sonando solo esa.
+function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio, sel, setSel, bucle, setBucle, nombreParte }) {
   const pos = useParte(sonando)
-  useEffect(() => () => fijarParte(null), [])
-  const parte = pos && pos.cancion === c.id ? pos.parte : -1
-  function elegirParte(id) {
-    const nueva = fija === id ? null : id
-    setFija(nueva)
-    fijarParte(nueva)
-  }
+  const suena = pos && pos.cancion === c.id ? pos.parte : -1
   return (
     <div className="reproductor">
       <div className="reproductor-controles">
         <button className={`boton-play ${sonando ? 'activo' : 'azul'}`} onClick={() => escuchar(c)}>
           {sonando ? '■ ' + t('Parar') : '▶ ' + t('Escuchar')}
         </button>
+        <div className="interruptor">
+          <button className={bucle ? '' : 'activo'} onClick={() => setBucle(false)}>
+            {t('Toda la canción')}
+          </button>
+          <button className={bucle ? 'activo' : ''} onClick={() => setBucle(true)}>
+            ⟲ {t('Solo esta parte')}
+          </button>
+        </div>
         <div className="interruptor">
           <button className={comoEstudio ? '' : 'activo'} onClick={() => cambiarComoEstudio(false)}>
             {t('Normal')}
@@ -575,24 +665,22 @@ function Transporte({ c, sonando, escuchar, comoEstudio, cambiarComoEstudio }) {
             {t('Estudiando')}
           </button>
         </div>
-        <span className="reproductor-vuelta">{pos && pos.cancion === c.id ? t('Vuelta {n}', { n: pos.vuelta + 1 }) : ''}</span>
       </div>
-      <div className="partes" role="group" aria-label={t('Partes de la canción')}>
-        {FORMA.map((p, k) => (
+      <div className="partes" role="tablist" aria-label={t('Partes de la canción')}>
+        {c.partes.map((p, k) => (
           <button
             key={p.id}
-            className={`parte ${k === parte ? 'sonando' : ''} ${fija === p.id ? 'fija' : ''} ${p.bateria ? '' : 'sin-bateria'}`}
-            title={fija === p.id ? t('Quitar el bucle') : t('Repetir solo esta parte')}
-            onClick={() => elegirParte(p.id)}
+            role="tab"
+            aria-selected={k === sel}
+            className={`parte ${k === sel ? 'elegida' : ''} ${k === suena ? 'sonando' : ''}`}
+            onClick={() => setSel(k)}
           >
-            {t(p.nombre)}
-            {fija === p.id && ' ⟲'}
+            <span className="parte-num">{k + 1}</span> {nombreParte(p)}
+            {k === suena && <i className="parte-suena">♪</i>}
           </button>
         ))}
       </div>
-      <small className="nota">
-        {fija ? t('En bucle: solo esta parte. Clic otra vez para oír la canción completa.') : t('La canción completa pasa por estas partes. Clic en una para repetirla en bucle.')}
-      </small>
+      <small className="nota">{t('La canción toca las partes de izquierda a derecha y vuelve a empezar. Clic en una para editarla; la que suena lleva ♪.')}</small>
     </div>
   )
 }
